@@ -1,0 +1,234 @@
+import { assets } from './assets.js';
+
+const roles = {director:'Директор',deputy:'Завуч',homeroom:'Классный руководитель',teacher:'Учитель',student:'Ученик'};
+const cookieName = '__Host-school_demo';
+const json = (body,status=200,headers={}) => Response.json(body,{status,headers:{'Cache-Control':'no-store',...headers}});
+const valid = (value,status,message) => {
+  if (!value) throw Object.assign(new Error(message),{status});
+};
+const text = (value) => typeof value === 'string' ? value.trim() : '';
+const name = (value) => {
+  const clean=text(value);
+  valid(clean.length>=2 && clean.length<=100,400,'Введите название или имя от 2 до 100 символов');
+  return clean;
+};
+const next = (rows) => Math.max(0,...rows.map(row=>row.id))+1;
+const token = () => Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
+const encoder = new TextEncoder();
+const hex = (bytes) => Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');
+const digest = async (value) => hex(await crypto.subtle.digest('SHA-256',encoder.encode(value)));
+async function passwordHash(password,salt=token()){
+  const key=await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveBits']);
+  const hash=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:encoder.encode(salt),iterations:100000},key,256);
+  return salt+':'+hex(hash);
+}
+function exampleEmail(value) {
+  const s=text(value).toLowerCase();
+  valid(/^[\w.+-]{1,60}@(example\.(com|org|net)|[a-z0-9-]+\.test)$/.test(s),400,'На учебном сайте используйте вымышленный адрес, например pupil@example.com');
+  return s;
+}
+function seed() {
+  const names=['Директор школы','Ирина Волкова','Олег Морозов','Саша Крылов','Полина Соколова','Максим Лебедев'];
+  const logins=['director','deputy','teacher','student','polina','maxim'];
+  const people=names.map((name,i)=>({id:i+1,name,login:logins[i],demo:true}));
+  return {
+    classes:[{id:1,name:'7А'},{id:2,name:'7Б'},{id:3,name:'8А'}],
+    subjects:[{id:1,name:'Алгебра'},{id:2,name:'Русский язык'},{id:3,name:'История'}],
+    accounts:people,
+    assignments:[
+      [1,'director'],[2,'deputy'],[2,'homeroom',1],[2,'teacher',1,2],[3,'teacher',1,1],
+      [3,'teacher',2,1],[4,'student',1],[5,'student',1],[6,'student',2]
+    ].map(([account_id,role,class_id=null,subject_id=null],i)=>({id:i+1,account_id,role,class_id,subject_id})),
+    sessions:[],requests:[],invitations:[]
+  };
+}
+async function load(db,userId) {
+  let row=await db.prepare('SELECT revision,document FROM demo_journals WHERE user_id=?').bind(userId).first();
+  if (!row) {
+    await db.prepare('INSERT OR IGNORE INTO demo_journals VALUES (?,0,?)').bind(userId,JSON.stringify(seed())).run();
+    row=await db.prepare('SELECT revision,document FROM demo_journals WHERE user_id=?').bind(userId).first();
+  }
+  return {revision:row.revision,data:JSON.parse(row.document)};
+}
+async function save(db,userId,record) {
+  const result=await db.prepare('UPDATE demo_journals SET document=?,revision=revision+1 WHERE user_id=? AND revision=?')
+    .bind(JSON.stringify(record.data),userId,record.revision).run();
+  valid(result.meta.changes===1,409,'Данные уже изменились. Обновите страницу и повторите.');
+}
+function accountRoles(data,id) {
+  return data.assignments.filter(row=>row.account_id===id).map(row=>({...row,
+    class_name:data.classes.find(item=>item.id===row.class_id)?.name,
+    subject_name:data.subjects.find(item=>item.id===row.subject_id)?.name
+  }));
+}
+function assignment(data,input) {
+  const role=input.role;
+  valid(Object.hasOwn(roles,role),400,'Выберите роль');
+  const class_id=['teacher','student','homeroom'].includes(role)?Number(input.class_id):null;
+  const subject_id=role==='teacher'?Number(input.subject_id):null;
+  if (class_id!==null) valid(data.classes.some(row=>row.id===class_id),400,'Выберите класс');
+  if (subject_id!==null) valid(data.subjects.some(row=>row.id===subject_id),400,'Выберите предмет');
+  return {role,class_id,subject_id};
+}
+function giveRole(data,account_id,proposed) {
+  const duplicate=data.assignments.some(row=>row.account_id===account_id && row.role===proposed.role &&
+    (proposed.role==='student'||(row.class_id===proposed.class_id&&row.subject_id===proposed.subject_id)));
+  valid(!duplicate,409,'Такое назначение уже есть');
+  data.assignments.push({id:next(data.assignments),account_id,...proposed});
+}
+function cookie(request){
+  return request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-school_demo=([a-f0-9]{64})(?:;|$)/)?.[1];
+}
+function scopeView(data,person,scope) {
+  const wide=['director','deputy'].includes(scope.role);
+  const roster=data.assignments.filter(row=>row.role==='student'&&row.class_id===scope.class_id).map(row=>row.account_id);
+  return {
+    classes:data.classes.filter(row=>wide||row.id===scope.class_id),
+    subjects:data.subjects.filter(row=>scope.role!=='teacher'||row.id===scope.subject_id),
+    accounts:data.accounts.filter(row=>wide||(scope.role==='student'?row.id===person.id:roster.includes(row.id)))
+      .map(row=>({id:row.id,name:row.name,login:wide||scope.role==='student'?row.login:undefined,
+        assignments:accountRoles(data,row.id).filter(role=>wide||scope.role==='student'||role.role==='student')})),
+    scope
+  };
+}
+function link(url,key,value){const result=new URL('/',url);result.searchParams.set(key,value);return result.href;}
+async function issue(data,requestUrl,name,email,role){
+  valid(!data.accounts.some(row=>row.login===email),409,'Аккаунт уже существует');
+  const raw=token();
+  data.invitations=data.invitations.filter(row=>row.email!==email&&row.expires>Date.now());
+  data.invitations.push({token:await digest(raw),name,email,role,expires:Date.now()+172800000});
+  return {sent:false,link:link(requestUrl,'invite',raw)};
+}
+async function maybeToken(rows,raw,message) {
+  valid(typeof raw==='string' && /^[a-f0-9]{64}$/.test(raw),404,message);
+  const hash=await digest(raw);
+  const row=rows.find(item=>item.token===hash&&item.expires>Date.now());
+  valid(row,404,message);
+  return row;
+}
+async function api(request, env, userId) {
+  const url=new URL(request.url);
+  const method=request.method;
+  const path=url.pathname;
+  if(method==='GET'&&path==='/api/config')return json({demo:true,smtp:false,hostedDemo:true,roleNames:roles});
+  const record=await load(env.DB,userId);
+  const data=record.data;
+  const commit=async (result,status=200,headers={})=>{
+    await save(env.DB,userId,record);
+    return json(result,status,headers);
+  };
+  let input;
+  if(method==='POST'){
+    valid(!request.headers.get('Origin')||request.headers.get('Origin')===url.origin,403,'Недопустимый источник запроса');
+    let body;
+    try{body=await request.text();valid(body.length<=32768,413,'Запрос слишком большой');input=JSON.parse(body||'{}');}
+    catch(error){if(error.status)throw error;valid(false,400,'Некорректный запрос');}
+    valid(input&&typeof input==='object'&&!Array.isArray(input),400,'Некорректный запрос');
+  }
+  if(method==='POST'&&path==='/api/login'){
+    const account=data.accounts.find(row=>row.login===text(input.login).toLowerCase());
+    valid(typeof input.password==='string'&&input.password.length<=256,400,'Некорректный пароль');
+    valid(account&&(account.demo?input.password==='SchoolDemo2026!':
+      await passwordHash(input.password,account.password.split(':')[0])===account.password),401,'Неверный логин или пароль');
+    const raw=token();
+    const previous=cookie(request);
+    const previousHash=previous?await digest(previous):null;
+    data.sessions=data.sessions.filter(row=>row.expires>Date.now()&&row.token!==previousHash);
+    data.sessions.push({token:await digest(raw),account:account.id,expires:Date.now()+86400000});
+    return commit({ok:true},200,{'Set-Cookie':cookieName+'='+raw+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400'});
+  }
+  if(method==='POST'&&path==='/api/register'){
+    const email=exampleEmail(input.email);
+    const applicant=name(input.name);
+    const existing=data.requests.find(row=>row.email===email);
+    if(data.accounts.some(row=>row.login===email)||(existing&&existing.status!=='unverified'))return json({ok:true},201);
+    const raw=token();
+    const row=existing||{id:next(data.requests),email};
+    Object.assign(row,{name:applicant,status:'unverified',token:await digest(raw),expires:Date.now()+86400000});
+    if(!existing)data.requests.push(row);
+    return commit({ok:true,link:link(url,'confirm',raw)},201);
+  }
+  if(method==='POST'&&path==='/api/confirm-email'){
+    const row=await maybeToken(data.requests.filter(row=>row.status==='unverified'),input.token,'Ссылка истекла или уже использована');
+    row.status='pending';delete row.token;delete row.expires;
+    return commit({ok:true});
+  }
+  if(path==='/api/invitation'&&method==='GET'){
+    const row=await maybeToken(data.invitations,url.searchParams.get('token'),'Ссылка истекла или уже использована');
+    return json({name:row.name,email:row.email,role:row.role.role});
+  }
+  if(path==='/api/activate'&&method==='POST'){
+    const row=await maybeToken(data.invitations,input.token,'Ссылка истекла или уже использована');
+    valid(typeof input.password==='string'&&input.password.length>=12&&input.password.length<=256,400,'Пароль должен содержать от 12 до 256 символов');
+    valid(!data.accounts.some(account=>account.login===row.email),409,'Аккаунт уже существует');
+    const id=next(data.accounts);
+    data.accounts.push({id,name:row.name,login:row.email,password:await passwordHash(input.password)});
+    giveRole(data,id,row.role);
+    data.invitations=data.invitations.filter(item=>item!==row);
+    return commit({ok:true},201);
+  }
+  const raw=cookie(request);
+  const hash=raw?await digest(raw):null;
+  const session=data.sessions.find(row=>row.token===hash&&row.expires>Date.now());
+  const person=data.accounts.find(row=>row.id===session?.account);
+  valid(person,401,'Войдите в аккаунт');
+  if(path==='/api/logout'&&method==='POST'){
+    data.sessions=data.sessions.filter(row=>row!==session);
+    return commit({ok:true},200,{'Set-Cookie':cookieName+'=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'});
+  }
+  const ownRoles=accountRoles(data,person.id);
+  if(path==='/api/me'&&method==='GET'){
+    return json({account:{id:person.id,name:person.name,login:person.login,school:'Демонстрационная школа'},roles:ownRoles,roleNames:roles});
+  }
+  const scope=ownRoles.find(row=>row.id===Number(url.searchParams.get('scope')));
+  valid(scope,403,'У этого аккаунта нет доступа к выбранной роли');
+  if(path==='/api/overview'&&method==='GET')return json(scopeView(data,person,scope));
+  if(path==='/api/registrations'){
+    valid(scope.role==='director',403,'Заявки доступны директору');
+    if(method==='GET')return json(data.requests.filter(row=>row.status!=='unverified').map(({id,name,email,status})=>({id,name,email,status})));
+    if(method==='POST'){
+      const row=data.requests.find(row=>row.id===Number(input.request_id));
+      valid(row?.status==='pending',409,'Заявка уже рассмотрена или почта не подтверждена');
+      if(input.decision==='reject'){row.status='rejected';return commit({ok:true});}
+      valid(input.decision==='approve',400,'Выберите решение');
+      const result=await issue(data,url,row.name,row.email,assignment(data,input));
+      row.status='approved';
+      return commit(result);
+    }
+  }
+  if(method==='POST'&&['/api/classes','/api/subjects'].includes(path)){
+    valid(['director','deputy'].includes(scope.role),403,'Недостаточно прав');
+    const rows=path==='/api/classes'?data.classes:data.subjects;
+    const label=name(input.name);
+    valid(!rows.some(row=>row.name.toLowerCase()===label.toLowerCase()),409,'Такая запись уже существует');
+    rows.push({id:next(rows),name:label});
+    return commit({ok:true},201);
+  }
+  if(method==='POST'&&['/api/invitations','/api/assignments'].includes(path)){
+    valid(scope.role==='director',403,'Недостаточно прав');
+    const proposed=assignment(data,input);
+    if(path==='/api/invitations')return commit(await issue(data,url,name(input.name),exampleEmail(input.email),proposed),201);
+    const id=Number(input.account_id);
+    valid(data.accounts.some(row=>row.id===id),404,'Аккаунт не найден');
+    giveRole(data,id,proposed);
+    return commit({ok:true},201);
+  }
+  return json({error:'Действие не найдено'},404);
+}
+export default {
+  async fetch(request,env){
+    const path=new URL(request.url).pathname;
+    const userId=request.headers.get('oai-authenticated-user-id');
+    if(!userId)return path.startsWith('/api/')?json({error:'Войдите через ChatGPT'},401):
+      Response.redirect(new URL('/signin-with-chatgpt?return_to=%2F',request.url),302);
+    if(path.startsWith('/api/')){
+      try{return await api(request,env,userId);}
+      catch(error){if(!error.status)console.error(error);return json({error:error.status?error.message:'Не удалось выполнить запрос'},error.status||500);}
+    }
+    const asset=Object.hasOwn(assets,path)?assets[path]:null;
+    if(!asset||request.method!=='GET')return new Response('Не найдено',{status:404});
+    const headers={'Content-Type':asset.mime,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
+    if(path==='/')headers['Content-Security-Policy']="default-src 'self'; base-uri 'self'; form-action 'self'";
+    return new Response(asset.base64?Uint8Array.from(atob(asset.body),c=>c.charCodeAt(0)):asset.body,{headers});
+  }
+};

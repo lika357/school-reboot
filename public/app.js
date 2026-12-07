@@ -1,0 +1,342 @@
+const root = document.querySelector('#app');
+const html = (str) => String(str ?? '').replace(/[&<>"']/g,(char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const state = {config:null,user:null,scope:null,data:null,page:'classes',classId:null,requests:[]};
+const demos = {director:'Директор',deputy:'Завуч',teacher:'Учитель',student:'Ученик'};
+const roleLabel = (role) => state.config.roleNames[role.role] +
+  [role.class_name,role.subject_name].filter(Boolean).map((text) => ' · '+text).join('');
+const logo = '<div class="brand"><span class="mark">↗</span><strong>Школа: <span>Перезагрузка</span></strong></div>';
+
+async function api(path, data) {
+  const response = await fetch('/api/'+path,data === undefined ? {} : {
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)
+  });
+  const result = await response.json();
+  if (!response.ok) throw Object.assign(new Error(result.error),{status:response.status});
+  return result;
+}
+
+const options = (data) => data.map((item) => '<option value="'+item.id+'">'+html(item.name)+'</option>').join('');
+const select = (name,label,data) => '<label>'+label+'<select name="'+name+'" required><option value="">Выбрать</option>'+options(data)+'</select></label>';
+const box = (title,subtitle,content) => `<section class="panel"><h2>${title}</h2><p class="muted">${subtitle}</p>${content}</section>`;
+const note = '<p class="feedback" aria-live="polite"></p>';
+
+let accessIntroPending = true;
+const accessIcon = `<svg viewBox="0 0 100 100" fill="none" role="img" aria-label="Сбер">
+  <defs><linearGradient id="sber-green" x1="19" y1="73" x2="80" y2="24" gradientUnits="userSpaceOnUse"><stop stop-color="#baff18"/><stop offset=".49" stop-color="#64f34c"/><stop offset=".87" stop-color="#24f2c8"/><stop offset="1" stop-color="#18e5ed"/></linearGradient></defs>
+  <g stroke="url(#sber-green)" stroke-width="11"><path class="sber-ring" pathLength="100" d="M75.46 24.54a36 36 0 1 0 10 31.71" /><path class="sber-check" pathLength="100" d="m30 47 15 13 41-30" stroke-linejoin="round"/></g>
+  <g stroke="#c6ffe0" stroke-width="1" opacity=".58"><path class="sber-ring" pathLength="100" d="M75.46 24.54a36 36 0 1 0 10 31.71"/><path class="sber-check" pathLength="100" d="m30 47 15 13 41-30"/></g>
+</svg>`;
+const eyeIcon = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M2.5 12s3.4-5.5 9.5-5.5 9.5 5.5 9.5 5.5-3.4 5.5-9.5 5.5S2.5 12 2.5 12Z" stroke="currentColor" stroke-width="1.6"/><circle cx="12" cy="12" r="2.4" stroke="currentColor" stroke-width="1.6"/></svg>';
+const accessButton = (title) => `<button class="access-primary"><span class="button-label">${title}</span><span class="button-loader" aria-hidden="true"></span></button>`;
+
+function accessShell(content,mode='login') {
+  const canRegister = state.config.demo || state.config.smtp;
+  const formModes = ['login','register'];
+  const standardForm = formModes.includes(mode);
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const animateIntro = accessIntroPending && standardForm && !reducedMotion;
+  accessIntroPending = false;
+  const nav = standardForm && canRegister ? `<nav class="access-nav" aria-label="Доступ к школьному журналу">
+    <button type="button" id="show-login" ${mode==='login'?'aria-current="page"':''}>Вход</button>
+    <button type="button" id="show-registration" ${mode==='register'?'aria-current="page"':''}>Регистрация</button>
+  </nav>` : '';
+  const endOfHeading = content.indexOf('</h1>') + '</h1>'.length;
+  const heading = content.slice(0,endOfHeading);
+  const fields = content.slice(endOfHeading);
+  const screen = root.firstElementChild;
+  if (nav && screen?.querySelector('.access-nav') && formModes.includes(screen.dataset.accessMode)) {
+    const frame = screen.querySelector('.access-frame');
+    const headingBlock = frame.querySelector('.access-heading');
+    const fieldsBlock = frame.querySelector('.access-fields');
+    screen.dataset.accessMode = mode;
+    frame.querySelectorAll('.access-nav button').forEach((tab) => tab.removeAttribute('aria-current'));
+    frame.querySelector(mode === 'register' ? '#show-registration' : '#show-login').setAttribute('aria-current','page');
+    for (const [section,markup] of [[headingBlock,heading],[fieldsBlock,fields]]) {
+      section.getAnimations().forEach((animation) => animation.cancel());
+      section.innerHTML = markup;
+      if (!reducedMotion) {
+        section.animate([{opacity:.66},{opacity:1}],{duration:220,easing:'ease-out'});
+      }
+    }
+    return;
+  }
+  root.innerHTML = `<div class="access-page${animateIntro ? ' access-intro' : ''}" data-access-mode="${mode}"><div class="access-layout">
+    <section class="access-hero">
+      <a class="access-brand" href="/"><span class="access-mark">${accessIcon}</span><span class="access-title"><span class="access-title-prefix">Школа:</span><span class="access-title-name">Перезагрузка</span></span></a>
+    </section>
+    <section class="access-main"><div class="access-frame"><div class="access-heading">${heading}</div>${nav}<div class="access-fields">${fields}</div></div></section>
+  </div></div>`;
+  if (animateIntro) runAccessIntro();
+}
+
+function runAccessIntro() {
+  const screen = root.firstElementChild;
+  const mark = screen.querySelector('.access-mark');
+  const bounds = mark.getBoundingClientRect();
+  const centered = 'translate('+(innerWidth/2-bounds.x-bounds.width/2)+'px,'+
+    (innerHeight/2-bounds.y-bounds.height/2)+'px) scale('+(Math.min(222,innerWidth*.5)/bounds.width)+')';
+  const intro = mark.animate([
+    {transform:centered,offset:0},
+    {transform:centered,offset:.66},
+    {transform:'translate(0,0) scale(1)',offset:1,easing:'ease-out'}
+  ],{duration:2040,easing:'cubic-bezier(.45,0,.27,1)',fill:'backwards'});
+  const finish = () => {
+    screen.classList.remove('access-intro');
+    window.removeEventListener('resize',skipIntro);
+  };
+  const skipIntro = () => { intro.cancel(); finish(); };
+  window.addEventListener('resize',skipIntro,{once:true});
+  intro.finished.then(finish,finish);
+}
+
+function showAuth(invitation) {
+  accessShell(`<h1>${invitation ? 'Создайте пароль' : 'Вход в журнал'}</h1>
+    ${invitation ? `<p class="access-description">${html(invitation.name)} · ${html(invitation.email)}</p>` : ''}
+    <form id="auth" class="access-form">${invitation ? '' : '<label><span class="access-field-label">Логин или почта</span><input name="login" required autocomplete="username" placeholder="Логин или почта"></label>'}
+    <label class="access-field-label" for="access-password">Пароль</label><div class="password-field"><input id="access-password" name="password" type="password" required autocomplete="${invitation ? 'new-password' : 'current-password'}" ${invitation ? 'minlength="12" placeholder="Минимум 12 символов"' : 'placeholder="Пароль"'}><button type="button" id="password-visibility" aria-label="Показать пароль" aria-pressed="false">${eyeIcon}</button></div>
+    ${accessButton(invitation ? 'Активировать аккаунт' : 'Войти')}${note}</form>
+    ${state.config.demo && !invitation ? `<div class="demo"><p class="eyebrow">Войти в демо</p><div>
+      ${Object.entries(demos).map(([id,label]) => `<button class="secondary" data-demo="${id}">${label}</button>`).join('')}
+    </div></div>` : ''}`,invitation ? 'invite' : 'login');
+}
+
+function showRegistration() {
+  accessShell(`<h1>Регистрация</h1>
+    <form id="register" class="access-form">
+      <label><span class="access-field-label">Имя и фамилия</span><input name="name" autocomplete="name" minlength="2" maxlength="100" placeholder="Имя и фамилия" required></label>
+      <label><span class="access-field-label">Электронная почта</span><input type="email" name="email" autocomplete="email" maxlength="254" placeholder="Электронная почта" required></label>
+      ${accessButton('Подать заявку')}${note}
+    </form><p class="access-steps">Подтвердите почту и дождитесь решения директора.</p>`,'register');
+}
+
+function showConfirmation() {
+  accessShell(`<h1>Подтвердите почту</h1><p class="access-description">После подтверждения заявка поступит директору.</p>
+    <form id="confirm-email" class="access-form">${accessButton('Подтвердить адрес')}${note}</form>`,'confirm');
+}
+
+function showAccessResult(title,description,link) {
+  accessShell(`<span class="access-status" aria-hidden="true">✓</span><h1 tabindex="-1">${title}</h1><p class="access-description">${description}</p>
+    <p class="result-link"><a href="/">Вернуться ко входу</a></p><p class="demo-result"></p>`,'result');
+  if (link) appendLink(root.querySelector('.demo-result'),link,'Открыть демо-подтверждение');
+  root.querySelector('.access-frame h1').focus({preventScroll:true});
+}
+
+function form(title,desc,kind,fields,button) {
+  return box(title,desc,`<form data-action="${kind}">${fields}<button>${button}</button>${note}</form>`);
+}
+function roleFields() {
+  const roles = Object.entries(state.config.roleNames).map(([role,label]) =>
+    `<option value="${role}">${label}</option>`).join('');
+  return `<label>Роль<select name="role" required><option value="">Выбрать</option>${roles}</select></label>
+    <div data-class hidden>${select('class_id','Класс',state.data.classes)}</div>
+    <div data-subject hidden>${select('subject_id','Предмет',state.data.subjects)}</div>`;
+}
+
+function registrationPanel() {
+  const statuses = {pending:'На рассмотрении',approved:'Одобрена',rejected:'Отклонена'};
+  const cards = state.requests.map((request) => {
+    const id = request.id;
+    const hidden = `<input type="hidden" name="request_id" value="${id}">`;
+    const detail = `<div class="request-head"><div><h3>${html(request.name)}</h3><span class="muted">${html(request.email)} · Почта подтверждена</span></div>
+      <span class="pill">${statuses[request.status]}</span></div>`;
+    const actions = request.status === 'pending'
+      ? `<form data-action="registrations" data-request="${id}">${hidden}${roleFields()}
+        <div class="decision-buttons"><button name="decision" value="approve">Одобрить и отправить письмо</button>
+        <button class="secondary" name="decision" value="reject" formnovalidate>Отклонить</button></div>${note}</form>`
+      : request.notification_failed
+        ? `<form data-action="registrations" data-request="${id}">${hidden}
+        <p>Письмо об отклонении не отправлено.</p><button name="decision" value="retry">Повторить отправку</button>${note}</form>`
+        : '';
+    return `<article class="request-card">${detail}${actions}<p class="feedback" data-request-result="${id}" aria-live="polite"></p></article>`;
+  }).join('');
+  return box('Заявки на регистрацию','Сюда попадают заявки с подтверждённым адресом.',
+    `<button class="secondary" data-page="requests">Обновить список</button>
+    <div class="request-list">${cards || '<p class="muted">Подтверждённых заявок пока нет.</p>'}</div>`);
+}
+
+function showDashboard() {
+  const {account,roles} = state.user;
+  const {classes,subjects,accounts,scope} = state.data;
+  const director = scope.role === 'director';
+  const manage = director || scope.role === 'deputy';
+  const student = scope.role === 'student';
+  const tabs = student ? {classes:'Мой класс'} : {classes:'Классы',subjects:'Предметы',accounts:manage?'Аккаунты':'Ученики'};
+  if (director) tabs.requests = 'Заявки';
+  const current = Object.hasOwn(tabs,state.page) ? state.page : 'classes';
+  const roleOptions = roles.map((role) => `<option value="${role.id}" ${role.id===scope.id?'selected':''}>${html(roleLabel(role))}</option>`).join('');
+  const accountRows = accounts.map((person) => `<tr><td><strong>${html(person.name)}</strong></td><td>${html(person.login || '—')}</td><td>${person.assignments.map((role) => `<span class="pill">${html(roleLabel(role))}</span>`).join(' ') || '—'}</td></tr>`).join('');
+  const accountsPanel = box(tabs.accounts,'Роли и учебные назначения',`<div class="scroll"><table><thead><tr><th>Имя</th><th>Логин</th><th>Роли</th></tr></thead><tbody>${accountRows || '<tr><td colspan="3">Записей пока нет</td></tr>'}</tbody></table></div>`);
+  let content = '';
+  if (current === 'classes') {
+    content = box(student?'Мой класс':'Классы школы',html(scope.subject_name ? 'Предмет: '+scope.subject_name : account.school),
+      `<div class="class-grid">${classes.map((group) => {
+        const count = accounts.filter((person) => person.assignments.some((role) => role.role==='student' && role.class_id===group.id)).length;
+        return `<article><span class="eyebrow">Класс</span><strong>${html(group.name)}</strong>${student?'':`<span class="muted">Учеников: ${count}</span><button class="secondary" data-class-id="${group.id}">Список</button>`}</article>`;
+      }).join('') || '<p>Классов пока нет</p>'}</div>`);
+    const group = classes.find((item) => item.id === state.classId);
+    if (group && !student) {
+      const roster = accounts.filter((person) => person.assignments.some((role) => role.role==='student' && role.class_id===group.id));
+      content += box('Ученики · '+html(group.name),'Состав класса',`<ul class="items">${roster.map((person) =>
+        `<li>${html(person.name)}</li>`).join('') || '<li>В классе пока нет учеников</li>'}</ul>`);
+    }
+    if (manage) content += form('Добавить класс','Например, 7В или 10А','classes','<label>Название<input name="name" maxlength="80" placeholder="7В" required></label>','Создать класс');
+  }
+  if (current === 'subjects') {
+    content = box('Предметы','Доступные предметы',`<ul class="items">${subjects.map((subject) => `<li>${html(subject.name)}</li>`).join('') || '<li>Список пока пуст</li>'}</ul>`);
+    if (manage) content += form('Добавить предмет','Предмет появится в списке при назначении учителя','subjects','<label>Название<input name="name" maxlength="80" placeholder="Геометрия" required></label>','Создать предмет');
+  }
+  if (current === 'accounts') {
+    content = accountsPanel;
+    if (director) content += `<div class="forms">${form('Пригласить в школу',state.config.smtp?'Получатель задаст пароль по ссылке из письма.':'В демо ссылка появится после создания приглашения.', 'invitations',
+      '<label>Имя<input name="name" required></label><label>Электронная почта<input name="email" type="email" required></label>'+roleFields(),'Создать приглашение')}
+      ${form('Назначить ещё одну роль','Один сотрудник может совмещать несколько назначений.', 'assignments',select('account_id','Аккаунт',accounts)+roleFields(),'Назначить')}</div>`;
+  }
+  if (current === 'requests') content = registrationPanel();
+  root.innerHTML = `<div class="workspace"><aside>${logo}<nav>${Object.entries(tabs).map(([key,title]) =>
+    `<button class="${current===key?'active':''}" data-page="${key}">${title}</button>`).join('')}</nav></aside>
+    <div class="workbody"><header><div><p class="eyebrow">${html(account.school)}</p><h1>${tabs[current]}</h1></div>
+    <div class="profile"><label>${html(account.name)}<select id="scope" aria-label="Роль">${roleOptions}</select></label><button class="secondary" id="logout">Выйти</button></div></header>
+    <div class="content">${content}</div></div></div>`;
+  root.querySelectorAll('select[name="role"]').forEach(syncFields);
+}
+
+function syncFields(selectBox) {
+  const form = selectBox.form;
+  for (const [part,visible] of [['class',['teacher','homeroom','student'].includes(selectBox.value)],['subject',selectBox.value==='teacher']]) {
+    const field = form.querySelector('[data-'+part+']');
+    field.hidden = !visible;
+    field.querySelector('select').disabled = !visible;
+  }
+}
+async function loadDashboard() {
+  state.user = await api('me');
+  const role = state.user.roles.find((value) => value.id === state.scope) || state.user.roles[0];
+  state.scope = role.id;
+  state.data = await api('overview?scope='+state.scope);
+  if (state.page === 'requests' && role.role === 'director') {
+    state.requests = await api('registrations?scope='+state.scope);
+  }
+  showDashboard();
+}
+async function login(credentials) {
+  await api('login',credentials);
+  await loadDashboard();
+}
+
+root.addEventListener('change',async (event) => {
+  const el = event.target;
+  if (el.name === 'role') syncFields(el);
+  if (el.id === 'scope') {
+    state.scope = Number(el.value);
+    state.page = 'classes';
+    state.classId = null;
+    try { await loadDashboard(); } catch(error) { window.alert(error.message); }
+  }
+});
+root.addEventListener('click',async (event) => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  if (button.dataset.page) {
+    state.page = button.dataset.page;
+    try { await loadDashboard(); } catch(error) { window.alert(error.message); }
+  }
+  if (button.id === 'show-registration' && button.getAttribute('aria-current') !== 'page') {
+    showRegistration();
+    root.querySelector('#show-registration').focus({preventScroll:true});
+  }
+  if (button.id === 'show-login' && button.getAttribute('aria-current') !== 'page') {
+    showAuth();
+    root.querySelector('#show-login').focus({preventScroll:true});
+  }
+  if (button.id === 'password-visibility') {
+    const field = root.querySelector('#access-password');
+    const show = field.type === 'password';
+    field.type = show ? 'text' : 'password';
+    button.setAttribute('aria-pressed',String(show));
+    button.setAttribute('aria-label',show?'Скрыть пароль':'Показать пароль');
+  }
+  if (button.dataset.classId) { state.classId = Number(button.dataset.classId); showDashboard(); }
+  if (button.id === 'logout') {
+    try { await api('logout',{}); state.scope=null; state.page='classes'; showAuth(); }
+    catch(error) { window.alert(error.message); }
+  }
+  if (button.dataset.demo) {
+    button.disabled = true;
+    try { await login({login:button.dataset.demo,password:'SchoolDemo2026!'}); }
+    catch(error) { root.querySelector('.feedback').textContent=error.message; }
+    finally { button.disabled = false; }
+  }
+});
+root.addEventListener('submit',async (event) => {
+  event.preventDefault();
+  const form = event.target;
+  const data = Object.fromEntries(new FormData(form,event.submitter));
+  const button = event.submitter || form.querySelector('button');
+  const status = form.querySelector('.feedback');
+  if (form.getAttribute('aria-busy') === 'true') return;
+  form.setAttribute('aria-busy','true');
+  button.disabled = true;
+  status.textContent = '';
+  const label = button.querySelector('.button-label');
+  const buttonTitle = label?.textContent;
+  if (label) label.textContent = form.id === 'register' ? 'Отправляем заявку…' : 'Проверяем…';
+  try {
+    if (form.id === 'auth') {
+      if (inviteToken) {
+        const invitation = await api('invitation?token='+encodeURIComponent(inviteToken));
+        await api('activate',{token:inviteToken,password:data.password});
+        inviteToken = null;
+        history.replaceState(null,'','/');
+        await login({login:invitation.email,password:data.password});
+      } else await login(data);
+    } else if (form.id === 'register') {
+      const result = await api('register',data);
+      showAccessResult('Проверьте почту','Если этот адрес доступен для регистрации, вы получите письмо со ссылкой для подтверждения. Проверьте также папку «Спам».',result.link);
+    } else if (form.id === 'confirm-email') {
+      await api('confirm-email',{token:confirmToken});
+      history.replaceState(null,'','/');
+      showAccessResult('Почта подтверждена','Заявка передана директору. Решение придёт на электронную почту.');
+    } else {
+      const result = await api(form.dataset.action+'?scope='+state.scope,data);
+      await loadDashboard();
+      const updated = form.dataset.request
+        ? root.querySelector(`[data-request-result="${form.dataset.request}"]`)
+        : root.querySelector(`form[data-action="${form.dataset.action}"] .feedback`);
+      if (result.link) {
+        updated.append('Демо-приглашение: ');
+        appendLink(updated,result.link,'Открыть активацию');
+      } else if (result.notificationFailed) {
+        updated.textContent = 'Решение сохранено. Письмо можно отправить повторно.';
+      } else updated.textContent = result.sent ? 'Письмо с приглашением отправлено' : 'Сохранено';
+    }
+  } catch(error) { status.textContent = error.message; }
+  finally {
+    button.disabled = false;
+    form.removeAttribute('aria-busy');
+    if (label) label.textContent = buttonTitle;
+  }
+});
+
+function appendLink(parent,href,title) {
+  const link = document.createElement('a');
+  link.href = href;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.textContent = title;
+  parent.append(' ',link);
+}
+
+let inviteToken = new URLSearchParams(location.search).get('invite');
+const confirmToken = new URLSearchParams(location.search).get('confirm');
+try {
+  state.config = await api('config');
+  if (inviteToken) showAuth(await api('invitation?token='+encodeURIComponent(inviteToken)));
+  else if (confirmToken) showConfirmation();
+  else {
+    try { await loadDashboard(); }
+    catch(error) { if (error.status !== 401) throw error; showAuth(); }
+  }
+} catch(error) {
+  root.innerHTML = `<section class="panel problem"><h1>Не удалось открыть журнал</h1><p>${html(error.message)}</p><a href="/">На главную</a></section>`;
+}
+
