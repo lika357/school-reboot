@@ -358,3 +358,4 @@ form{display:grid;gap:.75rem;margin-top:.8rem}form button{justify-self:start}lab
   .workspace .review-controls{padding:.75rem;border-radius:14px;background:#dff7e9}
 }
 @media(min-width:781px){.workspace .mobile-journal-menu,.workspace .menu-backdrop{display:none}}
+@media(max-width:780px){.workspace .workbody{grid-column:2}}
