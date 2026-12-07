@@ -920,3 +920,148 @@ html.school-play,html.school-play body{overflow:hidden;overscroll-behavior:none;
 .workspace .play-stage .world-loading .fallback-picture{width:min(440px,85vw);max-height:34vh;object-fit:contain;border-radius:20px}
 .workspace .play-stage .world-loading .fallback-open{margin-top:.2rem;font-size:.85rem}
 .workspace .play-stage .world-loading .fallback-note{max-width:460px;margin:0 auto;font-size:.86rem}
+
+/* V24: cinematic mascot scenes, living wardrobe and game profile. */
+.workspace .cinematic-intro{max-width:1180px;width:100%;padding:clamp(.65rem,1.8vw,1.3rem);background:#f4faf2}
+.workspace .story-stage{position:relative;isolation:isolate;overflow:hidden;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);min-height:clamp(380px,65svh,650px);gap:clamp(.6rem,2vw,2rem);padding:clamp(1rem,3vw,2rem);background:linear-gradient(90deg,#173e3622,#173e3600 35%,#183b3540),url('/assets/classroom-story.webp') center/cover no-repeat;border:1px solid #d5e8d2;border-radius:22px;box-shadow:inset 0 -45px 80px #17372b3d}
+.workspace .story-scene-label{position:absolute;left:1rem;top:1rem;padding:.45rem .7rem;border:1px solid #ffffff85;background:#123d32d4;color:#efffea;border-radius:999px;font-size:.61rem;font-weight:800;letter-spacing:.075em;z-index:3;display:flex;align-items:center;gap:.45rem}
+.workspace .story-scene-label i,.workspace .profile-live i,.workspace .fitting-label i{width:7px;height:7px;border-radius:50%;background:#a6f5a2;box-shadow:0 0 7px #aff6a0;display:inline-block}
+.workspace .story-stage .intro-portrait{background:transparent;padding:0;gap:.15rem;align-self:end}
+.workspace .story-stage .intro-portrait-caption{background:#123d32e5;color:#f0ffeb;border-color:#c3e9ce76;z-index:2}
+.workspace .story-stage .story-bubble{position:relative;background:#fffff9f5;box-shadow:0 12px 40px #173b3540;backdrop-filter:blur(16px);align-self:center;gap:.9rem;animation:story-bubble-in .42s cubic-bezier(.15,.9,.3,1.18) both;z-index:3}
+.workspace .story-bubble:before{content:"";position:absolute;top:40%;left:-24px;width:28px;height:35px;background:#fffff9f5;clip-path:polygon(100% 0,100% 100%,0 60%)}
+.workspace .story-bubble .intro-speaker{display:flex;align-items:center;gap:.4rem}
+.workspace .story-talking{display:inline-flex;align-items:center;gap:3px;margin-left:.25rem;height:14px}
+.workspace .story-talking i{width:4px;height:5px;border-radius:2px;background:#42a86d;animation:story-talk .7s ease-in-out infinite alternate}
+.workspace .story-talking i:nth-child(2){animation-delay:.21s}
+.workspace .story-talking i:nth-child(3){animation-delay:.42s}
+@keyframes story-talk{to{height:13px}}
+@keyframes story-bubble-in{from{opacity:0;transform:translate(-9px,7px) scale(.96)}to{opacity:1;transform:none}}
+.workspace .hero-scene{position:relative;width:100%;height:clamp(210px,42svh,440px);display:grid;place-items:center;isolation:isolate;overflow:hidden}
+.workspace .hero-intro{height:clamp(260px,53svh,535px);overflow:visible}
+.workspace .hero-aura{position:absolute;inset:12% 9% 0;border-radius:50%;background:radial-gradient(ellipse at 50% 64%,#edffd268,#b9ffba28 47%,transparent 73%);animation:hero-aura 4s ease-in-out infinite;z-index:0;pointer-events:none}
+.workspace .hero-canvas,.workspace .hero-fallback{position:absolute;inset:0;display:grid;place-items:center;z-index:1}
+.workspace .hero-canvas{pointer-events:none}
+.workspace .hero-canvas canvas{width:100%;height:100%;display:block}
+.workspace .hero-fallback .game-cat,.workspace .intro-stage .hero-fallback .game-cat{display:grid;place-items:center;width:100%;height:100%;margin:0;animation:hero-idle 3.3s ease-in-out infinite;transform-origin:50% 92%}
+.workspace .hero-fallback .game-cat img,.workspace .intro-stage .hero-fallback .game-cat img,.workspace .play-fitting .hero-fallback .game-cat img{height:100%;width:100%;max-height:100%;object-fit:contain;object-position:center bottom;filter:drop-shadow(0 10px 12px #16392b36)}
+.workspace .hero-scene[data-hero-ready=true] .hero-fallback{visibility:hidden}
+.workspace .hero-sparkles{position:absolute;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+.workspace .hero-sparkles i{position:absolute;left:calc(10% + mod(var(--i)*23%,80%));top:calc(11% + mod(var(--i)*31%,70%));font-style:normal;font-size:clamp(.8rem,2vw,1.4rem);text-shadow:0 0 7px #ffef9a,0 0 18px #f7ffcc;color:#fff4af;animation:hero-star 2.8s calc(var(--i)*-.47s) ease-in-out infinite both}
+.workspace .hero-sparkles i:nth-child(1){left:14%;top:19%}.workspace .hero-sparkles i:nth-child(2){left:76%;top:17%}.workspace .hero-sparkles i:nth-child(3){left:22%;top:65%}.workspace .hero-sparkles i:nth-child(4){left:83%;top:57%}.workspace .hero-sparkles i:nth-child(5){left:8%;top:44%}.workspace .hero-sparkles i:nth-child(6){left:88%;top:36%}
+@keyframes hero-idle{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-7px) rotate(1.5deg)}}
+@keyframes hero-aura{50%{opacity:.55;transform:scale(.94)}}
+@keyframes hero-star{0%,100%{opacity:0;transform:scale(.58) translateY(3px)}45%{opacity:.95;transform:scale(1.12) translateY(-7px)}}
+.workspace .hero-wardrobe .hero-fallback .game-cat{animation:hero-fitting 4s ease-in-out infinite}
+@keyframes hero-fitting{0%,100%{transform:translateY(0) rotate(-4deg) scale(1)}28%{transform:translateY(-8px) rotate(5deg) scale(1.035)}65%{transform:translateY(-3px) rotate(-2deg) scale(.99)}}
+.workspace .play-fitting{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 60%,#c6ebc5,#e2f5e1 60%,#f0f8e9);padding:.8rem;border:1px solid #d6ebd0}
+.workspace .fitting-label{display:flex;justify-content:space-between;align-items:center;width:100%;font-size:.64rem;letter-spacing:.06em;color:#3c7154}
+.workspace .fitting-label>span:nth-child(2){background:#ffffffb5;border-radius:999px;padding:.3rem .5rem}
+.workspace .fitting-label i{background:#41a96e;box-shadow:0 0 6px #4ba96e}
+.workspace .fitting-tip{font-size:.75rem;line-height:1.4;padding:.4rem .7rem;text-align:center;background:#fff9;border-radius:999px}
+.workspace .play-navigation{display:flex;align-items:center;gap:.35rem;min-width:0}
+.workspace .play-profile-link{color:#d8f6dd}
+.workspace .play-character{pointer-events:auto;cursor:pointer;text-align:left;touch-action:manipulation;z-index:4}
+.workspace .play-character:hover{background:#174d3c;box-shadow:0 0 0 2px #bdeec2a0}
+.workspace .profile-scroll{background:radial-gradient(ellipse at 12% 0%,#d1f6dc,#f4fbf2 64%)}
+.workspace .profile-layout{display:grid;grid-template-columns:minmax(235px,.72fr) minmax(0,1.6fr);align-items:start;gap:clamp(.8rem,2vw,1.5rem);width:min(1120px,100%);margin:0 auto}
+.workspace .profile-hero-card{display:grid;gap:.5rem;overflow:hidden;padding:clamp(.8rem,2vw,1.4rem);border-radius:24px;color:#f1fff0;background:radial-gradient(ellipse at 50% 46%,#4a9468,#20533e 65%,#123b2f);box-shadow:0 11px 33px #13432b26;border:1px solid #92c9a1}
+.workspace .profile-overline{display:flex;justify-content:space-between;align-items:center;gap:.35rem;font-size:.65rem;letter-spacing:.07em;color:#cae8c9;font-weight:800}
+.workspace .profile-live{display:inline-flex;align-items:center;gap:.3rem;font-size:.63rem;letter-spacing:0;border:1px solid #a2d4a47e;padding:.25rem .4rem;border-radius:999px}
+.workspace .profile-identity{display:grid;justify-items:center;gap:.45rem;text-align:center}
+.workspace .profile-identity h2{color:#f4fff0;font-size:clamp(1.55rem,3vw,2.1rem);margin:0}
+.workspace .profile-identity p{font-size:.83rem;color:#cce9ce}
+.workspace .profile-edit{margin-top:.25rem;display:flex;align-items:center;gap:.4rem;color:#f3fff0;background:#ffffff20;border:1px solid #bce7c883}
+.workspace .profile-edit svg{width:18px;height:18px}
+.workspace .profile-main{display:grid;gap:1rem;min-width:0}
+.workspace .profile-heading{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+.workspace .profile-heading h2{margin:.25rem 0 0;font-size:clamp(1.35rem,3vw,2rem)}
+.workspace .profile-heading button{font-size:.77rem;white-space:nowrap}
+.workspace .profile-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:.6rem}
+.workspace .profile-stats article{background:#fff;border:1px solid #d4e9d8;box-shadow:0 5px 16px #2c68430c;border-radius:17px;padding:.75rem;display:grid;gap:.3rem;align-content:start}
+.workspace .profile-stats article>span{display:grid;place-items:center;color:#267d4e;background:#e2f6d8;border-radius:10px;width:32px;height:32px;font-size:1.15rem;font-weight:900}
+.workspace .profile-stats article:first-child>span{color:#a46b15;background:#fff1cd}
+.workspace .profile-stats article>strong{font-size:clamp(1.25rem,3vw,1.75rem);line-height:1.15;font-variant-numeric:tabular-nums;color:#184533}
+.workspace .profile-stats strong small{font-size:.8rem;color:#83a48d}
+.workspace .profile-stats article>small{font-size:.71rem;line-height:1.25;color:#5e7969}
+.workspace .profile-section{display:grid;gap:.8rem;padding:clamp(.85rem,2vw,1.25rem);background:#fff;border:1px solid #d3ead5;border-radius:20px}
+.workspace .profile-section h3{display:flex;justify-content:space-between;align-items:center;font-size:1.02rem;margin:0}
+.workspace .profile-section h3 b{color:#268451;font-size:.9rem}
+.workspace .profile-room{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;align-items:center;gap:.65rem;padding:.3rem 0}
+.workspace .profile-room div{display:grid;gap:.15rem}
+.workspace .profile-room strong{font-size:.83rem}
+.workspace .profile-room small{font-size:.69rem;color:#658673}
+.workspace .profile-room progress,.workspace .repair-card progress{accent-color:#36aa6b;width:100%;height:9px;border-radius:999px}
+.workspace .profile-room>b{font-size:.8rem;color:#2d7950}
+.workspace .profile-achievements{display:grid;grid-template-columns:repeat(auto-fit,minmax(205px,1fr));gap:.5rem}
+.workspace .profile-achievement{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:.55rem;align-items:center;padding:.5rem;border-radius:13px;border:1px solid #dcebdd;background:#f9fcf7}
+.workspace .profile-achievement>span{display:grid;place-items:center;width:36px;height:36px;background:#e1f4d8;color:#277f4d;border-radius:11px;font-size:1.25rem}
+.workspace .profile-achievement[data-earned=false]>span{background:#eef1e8;color:#95a196}
+.workspace .profile-achievement[data-earned=false]{opacity:.75}
+.workspace .profile-achievement div{display:grid;gap:.15rem}
+.workspace .profile-achievement strong{font-size:.78rem}
+.workspace .profile-achievement small{font-size:.65rem;color:#65836f;line-height:1.3}
+.workspace .profile-achievement>b{font-size:.8rem;color:#278550}
+.workspace .repair-overlay{position:absolute;inset:0;z-index:19;display:grid;place-items:center;background:#143b32a6;backdrop-filter:blur(7px);padding:.65rem;touch-action:none}
+.workspace .repair-overlay[hidden]{display:none}
+.workspace .repair-card{position:relative;display:grid;justify-items:center;gap:.42rem;width:min(460px,100%);max-height:100%;overflow:auto;background:linear-gradient(145deg,#fffef3,#edf8e9);color:#1b5037;border:1px solid #fff;border-radius:24px;box-shadow:0 15px 50px #082c2855;padding:clamp(.65rem,2vw,1.4rem);text-align:center;animation:story-bubble-in .3s ease-out both}
+.workspace .repair-kicker{display:flex;align-items:center;gap:.45rem;font-size:.67rem;font-weight:800;letter-spacing:.11em;color:#268158}
+.workspace .repair-kicker span{display:grid;place-items:center;width:27px;height:27px;background:#dbf0d7;border-radius:8px;font-size:1.1rem}
+.workspace .repair-card>strong{font-size:clamp(1.04rem,2.8vw,1.36rem);line-height:1.2}
+.workspace .repair-scene{position:relative;width:100%;height:clamp(130px,32svh,255px);background:radial-gradient(ellipse,#ccecc5,#edf6e9 74%);border-radius:16px;overflow:hidden}
+.workspace .repair-scene .hero-repair{height:100%}
+.workspace .repair-scene .hero-fallback{right:36%;bottom:2%}
+.workspace .repair-scene .hero-fallback .game-cat{animation:repair-pose .56s ease-in-out infinite alternate}
+.workspace .repair-scene .hero-fallback::after{content:"⚒";position:absolute;left:78%;top:25%;font-size:2.4rem;transform-origin:30% 90%;animation:repair-hammer .56s ease-in-out infinite alternate;filter:drop-shadow(0 3px 4px #24372d35)}
+.workspace .repair-workbench{position:absolute;right:9%;bottom:10%;color:#448963;display:grid;place-items:center;background:#fbfff3;border:4px solid #9a7652;border-radius:7px;width:32%;height:40%;font-size:clamp(2rem,7vw,3.8rem);box-shadow:0 7px 0 #846645;animation:repair-work .56s ease-in-out infinite alternate}
+.workspace .hero-repair[data-hero-ready=true]+.repair-workbench{display:none}
+.workspace .hero-repair[data-hero-ready=true] .hero-fallback:after{display:none}
+.workspace .repair-card p{font-size:.85rem;font-weight:750;color:#31664a}
+.workspace .repair-card>small{font-size:.68rem;color:#5a7969}
+@keyframes repair-hammer{from{transform:rotate(-30deg)}to{transform:rotate(42deg) translateY(12px)}}
+@keyframes repair-pose{from{transform:rotate(-4deg)}to{transform:rotate(5deg) translateY(4px)}}
+@keyframes repair-work{to{transform:translateY(2px);filter:brightness(1.09)}}
+@media(max-width:1050px){
+  .workspace .play-navigation{grid-column:4;grid-row:1}
+  .workspace .play-profile-link span{display:none}
+  .workspace .play-navigation .play-wardrobe{grid-column:auto}
+}
+@media(max-width:600px){
+ .workspace .cinematic-intro{padding:.5rem;gap:.6rem}
+ .workspace .story-stage{grid-template-columns:1fr;min-height:0;gap:.15rem;padding:.7rem;background-position:50% 30%}
+ .workspace .story-stage .intro-portrait{padding-top:.75rem}
+ .workspace .hero-intro{height:clamp(190px,33svh,320px)}
+ .workspace .story-stage .story-bubble{padding:.8rem;gap:.55rem;border-radius:16px}
+ .workspace .story-bubble:before{left:calc(50% - 13px);top:-17px;width:26px;height:20px;clip-path:polygon(50% 0,100% 100%,0 100%)}
+ .workspace .story-scene-label{top:.45rem;left:.45rem;font-size:.52rem;padding:.3rem .5rem}
+ .workspace .story-stage .intro-portrait-caption{font-size:.63rem;padding:.28rem .55rem;margin-bottom:.3rem}
+ .workspace .story-bubble h3{font-size:1.12rem}
+ .workspace .story-bubble p{line-height:1.45;font-size:.83rem}
+ .workspace .profile-layout{grid-template-columns:1fr}
+ .workspace .profile-hero-card .hero-scene{height:clamp(155px,32svh,260px)}
+ .workspace .profile-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .workspace .profile-stats article:last-child{grid-column:1/-1}
+ .workspace .profile-heading h2{font-size:1.33rem}
+ .workspace .profile-room{gap:.4rem}
+ .workspace .hero-wardrobe{height:clamp(150px,34svh,290px)}
+}
+@media(max-width:390px){.workspace .play-topbar .play-navigation{gap:.2rem}.workspace .play-navigation .play-wardrobe span{display:none}.workspace .play-room strong{font-size:.79rem}}
+@media(max-height:500px) and (orientation:landscape){
+ .workspace .play-navigation{grid-column:auto;grid-row:1}
+ .workspace .play-navigation .play-icon span{display:none}
+ .workspace .repair-card{gap:.25rem;padding:.45rem .8rem}
+ .workspace .repair-scene{height:clamp(95px,26svh,175px)}
+ .workspace .repair-card>small{font-size:.62rem}
+ .workspace .story-stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:0}
+ .workspace .hero-intro{height:220px}
+}
+@media(prefers-reduced-motion:reduce){.workspace .hero-scene *,.workspace .story-bubble,.workspace .story-talking i,.workspace .repair-card,.workspace .repair-workbench{animation:none!important}}
+/* Explicitly constrain the portrait to the stage (including browsers without WebGL). */
+.workspace .hero-scene .hero-fallback .game-cat{position:absolute;inset:8px 8px 5px;width:auto;height:auto;min-width:0;min-height:0;max-width:none;transform-origin:50% 92%}
+.workspace .hero-scene .hero-fallback .game-cat img{position:absolute;inset:0;width:100%;height:100%;min-height:0;max-height:100%;max-width:100%;object-fit:contain;object-position:center bottom}
+.workspace .profile-hero-card button.profile-edit{background:#ffffff20;color:#efffea;border:1px solid #bce7c883}
+.workspace .profile-hero-card button.profile-edit:hover{background:#d6f1dd;color:#1b5037}
+.workspace .profile-room progress,.workspace .repair-card progress{border:0;appearance:none;background:#dcebdd;overflow:hidden}
+.workspace .profile-room progress::-webkit-progress-bar,.workspace .repair-card progress::-webkit-progress-bar{background:#dcebdd;border-radius:999px}
+.workspace .profile-room progress::-webkit-progress-value,.workspace .repair-card progress::-webkit-progress-value{background:linear-gradient(90deg,#2caa73,#9dd790);border-radius:999px}
+.workspace .profile-room progress::-moz-progress-bar,.workspace .repair-card progress::-moz-progress-bar{background:#36aa6b;border-radius:999px}

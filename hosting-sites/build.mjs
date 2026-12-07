@@ -25,6 +25,8 @@ for(const [url,file,mime,base64] of [
   ['/style.css','style.css','text/css; charset=utf-8',false],
   ['/assets/access-light.png','assets/access-light.png','image/png',true],
   ['/assets/today-cats.webp','assets/today-cats.webp','image/webp',true],
+  ['/assets/classroom-courtyard.webp','assets/classroom-courtyard.webp','image/webp',true],
+  ['/assets/classroom-story.webp','assets/classroom-story.webp','image/webp',true],
   ['/assets/school-room.webp','assets/school-room.webp','image/webp',true],
   ['/assets/cats.png','assets/cats.png','image/png',true],
 ]){

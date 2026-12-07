@@ -12,7 +12,7 @@ const review = {data:null,work:null,index:0,marking:null};
 const workUrl = (path='works') => path+'?scope='+state.scope;
 const lab={mode:"history",topic:""};
 const practice={data:null,answers:[],skill:'minus',homework:null,filter:''};
-const game={intro:0,room:'classroom',shop:false,effect:false,target:null,preview:null,replay:false,world:{}};
+const game={intro:0,room:'classroom',shop:false,profile:false,effect:false,target:null,preview:null,replay:false,world:{}};
 let disposeWorld=null;
 const navIcons = {
   diagnosis:'M3 19h18M6 15V9m6 6V5m6 10v-4',
@@ -220,7 +220,7 @@ function showDashboard() {
   if(current==='school'&&student&&practice.data){
     document.documentElement.classList.add('school-play');
     const inWorld=practice.data.petChosen&&practice.data.introDone&&!game.replay;
-    if(!inWorld){game.shop=false;}
+    if(!inWorld){game.shop=false;game.profile=false;}
     root.innerHTML=`<div class="workspace school-shell ${inWorld?'':'school-onboard'}">${!inWorld?'<header class="school-onboard-bar"><button class="secondary" data-page="today">← Журнал</button><strong>ШКОЛА: ПЕРЕЗАГРУЗКА</strong><span>3D</span></header>':''}${gameSchool(practice.data,html,game)}</div>`;
     const world=root.querySelector('[data-world-stage]');
     if(world){
@@ -234,6 +234,12 @@ function showDashboard() {
       }).catch(error=>{
         if(world.isConnected)world.querySelector('[data-world-loading]').textContent='Не удалось открыть 3D: '+error.message;
       });
+    }
+    else {
+      const hero=root.querySelector('[data-hero-scene]');
+      if(hero)import('./school3d.js').then(module=>{
+        if(hero.isConnected)disposeWorld=module.mountHeroScene(hero,practice.data);
+      }).catch(()=>{/* Animated portrait remains available without WebGL. */});
     }
     return;
   }
@@ -345,7 +351,7 @@ root.addEventListener('change',async (event) => {
     Object.assign(review,{data:null,work:null,index:0,marking:null});
     state.menuOpen = false;
     practice.answers=[];practice.data=null;practice.skill='minus';practice.homework=null;practice.filter='';
-    game.world={};game.shop=false;
+    game.world={};game.shop=false;game.profile=false;
     state.scope = Number(el.value);
     state.page = 'grades';
     Object.assign(journal,{data:null,period:'',pair:null,editing:null});
@@ -382,12 +388,15 @@ root.addEventListener('click',async (event) => {
     root.querySelector('[data-lab='+lab.mode+']')?.focus();
     return;
   }
-  if(button.matches('[data-preview],[data-intro-replay]')){if(button.dataset.preview)game.preview=button.dataset.preview;else {game.replay=true;game.intro=0;game.shop=false;}showDashboard();return;}
+  if(button.matches('[data-game-profile]')){
+    game.profile=button.dataset.gameProfile==='open';game.shop=false;game.preview=null;showDashboard();return;
+  }
+  if(button.matches('[data-preview],[data-intro-replay]')){if(button.dataset.preview)game.preview=button.dataset.preview;else {game.replay=true;game.intro=0;game.shop=false;game.profile=false;}showDashboard();return;}
   if(button.matches('[data-game-room],[data-intro-next],[data-inspect]')) {
     if(button.dataset.inspect){game.target=button.dataset.inspect;game.effect=false;}
     else if(button.hasAttribute('data-intro-next')) game.intro++;
     else {
-      game.shop=button.dataset.gameRoom==='shop';game.preview=null;
+      game.shop=button.dataset.gameRoom==='shop';game.profile=false;game.preview=null;
       if(!game.shop) game.room=button.dataset.gameRoom;
       game.effect=false;
       game.target=null;
@@ -420,7 +429,7 @@ root.addEventListener('click',async (event) => {
     return;
   }
   if (button.dataset.page) {
-    if(button.dataset.page==='school'&&state.page!=='school'){game.shop=false;game.preview=null;}
+    if(button.dataset.page==='school'&&state.page!=='school'){game.shop=false;game.profile=false;game.preview=null;}
     state.menuOpen = false;
     state.page = button.dataset.page;
     Object.assign(review,{work:null,index:0,marking:null});
@@ -452,7 +461,7 @@ root.addEventListener('click',async (event) => {
   }
   if (button.id === 'logout') {
     disposeWorld?.();disposeWorld=null;
-    try { await api('logout',{}); state.scope=null; Object.assign(game,{intro:0,room:'classroom',shop:false,effect:false,target:null,preview:null,replay:false,world:{}}); practice.answers=[]; practice.data=null;practice.skill='minus';practice.homework=null;practice.filter='';lab.mode='history';lab.topic=''; state.menuOpen=false; state.page='grades'; Object.assign(review,{data:null,work:null,index:0,marking:null}); Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
+    try { await api('logout',{}); state.scope=null; Object.assign(game,{intro:0,room:'classroom',shop:false,profile:false,effect:false,target:null,preview:null,replay:false,world:{}}); practice.answers=[]; practice.data=null;practice.skill='minus';practice.homework=null;practice.filter='';lab.mode='history';lab.topic=''; state.menuOpen=false; state.page='grades'; Object.assign(review,{data:null,work:null,index:0,marking:null}); Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
     catch(error) { window.alert(error.message); }
   }
   if(button.dataset.switchDemo && state.config.demo) {
@@ -461,7 +470,7 @@ root.addEventListener('click',async (event) => {
       await api('login',{login:id+(state.config.hostedDemo?'':'@example.com'),password:'SchoolDemo2026!'});
       state.scope=null;
       practice.answers=[];practice.skill='minus';practice.homework=null;practice.filter='';lab.mode='history';lab.topic='';
-      Object.assign(game,{intro:0,room:'classroom',shop:false,effect:false,target:null,preview:null,replay:false,world:{}});
+      Object.assign(game,{intro:0,room:'classroom',shop:false,profile:false,effect:false,target:null,preview:null,replay:false,world:{}});
       await loadDashboard();
     } catch(error) {root.querySelector('[data-demo-feedback]').textContent=error.message;}
     return;
@@ -470,7 +479,7 @@ root.addEventListener('click',async (event) => {
     if(!window.confirm('Сбросить очки, покупки, героя и результаты практики этого тестового ученика?')) return;
     try {
       practice.answers=[];
-      Object.assign(game,{intro:0,room:'classroom',shop:false,effect:false,target:null,preview:null,replay:false,world:{}});
+      Object.assign(game,{intro:0,room:'classroom',shop:false,profile:false,effect:false,target:null,preview:null,replay:false,world:{}});
       await updatePractice({action:'reset'});
       root.querySelector('[data-demo-feedback]').textContent='Прогресс сброшен.';
     } catch(error) {root.querySelector('[data-demo-feedback]').textContent=error.message;}
