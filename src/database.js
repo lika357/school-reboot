@@ -2,6 +2,7 @@ import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { sampleGrades } from './gradebook.js';
 
 const directory = process.env.SCHOOL_DATA_DIR || (process.argv.includes('--demo') ? 'data/test' : 'data/school');
 mkdirSync(directory, { recursive: true });
@@ -87,6 +88,18 @@ db.exec(`
     link TEXT,
     created_at INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS grades (
+    id INTEGER PRIMARY KEY,
+    school_id INTEGER NOT NULL REFERENCES schools(id),
+    class_id INTEGER NOT NULL REFERENCES classes(id),
+    subject_id INTEGER NOT NULL REFERENCES subjects(id),
+    student_id INTEGER NOT NULL REFERENCES accounts(id),
+    teacher_id INTEGER NOT NULL REFERENCES accounts(id),
+    value INTEGER NOT NULL CHECK(value BETWEEN 1 AND 5),
+    title TEXT NOT NULL,
+    date TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS gradebook_scope ON grades(school_id,class_id,subject_id,date);
 `);
 
 export const query = (sql, ...args) => db.prepare(sql).all(...args);
@@ -137,5 +150,13 @@ export function initDemo() {
     add(3,'teacher',1,1); add(3,'teacher',2,1);
     add(4,'student',1); add(5,'student',1); add(6,'student',1);
     add(7,'student',2); add(8,'student',3);
+  });
+  transaction(() => {
+    if (one('SELECT id FROM grades LIMIT 1')) return;
+    if (!one("SELECT id FROM accounts WHERE id=4 AND login='student@example.com'")) return;
+    for (const [student,group,subject,value,title,date,teacher] of sampleGrades) {
+      run('INSERT INTO grades (school_id,student_id,class_id,subject_id,value,title,date,teacher_id) VALUES (1,?,?,?,?,?,?,?)',
+        student,group,subject,value,title,date,teacher);
+    }
   });
 }

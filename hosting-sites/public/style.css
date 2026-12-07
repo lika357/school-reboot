@@ -84,3 +84,69 @@ form{display:grid;gap:.75rem;margin-top:.8rem}form button{justify-self:start}lab
 
 
 
+/* School workspace */
+.workspace{--journal-dark:#073f34;--journal-green:#007e59;--journal-ink:#102b27;--journal-line:#dcece4;background:radial-gradient(ellipse at 92% 3%,#dcf7ec,transparent 58%),#f5faf7;color:var(--journal-ink);grid-template-columns:244px minmax(0,1fr)}
+.workspace aside{position:sticky;top:0;height:100dvh;display:flex;flex-direction:column;overflow:auto;padding:1.75rem 1rem 0;background:radial-gradient(ellipse at 0% 100%,#1d9a73 0,transparent 46%),linear-gradient(165deg,#006448,#073f34 70%);box-shadow:8px 0 32px #064e371a}
+.workspace aside .brand{gap:.65rem;line-height:1.13;color:#fff;padding-inline:.35rem}
+.workspace aside .brand span:not(.mark){color:#b6f9da}
+.workspace aside nav{gap:.4rem;margin-top:2.1rem}
+.workspace aside button{display:flex;min-height:44px;align-items:center;gap:.75rem;padding:.65rem .85rem;color:#f0fff8;border:1px solid transparent;border-radius:12px;box-shadow:none;white-space:nowrap;transition:background .18s,color .18s,box-shadow .18s}
+.workspace aside button svg{width:20px;height:20px;flex:none}
+.workspace aside button:hover{background:#ffffff1a}
+.workspace aside button.active{background:#cef9e2;color:#064535;box-shadow:0 3px 20px #6dffc334}
+.workspace-mascots{margin-top:auto;padding-top:1.4rem;line-height:0}
+.workspace-mascots img{display:block;width:min(100%,210px);height:auto;margin:0 auto}
+.workspace .workbody{min-width:0}
+.workspace .workbody>header{padding:1.35rem clamp(1rem,3vw,2.7rem);background:#ffffffed;border-color:var(--journal-line);gap:1.15rem}
+.workspace .workbody h1{font-size:clamp(1.7rem,3.8vw,2.6rem);letter-spacing:-.04em}
+.workspace .profile{align-items:center}
+.workspace .profile label{color:var(--journal-ink);min-width:0}
+.workspace .profile-avatar{display:grid;place-items:center;flex:none;width:42px;height:42px;background:#d8f6e8;color:#006248;border-radius:50%;font-weight:800}
+.workspace .content{max-width:1450px;padding:1.55rem clamp(1rem,3vw,2.7rem);margin-inline:auto}
+.workspace .panel{padding:clamp(1rem,2vw,1.55rem);border-color:var(--journal-line);box-shadow:0 12px 32px #093f3110;border-radius:20px;color:var(--journal-ink)}
+.workspace .panel h2{letter-spacing:-.025em}
+.workspace .journal-head{display:flex;justify-content:space-between;align-items:end;gap:1rem}
+.workspace .journal-head p{margin-top:.35rem}
+.workspace .period-control{flex:none}
+.workspace .scroll{overscroll-behavior-inline:contain}
+.workspace .school-matrix{border-collapse:separate;border-spacing:0 .4rem}
+.workspace .school-matrix th,.workspace .school-matrix td{vertical-align:middle;border:0;text-align:center;padding:.3rem .4rem}
+.workspace .school-matrix th:first-child{text-align:left;position:sticky;left:0;background:#fff;z-index:1;padding-left:.2rem}
+.workspace .school-matrix tbody th{color:var(--journal-ink);font-weight:800;font-size:1rem;min-width:52px}
+.workspace .matrix-cell{width:100%;min-width:87px;display:grid;gap:.12rem;justify-content:center;line-height:1.1;min-height:62px;padding:.55rem;border:1px solid transparent;border-radius:13px;box-shadow:none;transition:filter .15s,box-shadow .15s}
+.workspace .matrix-cell:hover{filter:brightness(.96);box-shadow:0 0 0 2px #007b5952}
+.workspace .matrix-cell strong{font-size:1.18rem}
+.workspace .matrix-cell span{font-size:.73rem;font-weight:600}
+.workspace .grade-excellent{background:#c9f8dd;color:#06482f}
+.workspace .grade-good{background:#e5f7ea;color:#275940}
+.workspace .grade-notice{background:#fff1cf;color:#6b4904}
+.workspace .grade-low{background:#ffe5e4;color:#852d30}
+.workspace .grade-empty{background:#f2f6f3;color:#52675f;border-color:#e4ede8}
+.workspace .matrix-legend{display:flex;flex-wrap:wrap;gap:.55rem 1rem;font-size:.81rem;color:#3e5e52;margin-top:.85rem}
+.workspace .matrix-legend span{display:flex;align-items:center;gap:.4rem}
+.workspace .matrix-legend i{width:12px;height:12px;border-radius:4px}
+.workspace .grade-badge{display:inline-grid;place-items:center;border-radius:10px;font-weight:800;min-width:30px;min-height:30px}
+.workspace .grades-table{min-width:535px}
+.workspace .grades-table td,.workspace .grades-table th{vertical-align:middle}
+.workspace .grades-table tr:last-child td{border-bottom:0}
+.workspace .grade-entry-form{grid-template-columns:1.15fr 1.4fr 1fr .75fr;align-items:end}
+.workspace .grade-entry-form .grade-form-actions,.workspace .grade-entry-form .feedback{grid-column:1/-1}
+.workspace .grade-form-actions{display:flex;flex-wrap:wrap;gap:.6rem}
+.workspace .return-matrix{margin:0 0 1rem}
+@media(max-width:900px){.workspace .grade-entry-form{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:780px){
+  .workspace{grid-template-columns:minmax(0,1fr)}
+  .workspace aside{position:static;height:auto;padding:.95rem 1rem .7rem;overflow:hidden}
+  .workspace aside nav{margin-top:.9rem;flex-wrap:nowrap;overflow-x:auto;padding:.2rem .15rem .4rem}
+  .workspace aside button{flex:none}
+  .workspace-mascots{display:none}
+  .workspace .workbody>header{align-items:center}
+  .workspace .profile{max-width:100%}
+}
+@media(max-width:480px){
+  .workspace .journal-head{align-items:start;flex-direction:column}
+  .workspace .grade-entry-form{grid-template-columns:minmax(0,1fr)}
+  .workspace .profile-avatar{display:none}
+}
+@media(prefers-reduced-motion:reduce){.workspace aside button,.workspace .matrix-cell{transition:none}}
+.workspace aside .mark{width:37px;height:37px;background:transparent}.workspace aside .mark svg{display:block;width:100%;height:100%}

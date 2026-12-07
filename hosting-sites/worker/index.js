@@ -1,4 +1,5 @@
 import { assets } from './assets.js';
+import { gradebookView, gradeDetails, sampleGrades } from './gradebook.js';
 
 const roles = {director:'Директор',deputy:'Завуч',homeroom:'Классный руководитель',teacher:'Учитель',student:'Ученик'};
 const cookieName = '__Host-school_demo';
@@ -48,7 +49,15 @@ async function load(db,userId) {
     await db.prepare('INSERT OR IGNORE INTO demo_journals VALUES (?,0,?)').bind(userId,JSON.stringify(seed())).run();
     row=await db.prepare('SELECT revision,document FROM demo_journals WHERE user_id=?').bind(userId).first();
   }
-  return {revision:row.revision,data:JSON.parse(row.document)};
+  const data=JSON.parse(row.document);
+  if (!data.grades) {
+    data.grades=sampleGrades.filter(([student,group,subject,,, ,teacher])=>
+      data.assignments.some(row=>row.account_id===student&&row.role==='student'&&row.class_id===group) &&
+      data.assignments.some(row=>row.account_id===teacher&&row.role==='teacher'&&row.class_id===group&&row.subject_id===subject))
+      .map(([student_id,class_id,subject_id,value,title,date,teacher_id],index)=>
+        ({id:index+1,student_id,class_id,subject_id,value,title,date,teacher_id}));
+  }
+  return {revision:row.revision,data};
 }
 async function save(db,userId,record) {
   const result=await db.prepare('UPDATE demo_journals SET document=?,revision=revision+1 WHERE user_id=? AND revision=?')
@@ -183,6 +192,29 @@ async function api(request, env, userId) {
   const scope=ownRoles.find(row=>row.id===Number(url.searchParams.get('scope')));
   valid(scope,403,'У этого аккаунта нет доступа к выбранной роли');
   if(path==='/api/overview'&&method==='GET')return json(scopeView(data,person,scope));
+  if(path==='/api/grades'&&method==='GET'){
+    const students=data.assignments.filter(row=>row.role==='student').map(row=>({
+      id:row.account_id,class_id:row.class_id,name:data.accounts.find(account=>account.id===row.account_id).name
+    }));
+    return json(gradebookView({...data,students},person.id,scope));
+  }
+  if(path==='/api/grades'&&method==='POST'){
+    valid(scope.role==='teacher',403,'Оценки выставляет учитель по своему назначению');
+    const grade=gradeDetails(input);
+    valid(!grade.error,400,grade.error);
+    const student_id=Number(input.student_id);
+    valid(data.assignments.some(row=>row.account_id===student_id&&row.role==='student'&&row.class_id===scope.class_id),
+      400,'Ученик не входит в этот класс');
+    if(input.grade_id){
+      const current=data.grades.find(row=>row.id===Number(input.grade_id)&&row.class_id===scope.class_id&&
+        row.subject_id===scope.subject_id&&row.student_id===student_id&&row.teacher_id===person.id);
+      valid(current,404,'Эта оценка недоступна для изменения');
+      Object.assign(current,grade);
+      return commit({ok:true});
+    }
+    data.grades.push({id:next(data.grades),student_id,class_id:scope.class_id,subject_id:scope.subject_id,teacher_id:person.id,...grade});
+    return commit({ok:true},201);
+  }
   if(path==='/api/registrations'){
     valid(scope.role==='director',403,'Заявки доступны директору');
     if(method==='GET')return json(data.requests.filter(row=>row.status!=='unverified').map(({id,name,email,status})=>({id,name,email,status})));

@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { initDemo, one, passwordHash, passwordMatches, query, run, transaction } from './database.js';
+import { gradebookView, gradeDetails } from './gradebook.js';
 
 const demo = process.argv.includes('--demo');
 const smtp = !demo && Boolean(process.env.SMTP_USER && process.env.SMTP_PASSWORD && process.env.SCHOOL_PUBLIC_URL);
@@ -24,6 +25,7 @@ if (!one('SELECT id FROM schools LIMIT 1') && adminLogin && adminPassword?.lengt
 const assets = {
   '/': ['index.html','text/html'],
   '/app.js': ['app.js','text/javascript'],
+  '/gradebook-ui.js': ['gradebook-ui.js','text/javascript'],
   '/style.css': ['style.css','text/css'],
   '/assets/cats.png': ['assets/cats.png','image/png'],
   '/assets/access-light.png': ['assets/access-light.png','image/png'],
@@ -291,6 +293,35 @@ createServer(async (req,res) => {
     const scope = roles.find((item) => item.id === Number(url.searchParams.get('scope')));
     check(scope,403,'У этого аккаунта нет доступа к выбранной роли');
     if (req.method === 'GET' && path === '/api/overview') return send(res,200,overview(account,scope));
+    if (path === '/api/grades' && req.method === 'GET') {
+      return send(res,200,gradebookView({
+        classes:query('SELECT id,name FROM classes WHERE school_id=? ORDER BY name',account.school_id),
+        subjects:query('SELECT id,name FROM subjects WHERE school_id=? ORDER BY name',account.school_id),
+        students:query(`SELECT u.id,u.name,a.class_id FROM assignments a JOIN accounts u ON u.id=a.account_id
+          WHERE a.role='student' AND u.school_id=? ORDER BY u.name`,account.school_id),
+        grades:query('SELECT * FROM grades WHERE school_id=? ORDER BY date DESC,id DESC',account.school_id),
+      },account.id,scope));
+    }
+    if (path === '/api/grades' && req.method === 'POST') {
+      check(scope.role==='teacher',403,'Оценки выставляет учитель по своему назначению');
+      const input=await body(req);
+      const grade=gradeDetails(input);
+      check(!grade.error,400,grade.error);
+      const student=Number(input.student_id);
+      check(one(`SELECT a.id FROM assignments a JOIN accounts u ON u.id=a.account_id
+        WHERE a.account_id=? AND a.role='student' AND a.class_id=? AND u.school_id=?`,
+        student,scope.class_id,account.school_id),400,'Ученик не входит в этот класс');
+      if (input.grade_id) {
+        const updated=run(`UPDATE grades SET value=?,title=?,date=? WHERE id=? AND school_id=?
+          AND class_id=? AND subject_id=? AND student_id=? AND teacher_id=?`,
+          grade.value,grade.title,grade.date,Number(input.grade_id),account.school_id,scope.class_id,scope.subject_id,student,account.id);
+        check(updated.changes===1,404,'Эта оценка недоступна для изменения');
+        return send(res,200,{ok:true});
+      }
+      run('INSERT INTO grades (school_id,student_id,class_id,subject_id,value,title,date,teacher_id) VALUES (?,?,?,?,?,?,?,?)',
+        account.school_id,student,scope.class_id,scope.subject_id,grade.value,grade.title,grade.date,account.id);
+      return send(res,201,{ok:true});
+    }
     if (req.method === 'GET' && path === '/api/test-mail') {
       check(demo && scope.role === 'director',403,'Тестовые письма доступны директору в тестовом режиме');
       return send(res,200,query('SELECT id,recipient,kind,link,created_at FROM test_mail WHERE school_id=? ORDER BY id DESC LIMIT 100',account.school_id));
