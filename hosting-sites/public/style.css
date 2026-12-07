@@ -499,3 +499,4 @@ form{display:grid;gap:.75rem;margin-top:.8rem}form button{justify-self:start}lab
   .workspace .game-actor{width:26%}
   .workspace .game-speech{max-width:112px;font-size:.72rem}
 }
+.workspace .game-sparks,.workspace .game-hammer{pointer-events:none}
