@@ -60,14 +60,13 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
       check(entry,400,'Кейс не найден');
       const choices=input.choices;
       check(Array.isArray(choices)&&choices.length>0&&choices.every(i=>Number.isInteger(i)&&i>=0&&i<entry.lines.length),400,'Отметь ответы');
-      const reason=typeof input.reason==='string'?input.reason.trim().slice(0,2000):'';
-      if(entry.id==='peter') check(reason&&['museum','encyclopedia','both'].includes(input.source),400,'Добавь обоснование и источник');
+
       const picked=new Set(choices);
       const passed=picked.size===entry.key.length&&entry.key.every(i=>picked.has(i));
       const results=profile.caseResults||={};
       const rewarded=Boolean(results[entry.id]?.rewarded);
       if(passed&&!rewarded) profile.balance+=10;
-      results[entry.id]={passed,rewarded:rewarded||passed,reason,source:input.source,notes:passed?entry.notes:[]};
+      results[entry.id]={passed,rewarded:rewarded||passed,notes:passed?entry.notes:[]};
     } else if(input.action==='submit') {
       check(subject,400,'Алгебра пока недоступна в вашем классе');
       check(Array.isArray(input.answers)&&input.answers.length===practiceBank.length&&input.answers.every((n,i)=>Number.isInteger(n)&&n>=0&&n<practiceBank[i][1].length),400,'Ответьте на все вопросы');

@@ -10,6 +10,7 @@ const state = {config:null,user:null,scope:null,data:null,page:'today',menuOpen:
 const journal = {data:null,period:'',pair:null,editing:null};
 const review = {data:null,work:null,index:0,marking:null};
 const workUrl = (path='works') => path+'?scope='+state.scope;
+const lab={mode:"history",topic:""};
 const practice={data:null,answers:[]};
 const game={intro:0,room:'classroom',shop:false,effect:false,target:null};
 const navIcons = {
@@ -227,7 +228,7 @@ function showDashboard() {
   }
   if(current==='school' && practice.data) content=gameSchool(practice.data,html,game);
   if (['practice','diagnosis'].includes(current)) content=practicePanel(current,practice.data,practice.answers,html);
-  if(current==='practice') content=casesPanel(practice.data)+content;
+  if(current==='practice') content=casesPanel(practice.data,lab,html)+(lab.mode==='algebra'?content:'');
   if (current === 'classes') {
     content = box(student?'Мой класс':'Классы школы',html(scope.subject_name ? 'Предмет: '+scope.subject_name : account.school),
       `<div class="class-grid">${classes.map((group) => {
@@ -326,6 +327,7 @@ root.addEventListener('keydown',(event) => {
 
 root.addEventListener('change',async (event) => {
   const el = event.target;
+  if(el.id==='lab-topic'){lab.topic=el.value;showDashboard();root.querySelector('#lab-topic')?.focus();return;}
   if (el.name === 'role') syncFields(el);
   if (el.id === 'grade-period') {journal.period=el.value;showDashboard();root.querySelector('#grade-period')?.focus();}
   if (el.id === 'scope') {
@@ -342,6 +344,12 @@ root.addEventListener('change',async (event) => {
 root.addEventListener('click',async (event) => {
   const button = event.target.closest('button');
   if (!button) return;
+  if(button.dataset.lab){
+    lab.mode=button.dataset.lab;
+    showDashboard();
+    root.querySelector('[data-lab='+lab.mode+']')?.focus();
+    return;
+  }
   if(button.matches('[data-game-room],[data-intro-next],[data-inspect]')) {
     if(button.dataset.inspect){game.target=button.dataset.inspect;game.effect=false;}
     else if(button.hasAttribute('data-intro-next')) game.intro++;
@@ -463,7 +471,7 @@ root.addEventListener('submit',async (event) => {
   try {
     if (form.dataset.action==='practice-case') {
       const choices=Object.entries(data).filter(([name])=>name.startsWith('choice-')).map(([,value])=>Number(value));
-      await updatePractice({action:'case',case:form.dataset.case,choices,reason:data.reason,source:data.source});
+      await updatePractice({action:'case',case:form.dataset.case,choices});
     } else if (form.dataset.action==='practice-step') {
       const answers=[...practice.answers,Number(data.answer)];
       if(answers.length===practice.data.questions.length) {
