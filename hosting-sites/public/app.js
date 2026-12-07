@@ -1,10 +1,14 @@
+import { worksPanel, encodeNotebook } from './works-ui.js';
 import { gradebookPanel } from './gradebook-ui.js';
 
 const root = document.querySelector('#app');
 const html = (str) => String(str ?? '').replace(/[&<>"']/g,(char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const state = {config:null,user:null,scope:null,data:null,page:'grades',classId:null,requests:[]};
 const journal = {data:null,period:'',pair:null,editing:null};
+const review = {data:null,work:null,index:0,marking:null};
+const workUrl = (path='works') => path+'?scope='+state.scope;
 const navIcons = {
+  works:'M7 3h7l4 4v14H7zM10 12l2 2 4-4',
   grades:'M3 19h18M6 15V9m6 6V5m6 10v-4',
   classes:'M3 20v-3a4 4 0 0 1 4-4h5a4 4 0 0 1 4 4v3M16 13h1a4 4 0 0 1 4 4v3M13 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Zm4-3a3 3 0 0 1 0 6',
   subjects:'M3 5a8 8 0 0 1 9 2 8 8 0 0 1 9-2v14a8 8 0 0 0-9 2 8 8 0 0 0-9-2V5Zm9 2v14',
@@ -173,12 +177,14 @@ function showDashboard() {
   const student = scope.role === 'student';
   const gradeTab = student?'Мои оценки':manage?'Оценки по школе':scope.role==='homeroom'?'Оценки класса':'Журнал оценок';
   const tabs = student ? {grades:gradeTab,classes:'Мой класс'} : {grades:gradeTab,classes:'Классы',subjects:'Предметы',accounts:manage?'Аккаунты':'Ученики'};
+  if (['teacher','student'].includes(scope.role)) tabs.works = student?'Мои работы':'Проверка работ';
   if (director) tabs.requests = 'Заявки';
   const current = Object.hasOwn(tabs,state.page) ? state.page : 'grades';
   const roleOptions = roles.map((role) => `<option value="${role.id}" ${role.id===scope.id?'selected':''}>${html(roleLabel(role))}</option>`).join('');
   const accountRows = accounts.map((person) => `<tr><td><strong>${html(person.name)}</strong></td><td>${html(person.login || '—')}</td><td>${person.assignments.map((role) => `<span class="pill">${html(roleLabel(role))}</span>`).join(' ') || '—'}</td></tr>`).join('');
   const accountsPanel = box(tabs.accounts,'Роли и учебные назначения',`<div class="scroll"><table><thead><tr><th>Имя</th><th>Логин</th><th>Роли</th></tr></thead><tbody>${accountRows || '<tr><td colspan="3">Записей пока нет</td></tr>'}</tbody></table></div>`);
   let content = current === 'grades' ? gradebookPanel(journal.data,scope,journal,html) : '';
+  if (current === 'works') content = worksPanel(review,scope,subjects,html);
   if (current === 'classes') {
     content = box(student?'Мой класс':'Классы школы',html(scope.subject_name ? 'Предмет: '+scope.subject_name : account.school),
       `<div class="class-grid">${classes.map((group) => {
@@ -225,6 +231,7 @@ async function loadDashboard() {
   const role = state.user.roles.find((value) => value.id === state.scope) || state.user.roles[0];
   state.scope = role.id;
   state.data = await api('overview?scope='+state.scope);
+  if (state.page === 'works') review.data = await api(workUrl());
   if (state.page === 'grades') journal.data = await api('grades?scope='+state.scope);
   if (state.page === 'requests' && role.role === 'director') {
     state.requests = await api('registrations?scope='+state.scope);
@@ -241,6 +248,7 @@ root.addEventListener('change',async (event) => {
   if (el.name === 'role') syncFields(el);
   if (el.id === 'grade-period') {journal.period=el.value;showDashboard();root.querySelector('#grade-period')?.focus();}
   if (el.id === 'scope') {
+    Object.assign(review,{data:null,work:null,index:0,marking:null});
     state.scope = Number(el.value);
     state.page = 'grades';
     Object.assign(journal,{data:null,period:'',pair:null,editing:null});
@@ -251,8 +259,17 @@ root.addEventListener('change',async (event) => {
 root.addEventListener('click',async (event) => {
   const button = event.target.closest('button');
   if (!button) return;
+  if (button.closest('.review-shell') && button.matches('[data-work-back],[data-work-finding],[data-work-add],[data-work-remove],[data-work-clear],[data-work-mark],[data-work-mark-layer],[data-work-analyze]')) {
+    await reviewClick(button,event);
+    return;
+  }
+  if (button.dataset.workId) {
+    try { await openWork(button.dataset.workId); } catch(error) { window.alert(error.message); }
+    return;
+  }
   if (button.dataset.page) {
     state.page = button.dataset.page;
+    Object.assign(review,{work:null,index:0,marking:null});
     try { await loadDashboard(); } catch(error) { window.alert(error.message); }
   }
   if (button.id === 'show-registration' && button.getAttribute('aria-current') !== 'page') {
@@ -280,7 +297,7 @@ root.addEventListener('click',async (event) => {
     journal.editing=Number(button.dataset.editGrade)||null;showDashboard();root.querySelector('.grade-entry input[name="title"]')?.focus();
   }
   if (button.id === 'logout') {
-    try { await api('logout',{}); state.scope=null; state.page='grades'; Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
+    try { await api('logout',{}); state.scope=null; state.page='grades'; Object.assign(review,{data:null,work:null,index:0,marking:null}); Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
     catch(error) { window.alert(error.message); }
   }
   if (button.dataset.demo) {
@@ -320,6 +337,17 @@ root.addEventListener('submit',async (event) => {
       await api('confirm-email',{token:confirmToken});
       history.replaceState(null,'','/');
       showAccessResult('Почта подтверждена','Заявка передана директору. Решение придёт на электронную почту.');
+    } else if (form.matches('[data-work-publish]')) {
+      rememberComment();
+      const id=review.work.id;
+      await api(workUrl('works/'+id+'/publish'),{value:data.value,confirm:data.confirm==='on',findings:review.work.findings});
+      await openWork(id);
+    } else if (form.dataset.action==='works') {
+      const input = data.example==='true' ? {example:true,student_id:data.student_id}
+        : {...data,photo:await encodeNotebook(data.photo_file)};
+      delete input.photo_file;
+      const result = await api(workUrl(),input);
+      await openWork(result.id);
     } else {
       const result = await api(form.dataset.action+'?scope='+state.scope,data);
       if (form.dataset.action==='grades') {
@@ -344,6 +372,62 @@ root.addEventListener('submit',async (event) => {
     if (label) label.textContent = buttonTitle;
   }
 });
+
+async function openWork(id) {
+  const pageScope = state.scope;
+  const [work,data] = await Promise.all([api(workUrl('works/'+id)),api(workUrl())]);
+  if (state.page!=='works' || state.scope!==pageScope) return;
+  Object.assign(review,{work,data,index:0,marking:null});
+  showDashboard();
+}
+
+function rememberComment() {
+  const comment = root.querySelector('[data-finding-comment]');
+  if (comment && review.work.findings[review.index]) review.work.findings[review.index].comment=comment.value;
+}
+
+async function reviewClick(button,event) {
+  rememberComment();
+  const findings = review.work.findings;
+  const match = (key) => button.hasAttribute('data-work-'+key);
+  if (match('analyze')) {
+    const status=root.querySelector('[data-work-status]');
+    button.disabled=true;
+    status.textContent='GigaChat готовит разбор…';
+    const id=review.work.id;
+    const scope=state.scope;
+    try {
+      await api(workUrl('works/'+id+'/analyze'),{});
+      if (state.scope===scope && review.work?.id===id) await openWork(id);
+    } catch (error) {status.textContent=error.message;} finally {button.disabled=false;}
+    return;
+  }
+  if (match('back')) review.work=null;
+  if (match('finding')) review.index=Number(button.dataset.workFinding);
+  if (match('add')) review.index=findings.push({task:'',skill:'',kind:'manual',comment:'',box:null})-1;
+  if (match('remove')) {
+    findings.splice(review.index,1);
+    review.index=Math.max(0,Math.min(review.index,findings.length-1));
+  }
+  if (match('clear')) findings[review.index].box=null;
+  if (match('mark-layer')) {
+    const bounds=button.getBoundingClientRect();
+    const point=[(event.clientX-bounds.left)/bounds.width,(event.clientY-bounds.top)/bounds.height];
+    if (point.some(n=>n<0||n>1)) return;
+    if (!review.marking.length) {
+      review.marking=point;
+      root.querySelector('.mark-hint').textContent='Теперь нажмите на противоположный угол.';
+      return;
+    }
+    const [x,y]=review.marking;
+    const box=[Math.min(x,point[0]),Math.min(y,point[1]),Math.abs(x-point[0]),Math.abs(y-point[1])];
+    if (box[2]<.01 || box[3]<.01) return;
+    findings[review.index].box=box;
+  }
+  review.marking=match('mark')&&!review.marking?[]:null;
+  showDashboard();
+  if (match('add')) root.querySelector('[data-finding-comment]')?.focus();
+}
 
 function appendLink(parent,href,title) {
   const link = document.createElement('a');

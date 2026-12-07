@@ -5,6 +5,8 @@ for(const [url,file,mime,base64] of [
   ['/','index.html','text/html; charset=utf-8',false],
   ['/app.js','app.js','text/javascript; charset=utf-8',false],
   ['/gradebook-ui.js','gradebook-ui.js','text/javascript; charset=utf-8',false],
+  ['/works-ui.js','works-ui.js','text/javascript; charset=utf-8',false],
+  ['/assets/notebook-demo.svg','assets/notebook-demo.svg','image/svg+xml',false],
   ['/style.css','style.css','text/css; charset=utf-8',false],
   ['/assets/access-light.png','assets/access-light.png','image/png',true],
   ['/assets/cats.png','assets/cats.png','image/png',true],
@@ -15,7 +17,8 @@ for(const [url,file,mime,base64] of [
 await mkdir('dist/server',{recursive:true});
 await mkdir('dist/.openai',{recursive:true});
 const source=await readFile('worker/index.js','utf8');
-const gradebook=await readFile('worker/gradebook.js','utf8');
-await writeFile('dist/server/index.js', 'const assets = '+JSON.stringify(assets)+';\n'+gradebook+'\n'+
-  source.replace("import { assets } from './assets.js';","").replace("import { gradebookView, gradeDetails, sampleGrades } from './gradebook.js';",""));
+const modules = await Promise.all(['gradebook','gigachat','work-review'].map(name=>readFile('worker/'+name+'.js','utf8')));
+const stripImports = text => text.replace(/^import .+;\r?\n/gm,'');
+await writeFile('dist/server/index.js', 'const assets = '+JSON.stringify(assets)+';\n'+
+  [...modules,source].map(stripImports).join('\n'));
 await writeFile('dist/.openai/hosting.json',await readFile('.openai/hosting.json'));

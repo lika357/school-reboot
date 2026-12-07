@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { initDemo, one, passwordHash, passwordMatches, query, run, transaction } from './database.js';
+import { localWorks } from './local-works.js';
 import { gradebookView, gradeDetails } from './gradebook.js';
 
 const demo = process.argv.includes('--demo');
@@ -25,6 +26,8 @@ if (!one('SELECT id FROM schools LIMIT 1') && adminLogin && adminPassword?.lengt
 const assets = {
   '/': ['index.html','text/html'],
   '/app.js': ['app.js','text/javascript'],
+  '/works-ui.js': ['works-ui.js','text/javascript'],
+  '/assets/notebook-demo.svg': ['assets/notebook-demo.svg','image/svg+xml'],
   '/gradebook-ui.js': ['gradebook-ui.js','text/javascript'],
   '/style.css': ['style.css','text/css'],
   '/assets/cats.png': ['assets/cats.png','image/png'],
@@ -181,11 +184,11 @@ function send(res, status, value, headers = {}) {
   res.end(JSON.stringify(value));
 }
 
-async function body(req) {
+async function body(req, limit = 32768) {
   let payload = '';
   for await (const chunk of req) {
     payload += chunk;
-    check(payload.length < 32768,413,'Слишком большой запрос');
+    check(payload.length < limit,413,'Слишком большой запрос');
   }
   try {
     const data = JSON.parse(payload);
@@ -233,7 +236,7 @@ createServer(async (req,res) => {
       const [file,mime] = assets[path];
       const bytes = await readFile(new URL('../public/'+file,import.meta.url));
       res.writeHead(200,{'Content-Type':mime + (mime.startsWith('text/') ? '; charset=utf-8' : ''),'X-Content-Type-Options':'nosniff',
-        'Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"});
+        'Content-Security-Policy':"default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"});
       return res.end(bytes);
     }
     if (req.method === 'GET' && path === '/api/config') return send(res,200,{demo,smtp,testMail:demo,roleNames});
@@ -292,6 +295,11 @@ createServer(async (req,res) => {
     if (req.method === 'GET' && path === '/api/me') return send(res,200,{account,roles,roleNames});
     const scope = roles.find((item) => item.id === Number(url.searchParams.get('scope')));
     check(scope,403,'У этого аккаунта нет доступа к выбранной роли');
+    if (/^\/api\/works(?:\/\d+(?:\/(?:analyze|publish))?)?$/.test(path) && ['GET','POST'].includes(req.method)) {
+      const result = await localWorks({path,method:req.method,
+        input:req.method==='POST'?await body(req,365000):null,account,scope,demo,check});
+      return send(res,result.status||200,result.data);
+    }
     if (req.method === 'GET' && path === '/api/overview') return send(res,200,overview(account,scope));
     if (path === '/api/grades' && req.method === 'GET') {
       return send(res,200,gradebookView({

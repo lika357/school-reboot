@@ -99,6 +99,16 @@ db.exec(`
     title TEXT NOT NULL,
     date TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS works (
+    id INTEGER PRIMARY KEY,
+    school_id INTEGER NOT NULL REFERENCES schools(id),
+    class_id INTEGER NOT NULL REFERENCES classes(id),
+    subject_id INTEGER NOT NULL REFERENCES subjects(id),
+    student_id INTEGER NOT NULL REFERENCES accounts(id),
+    document TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS works_scope ON works(school_id,class_id,subject_id,student_id);
   CREATE INDEX IF NOT EXISTS gradebook_scope ON grades(school_id,class_id,subject_id,date);
 `);
 

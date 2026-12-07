@@ -1,3 +1,4 @@
+import { workEndpoint } from './work-review.js';
 import { assets } from './assets.js';
 import { gradebookView, gradeDetails, sampleGrades } from './gradebook.js';
 
@@ -129,8 +130,10 @@ async function api(request, env, userId) {
   let input;
   if(method==='POST'){
     valid(!request.headers.get('Origin')||request.headers.get('Origin')===url.origin,403,'Недопустимый источник запроса');
+    const limit=path==='/api/works'?365000:32768;
+    valid(Number(request.headers.get('Content-Length'))<=limit,413,'Запрос слишком большой');
     let body;
-    try{body=await request.text();valid(body.length<=32768,413,'Запрос слишком большой');input=JSON.parse(body||'{}');}
+    try{body=await request.text();valid(body.length<=limit,413,'Запрос слишком большой');input=JSON.parse(body||'{}');}
     catch(error){if(error.status)throw error;valid(false,400,'Некорректный запрос');}
     valid(input&&typeof input==='object'&&!Array.isArray(input),400,'Некорректный запрос');
   }
@@ -191,6 +194,35 @@ async function api(request, env, userId) {
   }
   const scope=ownRoles.find(row=>row.id===Number(url.searchParams.get('scope')));
   valid(scope,403,'У этого аккаунта нет доступа к выбранной роли');
+  if (/^\/api\/works(?:\/\d+(?:\/(?:analyze|publish))?)?$/.test(path) && ['GET','POST'].includes(method)) {
+    const works = data.works ||= [];
+    const students=data.assignments.filter(row=>row.role==='student' && row.class_id===scope.class_id &&
+      (scope.role==='teacher'||row.account_id===person.id)).map(row=>({
+        id:row.account_id,name:data.accounts.find(account=>account.id===row.account_id).name
+      }));
+    if(method==='POST' && path==='/api/works' && scope.role==='student') {
+      valid(data.assignments.some(row=>row.role==='teacher' && row.class_id===scope.class_id &&
+        row.subject_id===Number(input.subject_id)),400,'По этому предмету пока нет учителя в вашем классе');
+    }
+    const saveWork = async (item, prev) => {
+      if (!prev) {
+        valid(works.length<30 && works.reduce((size,row)=>size+(row.photo?.length||0),0)+(item.photo?.length||0)<=700000,
+          413,'В облачном демо заполнено хранилище фото. Используйте локальную версию для новых загрузок.');
+        item.id=next(works);
+        works.push(item);
+      } else {
+        works[works.indexOf(prev)]=item;
+        if (item.status==='published') {
+          data.grades.push({id:next(data.grades),student_id:item.student_id,class_id:item.class_id,subject_id:item.subject_id,
+            teacher_id:person.id,value:item.value,title:item.title,date:item.created_at.slice(0,10)});
+        }
+      }
+      await save(env.DB,userId,record);
+      return item.id;
+    };
+    const result = await workEndpoint({path,method,input,scope,user:person.id,works,students,save:saveWork,env,demo:true,check:valid});
+    return json(result.data,result.status||200);
+  }
   if(path==='/api/overview'&&method==='GET')return json(scopeView(data,person,scope));
   if(path==='/api/grades'&&method==='GET'){
     const students=data.assignments.filter(row=>row.role==='student').map(row=>({
@@ -260,7 +292,7 @@ export default {
     const asset=Object.hasOwn(assets,path)?assets[path]:null;
     if(!asset||request.method!=='GET')return new Response('Не найдено',{status:404});
     const headers={'Content-Type':asset.mime,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
-    if(path==='/')headers['Content-Security-Policy']="default-src 'self'; base-uri 'self'; form-action 'self'";
+    if(path==='/')headers['Content-Security-Policy']="default-src 'self'; img-src 'self' data:; base-uri 'self'; form-action 'self'";
     return new Response(asset.base64?Uint8Array.from(atob(asset.body),c=>c.charCodeAt(0)):asset.body,{headers});
   }
 };
