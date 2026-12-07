@@ -227,7 +227,7 @@ async function api(request, env, userId) {
   if(path==='/api/practice'&&['GET','POST'].includes(method)) {
     const available=data.subjects.find(row=>row.name==='Алгебра'&&data.assignments.some(a=>a.role==='teacher'&&a.class_id===scope.class_id&&a.subject_id===row.id))?.id;
     const students=scope.role==='teacher'?scopeView(data,person,scope).accounts:[];
-    const result=practiceEndpoint({input,scope,user:person.id,students,doc:data.practice||=emptyPractice(),check:valid,available,subjectName:scope.subject_name});
+    const result=practiceEndpoint({input,scope,user:person.id,students,doc:data.practice||=emptyPractice(),check:valid,available,subjectName:scope.subject_name,demoStudent:person.demo&&['student','polina'].includes(person.login)?person.login:null});
     return method==='POST'?commit(result):json(result);
   }
   if(path==='/api/overview'&&method==='GET')return json(scopeView(data,person,scope));

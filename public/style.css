@@ -500,3 +500,9 @@ form{display:grid;gap:.75rem;margin-top:.8rem}form button{justify-self:start}lab
   .workspace .game-speech{max-width:112px;font-size:.72rem}
 }
 .workspace .game-sparks,.workspace .game-hammer{pointer-events:none}
+.workspace .demo-lab{width:min(100%,650px);margin:auto;display:grid;gap:.65rem}
+.workspace .demo-case{background:#f5fff8;border:1px solid #9de3c0;border-radius:14px;padding:.7rem;overflow-wrap:anywhere}
+.workspace .demo-case summary{cursor:pointer;color:#064c39;font-weight:800;padding:.23rem}
+.workspace .demo-case[open]{box-shadow:0 0 16px #36db9652}
+.workspace .demo-case textarea{max-width:100%}
+.workspace .case-result{background:#d7f6e5;border-radius:12px;padding:.65rem;margin-top:.6rem;white-space:pre-line}

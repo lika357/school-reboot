@@ -1,3 +1,4 @@
+import {editorialCases} from './cases-bank.js';
 export const practiceBank = [
   ['−(2x − 3)', ['−2x − 3','−2x + 3','2x + 3'],1],
   ['−(x + 5)', ['−x − 5','−x + 5','x − 5'],0],
@@ -16,17 +17,18 @@ export const schoolItems = [
 ];
 const practiceTopic='Минус перед скобками';
 
-export function practiceEndpoint({input,scope,user,students,doc,check,available,subjectName}) {
+export function practiceEndpoint({input,scope,user,students,doc,check,available,subjectName,demoStudent=null}) {
   check(['student','teacher'].includes(scope.role),403,'Практика доступна ученику и учителю');
   const teacher=scope.role==='teacher';
   const subject=teacher?scope.subject_id:available;
   const allowed=row=>row.class_id===scope.class_id&&row.subject_id===subject;
   const matches=(row,id)=>allowed(row)&&row.student===id;
   const statusView=row=>row?.status==='pending'?{...row,status:'approved'}:row;
+  const newProfile=()=>({balance:demoStudent==='polina'?1000:0,items:[],equipped:null,pet:'gray'});
   const view=()=>{
     if(teacher) return {subject:subjectName,students,attempts:doc.attempts.filter(allowed).map(statusView),assigned:doc.assigned.filter(allowed),pulse:doc.pulse.filter(allowed)};
-    const profile=doc.profiles[user]||{balance:0,items:[],equipped:null,pet:'gray'};
-    return {...profile,available:Boolean(subject),topic:practiceTopic,
+    const profile=doc.profiles[user]||newProfile();
+    return {...profile,demoStudent,cases:editorialCases.map(({key,notes,...entry})=>entry),available:Boolean(subject),topic:practiceTopic,
       questions:practiceBank.map(([question,options])=>({question,options})),
       attempt:statusView(doc.attempts.find(row=>matches(row,user))),
       assigned:doc.assigned.some(row=>matches(row,user)),
@@ -47,8 +49,26 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
       else doc.pulse.push({class_id:scope.class_id,subject_id:subject,active:true,answers:{}});
     } else check(false,400,'Неизвестное действие');
   } else {
-    const profile=doc.profiles[user] ||= {balance:0,items:[],equipped:null,pet:'gray'};
-    if(input.action==='submit') {
+    const profile=doc.profiles[user] ||= newProfile();
+    if(input.action==='reset') {
+      check(demoStudent,403,'Сброс доступен только тестовым ученикам');
+      doc.profiles[user]=newProfile();
+      doc.attempts=doc.attempts.filter(row=>row.student!==user);
+      for(const poll of doc.pulse) delete poll.answers[user];
+    } else if(input.action==='case') {
+      const entry=editorialCases.find(row=>row.id===input.case);
+      check(entry,400,'Кейс не найден');
+      const choices=input.choices;
+      check(Array.isArray(choices)&&choices.length>0&&choices.every(i=>Number.isInteger(i)&&i>=0&&i<entry.lines.length),400,'Отметь ответы');
+      const reason=typeof input.reason==='string'?input.reason.trim().slice(0,2000):'';
+      if(entry.id==='peter') check(reason&&['museum','encyclopedia','both'].includes(input.source),400,'Добавь обоснование и источник');
+      const picked=new Set(choices);
+      const passed=picked.size===entry.key.length&&entry.key.every(i=>picked.has(i));
+      const results=profile.caseResults||={};
+      const rewarded=Boolean(results[entry.id]?.rewarded);
+      if(passed&&!rewarded) profile.balance+=10;
+      results[entry.id]={passed,rewarded:rewarded||passed,reason,source:input.source,notes:passed?entry.notes:[]};
+    } else if(input.action==='submit') {
       check(subject,400,'Алгебра пока недоступна в вашем классе');
       check(Array.isArray(input.answers)&&input.answers.length===practiceBank.length&&input.answers.every((n,i)=>Number.isInteger(n)&&n>=0&&n<practiceBank[i][1].length),400,'Ответьте на все вопросы');
       let row=doc.attempts.find(item=>matches(item,user));

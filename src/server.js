@@ -30,6 +30,7 @@ const assets = {
   '/game-school.js': ['game-school.js','text/javascript'],
   '/assets/pet-gray.webp': ['assets/pet-gray.webp','image/webp'],
   '/assets/pet-ginger.webp': ['assets/pet-ginger.webp','image/webp'],
+  '/cases-ui.js': ['cases-ui.js','text/javascript'],
   '/practice-ui.js': ['practice-ui.js','text/javascript'],
   '/works-ui.js': ['works-ui.js','text/javascript'],
   '/assets/notebook-demo.svg': ['assets/notebook-demo.svg','image/svg+xml'],
@@ -315,7 +316,7 @@ createServer(async (req,res) => {
         const available=one(`SELECT s.id FROM subjects s JOIN assignments a ON a.subject_id=s.id
           WHERE s.school_id=? AND s.name='Алгебра' AND a.role='teacher' AND a.class_id=? LIMIT 1`,account.school_id,scope.class_id)?.id;
         const students=scope.role==='teacher'?overview(account,scope).accounts:[];
-        const result=practiceEndpoint({input,scope,user:account.id,students,doc,check,available,subjectName:scope.subject_name});
+        const result=practiceEndpoint({input,scope,user:account.id,students,doc,check,available,subjectName:scope.subject_name,demoStudent:demo&&['student@example.com','polina@example.com'].includes(account.login)?account.login.split('@')[0]:null});
         if(input) run('INSERT INTO school_practice VALUES (?,?) ON CONFLICT(school_id) DO UPDATE SET document=excluded.document',
           account.school_id,JSON.stringify(doc));
         return result;

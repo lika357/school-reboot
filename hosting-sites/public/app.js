@@ -1,3 +1,4 @@
+import {casesPanel} from './cases-ui.js';
 import {gameSchool} from './game-school.js';
 import {practicePanel,practiceStatus} from './practice-ui.js';
 import { worksPanel, encodeNotebook } from './works-ui.js';
@@ -25,7 +26,7 @@ const navIcons = {
   mail:'M3 5h18v14H3zM3 6l9 7 9-7',
 };
 const journalIcon = (key) => '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="'+navIcons[key]+'" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const demos = {director:'Директор',deputy:'Завуч',teacher:'Учитель',student:'Ученик'};
+const demos = {director:'Директор',deputy:'Завуч',teacher:'Учитель',student:'Ученик · Саша',polina:'Ученик · Полина'};
 const roleLabel = (role) => state.config.roleNames[role.role] +
   [role.class_name,role.subject_name].filter(Boolean).map((text) => ' · '+text).join('');
 
@@ -207,6 +208,7 @@ function showDashboard() {
   }
   if(current==='school' && practice.data) content=gameSchool(practice.data,html,game);
   if (['practice','diagnosis'].includes(current)) content=practicePanel(current,practice.data,practice.answers,html);
+  if(current==='practice') content=casesPanel(practice.data)+content;
   if (current === 'classes') {
     content = box(student?'Мой класс':'Классы школы',html(scope.subject_name ? 'Предмет: '+scope.subject_name : account.school),
       `<div class="class-grid">${classes.map((group) => {
@@ -384,6 +386,27 @@ root.addEventListener('click',async (event) => {
     try { await api('logout',{}); state.scope=null; Object.assign(game,{intro:0,room:'classroom',shop:false,effect:false,target:null}); practice.answers=[]; state.menuOpen=false; state.page='grades'; Object.assign(review,{data:null,work:null,index:0,marking:null}); Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
     catch(error) { window.alert(error.message); }
   }
+  if(button.dataset.switchDemo && state.config.demo) {
+    const id=button.dataset.switchDemo;
+    try {
+      await api('login',{login:id+(state.config.hostedDemo?'':'@example.com'),password:'SchoolDemo2026!'});
+      state.scope=null;
+      practice.answers=[];
+      Object.assign(game,{intro:0,room:'classroom',shop:false,effect:false,target:null});
+      await loadDashboard();
+    } catch(error) {root.querySelector('[data-demo-feedback]').textContent=error.message;}
+    return;
+  }
+  if(button.hasAttribute('data-reset-demo')) {
+    if(!window.confirm('Сбросить очки, покупки, героя и результаты практики этого тестового ученика?')) return;
+    try {
+      practice.answers=[];
+      Object.assign(game,{intro:0,room:'classroom',shop:false,effect:false,target:null});
+      await updatePractice({action:'reset'});
+      root.querySelector('[data-demo-feedback]').textContent='Прогресс сброшен.';
+    } catch(error) {root.querySelector('[data-demo-feedback]').textContent=error.message;}
+    return;
+  }
   if (button.dataset.demo) {
     button.disabled = true;
     try { await login({login:button.dataset.demo,password:'SchoolDemo2026!'}); }
@@ -415,7 +438,10 @@ root.addEventListener('submit',async (event) => {
   const buttonTitle = label?.textContent;
   if (label) label.textContent = form.id === 'register' ? 'Отправляем заявку…' : 'Проверяем…';
   try {
-    if (form.dataset.action==='practice-step') {
+    if (form.dataset.action==='practice-case') {
+      const choices=Object.entries(data).filter(([name])=>name.startsWith('choice-')).map(([,value])=>Number(value));
+      await updatePractice({action:'case',case:form.dataset.case,choices,reason:data.reason,source:data.source});
+    } else if (form.dataset.action==='practice-step') {
       const answers=[...practice.answers,Number(data.answer)];
       if(answers.length===practice.data.questions.length) {
         await updatePractice({action:'submit',answers});
