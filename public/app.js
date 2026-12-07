@@ -1,6 +1,6 @@
 const root = document.querySelector('#app');
 const html = (str) => String(str ?? '').replace(/[&<>"']/g,(char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const state = {config:null,user:null,scope:null,data:null,page:'classes',classId:null,requests:[]};
+const state = {config:null,user:null,scope:null,data:null,page:'classes',classId:null,requests:[],testMail:[]};
 const demos = {director:'Директор',deputy:'Завуч',teacher:'Учитель',student:'Ученик'};
 const roleLabel = (role) => state.config.roleNames[role.role] +
   [role.class_name,role.subject_name].filter(Boolean).map((text) => ' · '+text).join('');
@@ -154,6 +154,24 @@ function registrationPanel() {
     <div class="request-list">${cards || '<p class="muted">Подтверждённых заявок пока нет.</p>'}</div>`);
 }
 
+function testMailPanel() {
+  const kinds = {
+    invite:'Приглашение в школьный журнал',
+    registration_received:'Заявка получена — подтвердите почту',
+    registration_approved:'Заявка одобрена — создайте пароль',
+    registration_rejected:'Заявка отклонена'
+  };
+  const messages = state.testMail.map((message) => `<article class="request-card">
+    <div class="request-head"><div><h3>${html(kinds[message.kind])}</h3>
+    <p class="muted">Получатель · ${html(message.recipient)}</p></div>
+    <time class="muted" datetime="${new Date(message.created_at).toISOString()}">${html(new Date(message.created_at).toLocaleString('ru-RU'))}</time></div>
+    ${message.link ? `<p><a href="${html(message.link)}" target="_blank" rel="noopener noreferrer">${message.kind==='registration_received'?'Открыть подтверждение':'Открыть активацию'}</a></p>` : ''}
+    </article>`).join('');
+  return box('Тестовые письма','Письма сохраняются здесь и доступны директору.',
+    `<button class="secondary" data-page="mail">Обновить список</button>
+    <div class="request-list">${messages || '<p class="muted">Пока писем нет.</p>'}</div>`);
+}
+
 function showDashboard() {
   const {account,roles} = state.user;
   const {classes,subjects,accounts,scope} = state.data;
@@ -162,6 +180,7 @@ function showDashboard() {
   const student = scope.role === 'student';
   const tabs = student ? {classes:'Мой класс'} : {classes:'Классы',subjects:'Предметы',accounts:manage?'Аккаунты':'Ученики'};
   if (director) tabs.requests = 'Заявки';
+  if (director && state.config.testMail) tabs.mail = 'Письма';
   const current = Object.hasOwn(tabs,state.page) ? state.page : 'classes';
   const roleOptions = roles.map((role) => `<option value="${role.id}" ${role.id===scope.id?'selected':''}>${html(roleLabel(role))}</option>`).join('');
   const accountRows = accounts.map((person) => `<tr><td><strong>${html(person.name)}</strong></td><td>${html(person.login || '—')}</td><td>${person.assignments.map((role) => `<span class="pill">${html(roleLabel(role))}</span>`).join(' ') || '—'}</td></tr>`).join('');
@@ -192,6 +211,7 @@ function showDashboard() {
       ${form('Назначить ещё одну роль','Один сотрудник может совмещать несколько назначений.', 'assignments',select('account_id','Аккаунт',accounts)+roleFields(),'Назначить')}</div>`;
   }
   if (current === 'requests') content = registrationPanel();
+  if (current === 'mail') content = testMailPanel();
   root.innerHTML = `<div class="workspace"><aside>${logo}<nav>${Object.entries(tabs).map(([key,title]) =>
     `<button class="${current===key?'active':''}" data-page="${key}">${title}</button>`).join('')}</nav></aside>
     <div class="workbody"><header><div><p class="eyebrow">${html(account.school)}</p><h1>${tabs[current]}</h1></div>
@@ -215,6 +235,9 @@ async function loadDashboard() {
   state.data = await api('overview?scope='+state.scope);
   if (state.page === 'requests' && role.role === 'director') {
     state.requests = await api('registrations?scope='+state.scope);
+  }
+  if (state.page === 'mail' && role.role === 'director' && state.config.testMail) {
+    state.testMail = await api('test-mail?scope='+state.scope);
   }
   showDashboard();
 }
@@ -262,7 +285,7 @@ root.addEventListener('click',async (event) => {
   }
   if (button.dataset.demo) {
     button.disabled = true;
-    try { await login({login:button.dataset.demo,password:'SchoolDemo2026!'}); }
+    try { await login({login:button.dataset.demo+'@example.com',password:'SchoolDemo2026!'}); }
     catch(error) { root.querySelector('.feedback').textContent=error.message; }
     finally { button.disabled = false; }
   }
@@ -291,7 +314,11 @@ root.addEventListener('submit',async (event) => {
       } else await login(data);
     } else if (form.id === 'register') {
       const result = await api('register',data);
-      showAccessResult('Проверьте почту','Если этот адрес доступен для регистрации, вы получите письмо со ссылкой для подтверждения. Проверьте также папку «Спам».',result.link);
+      if (state.config.testMail) {
+        showAccessResult('Заявка создана','Тестовое письмо доступно директору в разделе «Письма».',result.link);
+      } else {
+        showAccessResult('Проверьте почту','Если этот адрес доступен для регистрации, вы получите письмо со ссылкой для подтверждения. Проверьте также папку «Спам».',result.link);
+      }
     } else if (form.id === 'confirm-email') {
       await api('confirm-email',{token:confirmToken});
       history.replaceState(null,'','/');

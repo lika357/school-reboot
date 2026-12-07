@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { initDemo, one, passwordHash, passwordMatches, query, run, transaction } from './database.js';
 
 const demo = process.argv.includes('--demo');
-const smtp = Boolean(process.env.SMTP_USER && process.env.SMTP_PASSWORD && process.env.SCHOOL_PUBLIC_URL);
+const smtp = !demo && Boolean(process.env.SMTP_USER && process.env.SMTP_PASSWORD && process.env.SCHOOL_PUBLIC_URL);
 const reviewing = new Set();
 const mailAttempts = [];
 if (demo) initDemo();
@@ -52,7 +52,13 @@ function deliverMail(mode, recipient, link) {
 function emailAddress(value) {
   const email = type(value).toLowerCase();
   check(email.length <= 254 && /^[\w.+-]+@[a-z\d-]+(?:\.[a-z\d-]+)+$/i.test(email),400,'Введите электронную почту');
+  if (demo) check(/@(example\.(com|net|org)|[a-z\d-]+\.test)$/.test(email),400,'Для теста используйте вымышленный адрес, например pupil@example.com');
   return email;
+}
+
+function saveTestMail(schoolId, kind, email, link=null) {
+  run('INSERT INTO test_mail (school_id,recipient,kind,link,created_at) VALUES (?,?,?,?,?)',
+    schoolId,email,kind,link,Date.now());
 }
 
 function personName(value) {
@@ -82,6 +88,7 @@ async function issueInvitation(account, name, email, scopeValues, mode) {
       throw error;
     }
   }
+  if (demo) saveTestMail(account.school_id,mode,email,link);
   return smtp ? {sent:true} : {sent:false,link};
 }
 
@@ -112,6 +119,7 @@ async function submitRegistration(input) {
       throw error;
     }
   }
+  if (demo) saveTestMail(school.id,'registration_received',email,link);
   return smtp ? {ok:true} : {ok:true,link};
 }
 
@@ -135,6 +143,7 @@ async function reviewRegistration(account, input) {
     if (!retry) {
       run("UPDATE registration_requests SET status='rejected',reviewed_at=?,reviewed_by=?,notification_failed=? WHERE id=?",
         Date.now(),account.id,Number(smtp),id);
+      if (demo) saveTestMail(account.school_id,'registration_rejected',request.email);
     }
     if (smtp) {
       try {
@@ -225,7 +234,7 @@ createServer(async (req,res) => {
         'Content-Security-Policy':"default-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"});
       return res.end(bytes);
     }
-    if (req.method === 'GET' && path === '/api/config') return send(res,200,{demo,smtp,roleNames});
+    if (req.method === 'GET' && path === '/api/config') return send(res,200,{demo,smtp,testMail:demo,roleNames});
     if (req.method === 'POST' && path === '/api/register') {
       return send(res,201,await submitRegistration(await body(req)));
     }
@@ -282,6 +291,10 @@ createServer(async (req,res) => {
     const scope = roles.find((item) => item.id === Number(url.searchParams.get('scope')));
     check(scope,403,'У этого аккаунта нет доступа к выбранной роли');
     if (req.method === 'GET' && path === '/api/overview') return send(res,200,overview(account,scope));
+    if (req.method === 'GET' && path === '/api/test-mail') {
+      check(demo && scope.role === 'director',403,'Тестовые письма доступны директору в тестовом режиме');
+      return send(res,200,query('SELECT id,recipient,kind,link,created_at FROM test_mail WHERE school_id=? ORDER BY id DESC LIMIT 100',account.school_id));
+    }
     if (path === '/api/registrations') {
       check(scope.role === 'director',403,'Заявки доступны директору');
       if (req.method === 'GET') return send(res,200,query(`SELECT id,name,email,status,created_at,reviewed_at,notification_failed

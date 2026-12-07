@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-const directory = process.env.SCHOOL_DATA_DIR || (process.argv.includes('--demo') ? 'data/demo' : 'data/school');
+const directory = process.env.SCHOOL_DATA_DIR || (process.argv.includes('--demo') ? 'data/test' : 'data/school');
 mkdirSync(directory, { recursive: true });
 export const db = new DatabaseSync(join(directory, 'school.sqlite'));
 db.exec(`
@@ -79,6 +79,14 @@ db.exec(`
     notification_failed INTEGER NOT NULL DEFAULT 0,
     UNIQUE(school_id,email)
   );
+  CREATE TABLE IF NOT EXISTS test_mail (
+    id INTEGER PRIMARY KEY,
+    school_id INTEGER NOT NULL REFERENCES schools(id),
+    recipient TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    link TEXT,
+    created_at INTEGER NOT NULL
+  );
 `);
 
 export const query = (sql, ...args) => db.prepare(sql).all(...args);
@@ -120,7 +128,7 @@ export function initDemo() {
       ['Вера Климова','vera'], ['Лев Орлов','lev'],
     ];
     for (const [name,login] of people) {
-      run('INSERT INTO accounts (school_id,name,login,password_hash) VALUES (1,?,?,?)',name,login,passwordHash('SchoolDemo2026!'));
+      run('INSERT INTO accounts (school_id,name,login,password_hash) VALUES (1,?,?,?)',name,login+'@example.com',passwordHash('SchoolDemo2026!'));
     }
     const add = (account,role,classId=null,subjectId=null) =>
       run('INSERT INTO assignments (account_id,role,class_id,subject_id) VALUES (?,?,?,?)',account,role,classId,subjectId);
