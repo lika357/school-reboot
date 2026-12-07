@@ -27,6 +27,9 @@ if (!one('SELECT id FROM schools LIMIT 1') && adminLogin && adminPassword?.lengt
 const assets = {
   '/': ['index.html','text/html'],
   '/app.js': ['app.js','text/javascript'],
+  '/game-school.js': ['game-school.js','text/javascript'],
+  '/assets/pet-gray.webp': ['assets/pet-gray.webp','image/webp'],
+  '/assets/pet-ginger.webp': ['assets/pet-ginger.webp','image/webp'],
   '/practice-ui.js': ['practice-ui.js','text/javascript'],
   '/works-ui.js': ['works-ui.js','text/javascript'],
   '/assets/notebook-demo.svg': ['assets/notebook-demo.svg','image/svg+xml'],

@@ -1,3 +1,4 @@
+import {gameSchool} from './game-school.js';
 import {practicePanel,practiceStatus} from './practice-ui.js';
 import { worksPanel, encodeNotebook } from './works-ui.js';
 import { gradebookPanel, periodSelect } from './gradebook-ui.js';
@@ -9,6 +10,7 @@ const journal = {data:null,period:'',pair:null,editing:null};
 const review = {data:null,work:null,index:0,marking:null};
 const workUrl = (path='works') => path+'?scope='+state.scope;
 const practice={data:null,answers:[]};
+const game={intro:0,room:'classroom',shop:false,effect:false};
 const navIcons = {
   diagnosis:'M3 19h18M6 15V9m6 6V5m6 10v-4',
   practice:'M13 2 4 14h7l-1 8 10-12h-7z',
@@ -203,7 +205,8 @@ function showDashboard() {
       <button class="mock-link secondary" type="button" data-page="${tabs.works?'works':'grades'}">${journalIcon('works')}<span><strong>Последние работы</strong><small>Открыть список</small></span><b aria-hidden="true">›</b></button>
       ${student?'<button class="mock-link secondary" type="button" data-page="school">'+journalIcon('school')+'<span><strong>Моя школа</strong><small>★ '+(practice.data?.balance||0)+' очков знаний</small></span><b aria-hidden="true">›</b></button>':''}</div>`;
   }
-  if (['practice','school','diagnosis'].includes(current)) content=practicePanel(current,practice.data,practice.answers,html);
+  if(current==='school' && practice.data) content=gameSchool(practice.data,html,game);
+  if (['practice','diagnosis'].includes(current)) content=practicePanel(current,practice.data,practice.answers,html);
   if (current === 'classes') {
     content = box(student?'Мой класс':'Классы школы',html(scope.subject_name ? 'Предмет: '+scope.subject_name : account.school),
       `<div class="class-grid">${classes.map((group) => {
@@ -314,11 +317,21 @@ root.addEventListener('change',async (event) => {
 root.addEventListener('click',async (event) => {
   const button = event.target.closest('button');
   if (!button) return;
-  if(button.matches('[data-buy],[data-equip],[data-pet],[data-decide],[data-pulse]')) {
+  if(button.matches('[data-game-room],[data-intro-next]')) {
+    if(button.hasAttribute('data-intro-next')) game.intro++;
+    else {
+      game.shop=button.dataset.gameRoom==='shop';
+      if(!game.shop) game.room=button.dataset.gameRoom;
+      game.effect=false;
+    }
+    showDashboard();
+    return;
+  }
+  if(button.matches('[data-buy],[data-equip],[data-pet],[data-intro-start],[data-pulse]')) {
     if(button.disabled)return;
-    const {buy,equip,pet,decide,student}=button.dataset;
+    const {buy,equip,pet}=button.dataset;
     const input=buy?{action:'buy',item:buy}:equip?{action:'equip',item:equip}:pet?{action:'pet',pet}:
-      decide?{action:'decide',decision:decide,student}:{action:'pulse'};
+      button.hasAttribute('data-intro-start')?{action:'intro'}:{action:'pulse'};
     button.disabled=true;
     try { await updatePractice(input); }
     catch(error) {root.querySelector('[data-practice-feedback]').textContent=error.message;}
@@ -365,7 +378,7 @@ root.addEventListener('click',async (event) => {
     journal.editing=Number(button.dataset.editGrade)||null;showDashboard();root.querySelector('.grade-entry input[name="title"]')?.focus();
   }
   if (button.id === 'logout') {
-    try { await api('logout',{}); state.scope=null; practice.answers=[]; state.menuOpen=false; state.page='grades'; Object.assign(review,{data:null,work:null,index:0,marking:null}); Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
+    try { await api('logout',{}); state.scope=null; Object.assign(game,{intro:0,room:'classroom',shop:false,effect:false}); practice.answers=[]; state.menuOpen=false; state.page='grades'; Object.assign(review,{data:null,work:null,index:0,marking:null}); Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
     catch(error) { window.alert(error.message); }
   }
   if (button.dataset.demo) {
@@ -380,6 +393,7 @@ async function updatePractice(input) {
   const result=await api('practice?scope='+scope,input);
   if(scope!==state.scope)return;
   practice.data=result;
+  game.effect=input.action==='buy'&&['board','books','desk'].includes(input.item);
   if(input.action==='submit') practice.answers=[];
   showDashboard();
 }

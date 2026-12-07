@@ -97,7 +97,8 @@ export function gradebookPanel(data,scope,{period,pair,editing},html) {
     return `<section class="panel journal-panel">${headingCard(html((scope.class_name||'Класс')+' · '+(scope.subject_name||'Предмет')),'Опубликованные отметки по вашему предмету.')}
       ${gradeRows(grades,students,subjects,true,html)}</section>${formForGrade(students,edit,html)}`;
   }
-  const mean=average(grades);
-  return `<section class="panel journal-panel">${headingCard('Мои оценки',mean===null?'Учитель ещё не опубликовал оценки за выбранный период.':'Средний балл '+formatAverage.format(mean)+' · оценок: '+grades.length)}
-    ${gradeRows(grades,students,subjects,false,html)}</section>`;
+  const groups=subjects.map(subject=>({...subject,marks:grades.filter(row=>row.subject_id===subject.id)})).filter(group=>group.marks.length);
+  return `<div class="student-marks">${groups.map(group=>`<section class="panel mark-card">
+    <div class="mark-card-title"><h2>${html(group.name)}</h2><span class="pill">Средний ${formatAverage.format(average(group.marks))}</span></div>
+    <ul>${group.marks.map(row=>`<li><div><strong>${html(row.title)}</strong><small>${dateLabel(row.date)}</small></div>${badge(row.value)}</li>`).join('')}</ul></section>`).join('') || '<section class="panel">За этот период оценок нет.</section>'}</div>`;
 }
