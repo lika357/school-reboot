@@ -30,6 +30,8 @@ const assets = {
   '/assets/notebook-demo.svg': ['assets/notebook-demo.svg','image/svg+xml'],
   '/gradebook-ui.js': ['gradebook-ui.js','text/javascript'],
   '/style.css': ['style.css','text/css'],
+  '/assets/today-cats.webp': ['assets/today-cats.webp','image/webp'],
+  '/assets/school-room.webp': ['assets/school-room.webp','image/webp'],
   '/assets/cats.png': ['assets/cats.png','image/png'],
   '/assets/access-light.png': ['assets/access-light.png','image/png'],
 };

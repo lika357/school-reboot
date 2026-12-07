@@ -9,6 +9,8 @@ for(const [url,file,mime,base64] of [
   ['/assets/notebook-demo.svg','assets/notebook-demo.svg','image/svg+xml',false],
   ['/style.css','style.css','text/css; charset=utf-8',false],
   ['/assets/access-light.png','assets/access-light.png','image/png',true],
+  ['/assets/today-cats.webp','assets/today-cats.webp','image/webp',true],
+  ['/assets/school-room.webp','assets/school-room.webp','image/webp',true],
   ['/assets/cats.png','assets/cats.png','image/png',true],
 ]){
   const body=await readFile(publicDirectory+'/'+file,base64?'base64':'utf8');

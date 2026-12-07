@@ -396,3 +396,27 @@ form{display:grid;gap:.75rem;margin-top:.8rem}form button{justify-self:start}lab
   .workspace .mobile-journal-nav svg{width:21px;height:21px}
   .workspace .mobile-more-icon{line-height:21px;font-size:.95rem;letter-spacing:.08em}
 }
+.workspace .mock-home{width:min(100%,520px);margin:auto;display:grid;gap:.65rem}
+.workspace .mock-cats{display:block;width:100%;border-radius:18px 18px 0 0}
+.workspace .mock-skill{margin-top:-.7rem;display:grid;grid-template-columns:52px 1fr;gap:.7rem;align-items:center}
+.workspace .mock-tile{background:#caf7d9;border-radius:13px;padding:12px}
+.workspace .mock-tile svg,.workspace .mock-link svg,.workspace .mock-profile svg{width:24px;height:24px;display:block}
+.workspace button.mock-primary{width:100%;grid-column:1/-1;background:#006044;min-height:44px;color:white}
+.workspace .mock-link{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.75rem;text-align:left;background:#fbfffc;border:1px solid #cae7d8}
+.workspace .mock-link small{display:block;color:#426156}
+.workspace .mock-practice,.workspace .mock-school{width:min(100%,520px);margin:auto;display:grid;gap:.7rem}
+.workspace .mock-progress{display:flex;justify-content:space-between;font-weight:700}
+.workspace .mock-track{height:8px;border-radius:9px;background:linear-gradient(90deg,#22a663 40%,#c9efda 40%)}
+.workspace .mock-equation{justify-self:center;padding:.3rem 1rem;border-radius:12px;background:#d3f6df;font:700 1.55rem Georgia}
+.workspace .mock-answer{display:flex;align-items:center;gap:.65rem;min-height:44px;padding:.5rem;border:1px solid #a9cab7;border-radius:12px;background:#fff}
+.workspace .mock-answer input{width:auto;accent-color:#008452}
+.workspace .mock-school img{width:100%;display:block;border-radius:14px}
+.workspace .mock-school-task,.workspace .mock-achievement{padding:.75rem;background:#dcf7de;border-radius:13px}
+.workspace .mock-school-task button{margin-top:.55rem}
+.workspace .mock-profile{display:none}
+@media(max-width:780px){
+  .workspace .workbody > header{background:#effbf3;border-bottom:0}
+  .workspace .workbody h1{font-size:clamp(1.45rem,6vw,1.9rem);text-shadow:none}
+  .workspace .content{padding-top:.35rem}
+  .workspace .mock-profile{display:grid;place-items:center;width:44px;height:44px;padding:.45rem;border-radius:50%}
+}

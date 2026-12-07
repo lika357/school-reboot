@@ -8,6 +8,8 @@ const journal = {data:null,period:'',pair:null,editing:null};
 const review = {data:null,work:null,index:0,marking:null};
 const workUrl = (path='works') => path+'?scope='+state.scope;
 const navIcons = {
+  practice:'M13 2 4 14h7l-1 8 10-12h-7z',
+  school:'M3 11l9-8 9 8M5 10v11h14V10M10 21v-6h4v6',
   today:'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4',
   works:'M7 3h7l4 4v14H7zM10 12l2 2 4-4',
   grades:'M3 19h18M6 15V9m6 6V5m6 10v-4',
@@ -179,7 +181,7 @@ function showDashboard() {
   const gradeTab = student?'Мои оценки':manage?'Оценки по школе':scope.role==='homeroom'?'Оценки класса':'Журнал оценок';
   const tabs = student ? {grades:gradeTab,classes:'Мой класс'} : {grades:gradeTab,classes:'Классы',subjects:'Предметы',accounts:manage?'Аккаунты':'Ученики'};
   if (['teacher','student'].includes(scope.role)) tabs.works = student?'Мои работы':'Проверка работ';
-  const sections = {today:'Сегодня',...tabs};
+  const sections = {today:'Сегодня',...tabs,...(student?{practice:'Практика',school:'Моя школа'}:{})};
   Object.assign(tabs,sections);
   if (director) tabs.requests = 'Заявки';
   const current = Object.hasOwn(tabs,state.page) ? state.page : 'grades';
@@ -190,9 +192,24 @@ function showDashboard() {
   if (current === 'works') content = worksPanel(review,scope,subjects,html);
 
   if (current === 'today') {
-    content = `<section class="panel today-card"><div><h2>${html(account.name)}</h2><p class="muted">${html(roleLabel(scope))}</p>
-      <button type="button" data-page="${student||!tabs.works?'grades':'works'}">${student||!tabs.works?'Открыть журнал':'Открыть работы'}</button></div>
-      <img src="/assets/cats.png" alt=""></section>`;
+    content = `<div class="mock-home"><img class="mock-cats" src="/assets/today-cats.webp" alt="">
+      <section class="panel mock-skill"><div class="mock-tile">${journalIcon(student?'practice':'works')}</div><div>
+      <h2>${student?'Минус перед скобками':'Работы класса'}</h2><p class="muted">${html(student?'Алгебра · Пример навыка':scope.subject_name||roleLabel(scope))}</p></div>
+      <button type="button" class="mock-primary" data-page="${student?'practice':tabs.works?'works':'grades'}">${student?'Открыть практику':tabs.works?'Открыть работы':'Открыть журнал'} <span aria-hidden="true">›</span></button></section>
+      <button class="mock-link secondary" type="button" data-page="${tabs.works?'works':'grades'}">${journalIcon('works')}<span><strong>Последние работы</strong><small>Открыть список</small></span><b aria-hidden="true">›</b></button>
+      ${student?'<button class="mock-link secondary" type="button" data-page="school">'+journalIcon('school')+'<span><strong>Моя школа</strong><small>Посмотреть кабинеты</small></span><b aria-hidden="true">›</b></button>':''}</div>`;
+  }
+  if (current === 'practice') {
+    content = `<section class="panel mock-practice"><p class="mock-progress">Пример задания <span>Алгебра</span></p><div class="mock-track"></div>
+      <h2>Раскройте скобки</h2><p class="mock-equation">−(2x − 3)</p>
+      ${['−2x − 3','−2x + 3','2x + 3'].map(text=>`<label class="mock-answer"><input type="radio" name="preview-answer">${text}</label>`).join('')}
+      <details><summary>Подсказка</summary><p>Поменяйте знак каждого слагаемого в скобках.</p></details>
+      <button type="button" class="mock-primary" disabled>Проверить</button><small class="muted">Предпросмотр экрана. Результат пока не сохраняется.</small></section>`;
+  }
+  if (current === 'school') {
+    content = `<section class="panel mock-school"><img src="/assets/school-room.webp" alt="Кабинет с доской, которую нужно починить">
+      <div class="mock-school-task"><h2>Починить доску</h2><button type="button" class="mock-primary" disabled>За 20 очков ★</button></div>
+      <p class="mock-achievement">🏅 Первый ремонт</p><small class="muted">Предпросмотр кабинета. Покупки появятся после подключения очков.</small></section>`;
   }
   if (current === 'classes') {
     content = box(student?'Мой класс':'Классы школы',html(scope.subject_name ? 'Предмет: '+scope.subject_name : account.school),
@@ -237,12 +254,12 @@ function showDashboard() {
       </div>
     </aside>
     ${state.menuOpen?'<button type="button" class="menu-backdrop secondary" aria-label="Закрыть меню"></button>':''}
-    <div class="workbody"><header><h1>${tabs[current]}</h1><img class="journal-header-cats" src="/assets/cats.png" alt=""></header>
+    <div class="workbody"><header><h1>${tabs[current]}</h1>${student?'<button type="button" class="sidebar-toggle mock-profile secondary" aria-label="Профиль и настройки" aria-expanded="'+state.menuOpen+'">'+journalIcon('accounts')+'</button>':'<img class="journal-header-cats" src="/assets/cats.png" alt="">'}</header>
     <div class="content" id="journal-content">${content}</div></div>
     <nav class="mobile-journal-nav" aria-label="Основные разделы">
-      ${[['today','Сегодня'],[!student&&tabs.works?'works':'grades',!student&&tabs.works?'Работы':'Журнал'],[student?'works':'classes',student?'Работы':'Класс']].filter(([key])=>tabs[key]).map(([key,label])=>
+      ${(student?[['today','Сегодня'],['grades','Журнал'],['practice','Практика'],['school','Школа']]:[['today','Сегодня'],[tabs.works?'works':'grades',tabs.works?'Работы':'Журнал'],['classes','Класс']]).map(([key,label])=>
         `<button type="button" data-page="${key}" ${current===key?'aria-current="page"':''}>${journalIcon(key)}<span>${label}</span></button>`).join('')}
-      <button type="button" class="sidebar-toggle" aria-expanded="${state.menuOpen}" aria-controls="journal-navigation journal-context"><span class="mobile-more-icon" aria-hidden="true">•••</span><span>Ещё</span></button>
+      ${student?'':`<button type="button" class="sidebar-toggle" aria-expanded="${state.menuOpen}" aria-controls="journal-navigation journal-context"><span class="mobile-more-icon" aria-hidden="true">•••</span><span>Ещё</span></button>`}
     </nav></div>`;
   root.querySelectorAll('select[name="role"]').forEach(syncFields);
 }
