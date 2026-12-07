@@ -10,7 +10,7 @@ const journal = {data:null,period:'',pair:null,editing:null};
 const review = {data:null,work:null,index:0,marking:null};
 const workUrl = (path='works') => path+'?scope='+state.scope;
 const practice={data:null,answers:[]};
-const game={intro:0,room:'classroom',shop:false,effect:false};
+const game={intro:0,room:'classroom',shop:false,effect:false,target:null};
 const navIcons = {
   diagnosis:'M3 19h18M6 15V9m6 6V5m6 10v-4',
   practice:'M13 2 4 14h7l-1 8 10-12h-7z',
@@ -340,14 +340,17 @@ root.addEventListener('change',async (event) => {
 root.addEventListener('click',async (event) => {
   const button = event.target.closest('button');
   if (!button) return;
-  if(button.matches('[data-game-room],[data-intro-next]')) {
-    if(button.hasAttribute('data-intro-next')) game.intro++;
+  if(button.matches('[data-game-room],[data-intro-next],[data-inspect]')) {
+    if(button.dataset.inspect){game.target=button.dataset.inspect;game.effect=false;}
+    else if(button.hasAttribute('data-intro-next')) game.intro++;
     else {
       game.shop=button.dataset.gameRoom==='shop';
       if(!game.shop) game.room=button.dataset.gameRoom;
       game.effect=false;
+      game.target=null;
     }
     showDashboard();
+    if(button.dataset.inspect) root.querySelector('[data-inspect='+game.target+']')?.focus({preventScroll:true});
     return;
   }
   if(button.matches('[data-buy],[data-equip],[data-pet],[data-intro-start],[data-pulse]')) {
@@ -401,7 +404,7 @@ root.addEventListener('click',async (event) => {
     journal.editing=Number(button.dataset.editGrade)||null;showDashboard();root.querySelector('.grade-entry input[name="title"]')?.focus();
   }
   if (button.id === 'logout') {
-    try { await api('logout',{}); state.scope=null; Object.assign(game,{intro:0,room:'classroom',shop:false,effect:false}); practice.answers=[]; state.menuOpen=false; state.page='grades'; Object.assign(review,{data:null,work:null,index:0,marking:null}); Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
+    try { await api('logout',{}); state.scope=null; Object.assign(game,{intro:0,room:'classroom',shop:false,effect:false,target:null}); practice.answers=[]; state.menuOpen=false; state.page='grades'; Object.assign(review,{data:null,work:null,index:0,marking:null}); Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
     catch(error) { window.alert(error.message); }
   }
   if (button.dataset.demo) {

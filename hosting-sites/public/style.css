@@ -469,3 +469,33 @@ form{display:grid;gap:.75rem;margin-top:.8rem}form button{justify-self:start}lab
 @keyframes school-spark{40%,65%{opacity:1;transform:scale(1.2) rotate(16deg)}}
 @keyframes school-glow{40%{filter:brightness(1.55)}}
 @media(max-width:390px){.workspace .game-scene{min-height:260px}}
+.workspace .game-scene{
+  min-height:340px;aspect-ratio:1.55;border:1px solid #71cfa5;
+  background:linear-gradient(180deg,#d9fae7 0 69%,#ae7650 69% 71%,transparent 71%),repeating-linear-gradient(105deg,#dbab75 0 34px,#c58c5a 34px 36px);
+  box-shadow:inset 0 0 38px #26704e33,0 0 19px #55e7aa56;
+}
+.workspace .game-scene::before{background:linear-gradient(90deg,transparent 47%,#fff 47% 53%,transparent 53%),linear-gradient(0deg,#cbf2cd 42%,white 43% 47%,#abdef4 48%);top:20%;height:28%}
+.workspace .game-room-label{position:absolute;top:3%;left:5%;border-radius:8px;padding:.2rem .55rem;background:#fff2ce;color:#654228;font-weight:800}
+.workspace button.game-board{inset:15% 8% auto auto;width:58%;height:34%;padding:0;background:#115742;border:5px solid #996a40;box-shadow:0 6px 0 #805739,0 0 16px #72ffc493}
+.workspace button.game-board.fixed{background:#087352}
+.workspace button.game-desk{bottom:22%;height:13%;background:#a68158;border-bottom:5px solid #67472e;color:#ffe9ac}
+.workspace button.game-desk.fixed{background:#e4b579}
+.workspace button.game-shelf{top:15%;background:#f3cea0}
+.workspace [data-inspect]:focus-visible{outline:3px solid #ffe799;outline-offset:3px}
+.workspace .game-actor{pointer-events:none;width:29%;right:8%;bottom:3%;transition:right .35s,bottom .35s;animation:school-enter .4s ease-out}
+.workspace [data-target="desk"] .game-actor{right:53%;bottom:2%}
+.workspace [data-target="board"] .game-actor,.workspace [data-target="books"] .game-actor{right:23%;bottom:5%}
+.workspace .game-speech{position:absolute;z-index:3;bottom:94%;left:50%;transform:translateX(-50%);width:max-content;max-width:145px;margin:0;padding:.52rem .6rem;border-radius:12px;background:#fcfff8;border:1px solid #70d7a1;color:#124a36;font-size:.78rem;line-height:1.3;font-weight:700;box-shadow:0 4px 14px #11a87044;animation:school-speech .25s ease-out}
+.workspace .game-speech::after{content:"";position:absolute;top:100%;left:47%;border:6px solid transparent;border-top-color:#fcfff8}
+.workspace .intro-speech{position:relative;bottom:auto;left:auto;transform:none;width:auto;max-width:none}
+.workspace .game-intro .game-cat{animation:school-enter .4s ease-out}
+.workspace .game-repairing .game-actor{animation:school-hop .75s ease-out}
+@keyframes school-enter{from{transform:translateY(16px) scale(.92);opacity:.2}}
+@keyframes school-speech{from{opacity:0}}
+@media(max-width:780px){
+  .workspace .game-school{padding:.65rem}
+  .workspace .game-tabs button{font-size:.77rem}
+  .workspace .game-scene{min-height:320px;aspect-ratio:1.05}
+  .workspace .game-actor{width:26%}
+  .workspace .game-speech{max-width:112px;font-size:.72rem}
+}
