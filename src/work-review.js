@@ -93,8 +93,8 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
     let findings;
     try {
       findings = row.example ? demoReview() : workFindings(await gigachatReview(row,env));
-    } catch {
-      check(false,502,'GigaChat не вернул разбор. Можно повторить запрос или проверить вручную.');
+    } catch (error) {
+      check(false,502,error.gigachatHint || 'GigaChat не вернул разбор. Можно повторить запрос или проверить вручную.');
     }
     await save({...row,status:'draft',findings,model:row.example?'demo':'gigachat'},row);
     return {data:{id:row.id}};
