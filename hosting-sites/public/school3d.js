@@ -68,7 +68,7 @@ class Room {
     group.traverse(o=>{if(o.isMesh){o.userData.target=id;this.pickables.push(o);}});
     if(id!=='door'){
       const tex=texCanvas(96,96,(ctx)=>{ctx.beginPath();ctx.arc(48,48,38,0,Math.PI*2);ctx.fillStyle=this.done(id)?'#047f58':'#c8792e';ctx.fill();ctx.strokeStyle='#fff4d5';ctx.lineWidth=5;ctx.stroke();ctx.fillStyle='#fff';ctx.font='bold 48px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(this.done(id)?'✓':'!',48,50);});
-      const sprite=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:false,transparent:true}));sprite.scale.set(.42,.42,1);sprite.position.copy(target.point);sprite.renderOrder=10;this.scene.add(sprite);target.badge=sprite;
+      const sprite=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:false,transparent:true}));sprite.scale.set(.42,.42,1);sprite.position.copy(target.point);sprite.renderOrder=10;this.scene.add(sprite);target.badge=sprite;sprite.userData.target=id;
     }
  }
  plane(w,h,x,y,z,map,parent=this.base,ry=0){
@@ -78,16 +78,48 @@ class Room {
    const m=this.materials,b=(...args)=>this.box(...args);
    const floor=b(13.45,.22,10.95,0,-.12,0,sceneMat('#fff5df',{map:this.tex.floor}),this.base,false);this.floor=floor;
    b(13.45,.25,.16,0,.1,5.42,m.trim);b(.15,.25,10.9,-6.67,.1,0,m.trim);b(.15,.25,10.9,6.67,.1,0,m.trim);
-   // Rear wall, cutaway front and two partly open side walls keep the player visible.
-   b(13.5,2.12,.22,0,2.4,-5.43,m.white,this.base,false);b(13.5,1.32,.22,0,.66,-5.43,m.mint,this.base,false);
-   b(13.5,.075,.29,0,1.34,-5.29,m.trim);b(13.5,.13,.26,0,.09,-5.29,m.dark);
-   b(.22,3.45,3.7,-6.7,1.72,-3.55,m.white,this.base,false);b(.24,1.3,3.7,-6.57,.65,-3.55,m.mint,this.base,false);
-   b(.22,.15,5.2,-6.65,.9,.98,m.trim);
-   b(.22,1.05,10.6,6.7,.525,0,m.mint,this.base,false);
-   b(.26,.08,10.6,6.56,1.06,0,m.trim);
-   // Windows with outdoor scenery, recesses and sill.
-   for(const z of [-3.5,-.05,3.38])this.window(z,z===-.05&&this.room==='classroom'?'window':null);
-   for(const z of [-3.6,.1,3.6]){b(.18,.16,2.62,6.55,3.3,z,m.trim);b(.18,.12,2.62,6.55,1.12,z,m.trim);}
+   // Enclosed rooms when seen at eye level; selectively remove near walls in overview.
+   this.walls={back:new T.Group(),front:new T.Group(),left:new T.Group(),right:new T.Group()};
+   Object.values(this.walls).forEach(w=>this.base.add(w));
+   const wall=(g,w,d,x,z)=>{
+     b(w,2.18,d,x,2.47,z,m.white,g,false);
+     b(w,1.38,d,x,.69,z,m.mint,g,false);
+     b(w+.025,.085,d+.075,x,1.39,z,m.trim,g,false);
+     b(w+.025,.14,d+.075,x,.09,z,m.dark,g,false);
+   };
+   wall(this.walls.back,11.23,.24,-1.135,-5.43);
+   wall(this.walls.back,.72,.24,6.39,-5.43);
+   b(1.58,.82,.24,5.23,3.15,-5.43,m.white,this.walls.back,false);
+   wall(this.walls.front,13.50,.24,0,5.43);
+   wall(this.walls.left,.24,10.7,-6.7,0);
+   b(.24,1.10,10.7,6.7,.55,0,m.mint,this.walls.right,false);
+   b(.27,.09,10.7,6.57,1.1,0,m.trim,this.walls.right,false);
+   b(.24,.35,10.7,6.7,3.44,0,m.white,this.walls.right,false);
+   for(const [z,d] of [[-5.06,.56],[-1.78,.76],[1.68,.76],[5.06,.56]]){
+     b(.24,2.18,d,6.7,2.19,z,m.white,this.walls.right,false);
+   }
+   // Three framed windows, with wide sills and solid wall between them.
+   for(const z of [-3.5,-.05,3.38]){
+     this.window(z,z===-.05&&this.room==='classroom'?'window':null);
+     b(.24,.18,2.82,6.46,3.34,z,m.trim,this.walls.right,false);
+   }
+   this.ceiling=new T.Group();this.base.add(this.ceiling);
+   b(13.45,.14,10.82,0,3.65,0,sceneMat('#e9ede3'),this.ceiling,false);
+   // Recessed beams and classroom LED fixtures, visible from inside.
+   for(const z of [-3.5,0,3.5]){
+     b(13.35,.13,.16,0,3.50,z,m.trim,this.ceiling,false);
+     for(const x of [-3.2,3.2]){
+       b(2.4,.09,.38,x,3.43,z,m.trim,this.ceiling,false);
+       b(2.27,.045,.30,x,3.36,z,sceneMat('#fffae7',{emissive:'#fff1d2',emissiveIntensity:1.0}),this.ceiling,false);
+     }
+   }
+   // Display boards on both side and rear walls, with frames and original artwork.
+   const notice=this.tex.poster('РАСПИСАНИЕ',['09:00  Алгебра','10:00  Русский','11:00  История'],'#f7eed6');
+   b(.075,1.32,1.85,-6.51,2.42,.9,m.woodDark,this.walls.left,false);
+   this.plane(1.74,1.20,-6.46,2.42,.9,notice,this.walls.left,Math.PI/2);
+   const classNotice=this.tex.poster('НАШ КЛАСС',['Учимся вместе','Помогаем друг','другу'],'#e2efe1');
+   b(1.6,1.4,.075,1.3,2.4,5.25,m.woodDark,this.walls.front,false);
+   this.plane(1.49,1.28,1.3,2.4,5.2,classNotice,this.walls.front,Math.PI);
    this.door();
    const wallPoster=this.tex.poster(this.room==='classroom'?'УЧИМСЯ':['ЧИТАЕМ','И ТВОРИМ'][0],this.room==='classroom'?['Знай · Думай','Проверяй','Не сдавайся']:['Читай','Исследуй','Создавай'],'#e8efd5');
    b(1.34,1.5,.055,-4.95,2.35,-5.24,m.woodDark);this.plane(1.23,1.41,-4.95,2.35,-5.20,wallPoster);
@@ -125,6 +157,7 @@ class Room {
    b(.25,.13,2.82,-.15,1.11,0,m.woodLight);
    if(broken){this.plane(2.43,2.04,-.165,2.22,0,this.tex.crack,g,-Math.PI/2);b(.18,.07,.45,-.22,1.21,.6,m.dusty);}
    if(id)this.mark(id,g,[6.15,z],[5.3,z],2.65);
+   (this.windowGroups??=[]).push(g);
  }
  board(){
   const m=this.materials,g=this.group(0,-5.2),b=(...a)=>this.box(...a,g);
@@ -222,6 +255,14 @@ class Room {
   this.plane(.90,.32,0,2.9,.13,tex,g);
   this.mark('door',g,[5.23,-5.07],[5.23,-3.95],2.95);
  }
+ setView(overview,yaw){
+   this.ceiling.visible=!overview;
+   this.walls.front.visible=!overview||Math.cos(yaw)<-.15;
+   this.walls.back.visible=!overview||Math.cos(yaw)>.15;
+   this.walls.left.visible=!overview||Math.sin(yaw)>.15;
+   this.walls.right.visible=!overview||Math.sin(yaw)<.52;
+   // Window objects remain available to select in overview, but do not surround the player with walls.
+ }
  blocked(x,z,r=R){
    if(x<-X+r||x>X-r||z<-Z+r||z>Z-r)return true;
    return this.collisions.some(a=>Math.abs(x-a.x)<a.w/2+r&&Math.abs(z-a.z)<a.d/2+r);
@@ -229,7 +270,7 @@ class Room {
 }
 function createCat(data){
  const g=new T.Group();const ginger=data.pet==='ginger';
- const fur=sceneMat(ginger?'#ed9c70':'#b8b8cf'),white=sceneMat('#fff7e6'),pink=sceneMat('#f5a3b4'),dark=sceneMat('#303039'),eye=sceneMat('#ebbd50'),green=sceneMat('#18875c'),sweater=sceneMat(ginger?'#e9d8b6':'#aaaabf'),pants=sceneMat(ginger?'#862f39':'#9699b1');
+ const fur=sceneMat(ginger?'#ed9c70':'#b8b8cf'),white=sceneMat('#fff7e6'),pink=sceneMat('#f5a3b4'),dark=sceneMat('#303039'),eye=sceneMat(ginger?'#708d54':'#5f997c',{roughness:.43}),green=sceneMat('#18875c'),sweater=sceneMat(ginger?'#e9d8b6':'#aaaabf'),pants=sceneMat(ginger?'#862f39':'#9699b1');
  const shape=(parent,r,x,y,z,sx,sy,sz,mat)=>{const a=new T.Mesh(new T.SphereGeometry(r,24,16),mat);a.position.set(x,y,z);a.scale.set(sx,sy,sz);a.castShadow=true;parent.add(a);return a;};
  const block=(parent,w,h,d,x,y,z,mat)=>{const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),mat);mesh.position.set(x,y,z);mesh.castShadow=true;parent.add(mesh);return mesh;};
  const torso=new T.Group();g.add(torso);
@@ -237,7 +278,7 @@ function createCat(data){
  // A ribbed hem and cuffs give the original knit sweaters a tactile shape.
  for(let i=0;i<8;i++){const a=i*Math.PI/4;shape(torso,.07,Math.sin(a)*.29,.43,Math.cos(a)*.22,.62,1.8,.55,sweater);}
  const head=new T.Group();head.position.y=1.20;torso.add(head);
- shape(head,.44,0,0,0,1.05,.82,.83,fur);
+ shape(head,.44,0,0,0,1.12,.91,.88,fur);
  function ear(side){
   const outer=new T.Shape();outer.moveTo(-.16,0);outer.lineTo(.10,.38);outer.quadraticCurveTo(.16,.39,.18,.30);outer.lineTo(.29,-.06);outer.closePath();
   const geo=new T.ExtrudeGeometry(outer,{depth:.085,bevelEnabled:true,bevelSize:.034,bevelThickness:.024,bevelSegments:2,steps:1});
@@ -249,13 +290,19 @@ function createCat(data){
  shape(head,.18,-.13,-.11,.29,1.07,.75,.73,white);shape(head,.18,.13,-.11,.29,1.07,.75,.73,white);shape(head,.18,0,-.22,.24,1.15,.42,.68,white);
  for(const side of [-1,1]){
   const x=side*.19;
-  shape(head,.135,x,.07,.29,.88,1.23,.53,dark);
-  shape(head,.124,x,.07,.325,.85,1.20,.50,eye);
-  shape(head,.087,x,.06,.37,.84,1.14,.43,dark);
-  shape(head,.031,x-.026,.103,.407,1,1,.65,white);shape(head,.015,x+.025,.025,.409,1,1,.7,white);
+  // Large, glossy, expressive eyes with warm sclera, iris and two catchlights.
+  shape(head,.159,x,.105,.315,.92,1.06,.55,dark);
+  shape(head,.148,x,.108,.352,.92,1.04,.49,white);
+  shape(head,.121,x,.117,.402,.87,1.03,.49,eye);
+  shape(head,.084,x,.12,.445,.83,1.08,.42,dark);
+  shape(head,.032,x-.030,.163,.479,1,1,.65,white);
+  shape(head,.016,x+.025,.091,.480,1,1,.70,white);
+  const brow=new T.CatmullRomCurve3([vec(x-.084,.285,.319),vec(x,.315,.324),vec(x+.084,.28,.317)]);
+  head.add(new T.Mesh(new T.TubeGeometry(brow,10,.014,6,false),sceneMat(ginger?'#9c5e46':'#88849e')));
+  shape(head,.066,side*.30,-.10,.365,1.05,.44,.28,sceneMat('#f5b5b1'));
   for(let i=0;i<3;i++){const line=new T.Line(new T.BufferGeometry().setFromPoints([vec(side*.27,-.11-i*.035,.35),vec(side*(.49+i*.008),-.07-i*.057,.28)]),new T.LineBasicMaterial({color:'#695f66'}));head.add(line);}
  }
- shape(head,.07,0,-.085,.414,1.16,.76,.71,pink);
+ shape(head,.066,0,-.085,.435,1.12,.74,.72,pink);
  const smile=new T.CatmullRomCurve3([vec(-.11,-.165,.397),vec(0,-.195,.402),vec(.11,-.165,.397)]);
  head.add(new T.Mesh(new T.TubeGeometry(smile,12,.013,6,false),dark));
  if(ginger){shape(head,.116,0,.38,.07,.5,1.45,.52,fur);const a=shape(head,.105,-.095,.35,.17,1.1,.56,.45,green);a.rotation.z=.35;const b=shape(head,.105,.095,.35,.17,1.1,.56,.45,green);b.rotation.z=-.35;shape(head,.057,0,.35,.19,1,1,.65,green);}
@@ -336,7 +383,9 @@ export function mountSchool3D(stage,data,handlers,session={}){
  const saved=session.room===mode?session.position:null, spawn=mode==='classroom'?{x:-5.05,z:3.75}:{x:5.15,z:-3.9};
  const safe=saved&&!room.blocked(saved.x,saved.z)?saved:spawn;
  cat.g.position.set(safe.x,0,safe.z);cat.g.rotation.y=session.room===mode?(session.facing??0):0;
- const camera=new T.PerspectiveCamera(54,1,.1,80);let yaw=session.yaw??.15,overview=session.overview??true;
+ const camera=new T.PerspectiveCamera(65,1,.06,80);
+ let yaw=session.room===mode?(session.yaw??-.55):(mode==='classroom'?-.55:2.55),pitch=session.pitch??-.06,overview=session.overview??false;
+ let overviewYaw=session.overviewYaw??.35;
  let path=[],selected=null,near=null,walkPhase=0,lastStep=-1,frame=0,last=0,dead=false,busy=false,drag=null;
  const keys=new Set(),audio=makeAudio();
  if(session.muted)audio.toggle();
@@ -346,10 +395,10 @@ export function mountSchool3D(stage,data,handlers,session={}){
  const dependencies={'study':['board','desk'],'reading':['books'],'pc1':['media-desk'],'pc2':['media-desk'],'pc3':['media-desk']};
  const item=id=>data.itemsCatalog.find(row=>row.id===id);
  const hint=$('[data-world-hint]');
- const originalTip='Нажми на пол, чтобы идти. Нажми на предмет, чтобы подойти к нему.';
+ const originalTip=()=>overview?'Нажми на пол или предмет, чтобы направить героя.':'Потяни экран, чтобы осмотреться. Нажми на светящийся предмет.';
  const marker=new T.Mesh(new T.RingGeometry(.24,.33,32),new T.MeshBasicMaterial({color:'#3be29a',transparent:true,opacity:.8,side:T.DoubleSide}));marker.rotation.x=-Math.PI/2;marker.position.y=.018;marker.visible=false;scene.add(marker);
  const focusRing=new T.Mesh(new T.RingGeometry(.39,.46,40),new T.MeshBasicMaterial({color:'#ffe7a2',transparent:true,opacity:.85,side:T.DoubleSide}));focusRing.rotation.x=-Math.PI/2;focusRing.position.y=.021;focusRing.visible=false;scene.add(focusRing);
- const state=()=>{session.room=mode;session.position={x:cat.g.position.x,z:cat.g.position.z};session.facing=cat.g.rotation.y;session.yaw=yaw;session.overview=overview;};
+ const state=()=>{session.room=mode;session.position={x:cat.g.position.x,z:cat.g.position.z};session.facing=cat.g.rotation.y;session.yaw=yaw;session.pitch=pitch;session.overview=overview;session.overviewYaw=overviewYaw;};
  const choose=id=>{
   const target=targets.get(id);if(!target||busy)return;
   selected=target;
@@ -357,16 +406,16 @@ export function mountSchool3D(stage,data,handlers,session={}){
   marker.visible=path.length>0;
   if(path.length)marker.position.set(path.at(-1).x,.018,path.at(-1).z);
   focusRing.position.set(target.x,.021,target.z);focusRing.visible=true;
-  hint.textContent='Котик идёт к '+(id==='door'?'двери':item(id)?.name.toLowerCase()||'предмету')+'…';
+  hint.textContent='Подхожу к '+(id==='door'?'двери':'предмету')+'…';
   showPanel(target,distance(cat.g.position,target)<1.02);
  };
  function showPanel(target,arrived){
   if(!target){panel.hidden=true;return;}
   const id=target.id,entry=item(id),door=id==='door',isDone=done(id),locked=door&&mode==='classroom'&&!unlocked;
   panel.hidden=false;
-  $('[data-world-label]').textContent=door?'ПЕРЕХОД МЕЖДУ КАБИНЕТАМИ':isDone?'ВОССТАНОВЛЕНО':'ОБЪЕКТ ДЛЯ РЕМОНТА';
+  $('[data-world-label]').textContent=(data.pet==='ginger'?'СБЕРКОШКА':'СБЕРКОТ')+' · '+(door?'ПЕРЕХОД':isDone?'ГОТОВО':'РЕМОНТ');
   $('[data-world-title]').textContent=door?(mode==='classroom'?'Дверь в кабинет 215':'Дверь в кабинет 214'):entry?.name||'Предмет';
-  $('[data-world-description]').textContent=locked?'Восстанови все пять предметов кабинета 214.':isDone?'Готово! Класс стал уютнее.':door?'Подойди и открой дверь.':descriptions[id]||'Восстанови предмет.';
+  $('[data-world-description]').textContent=locked?'Нам нужно восстановить все пять предметов кабинета 214.':isDone?'Ура! Наш класс стал уютнее.':door?'Давай откроем дверь.':descriptions[id]||'Давай восстановим этот предмет.';
   const dependency=(dependencies[id]||[]).find(x=>!done(x));
   action.disabled=busy||!arrived||locked||isDone||Boolean(dependency)||(!door&&data.balance<entry.cost);
   action.textContent=locked?'Закрыто':isDone?'Готово ✓':!arrived?'Подойди ближе':dependency?'Сначала '+(item(dependency)?.name.toLowerCase()||'предыдущий предмет'):door?'Открыть дверь':data.balance<entry.cost?'Не хватает очков':'Починить · '+entry.cost+' ★';
@@ -403,10 +452,11 @@ export function mountSchool3D(stage,data,handlers,session={}){
  const ray=new T.Raycaster(),pointer=new T.Vector2(),ground=new T.Plane(vec(0,1,0),0);
  function clickWorld(ev){
    const b=renderer.domElement.getBoundingClientRect();pointer.set((ev.clientX-b.left)/b.width*2-1,-((ev.clientY-b.top)/b.height)*2+1);ray.setFromCamera(pointer,camera);
-   const hits=ray.intersectObjects(room.pickables,false);
+   const visibleBadges=[...targets.values()].filter(t=>t.badge?.visible).map(t=>t.badge);
+   const hits=ray.intersectObjects(visibleBadges,false);if(!hits.length)hits.push(...ray.intersectObjects(room.pickables,false));
    if(hits.length){choose(hits[0].object.userData.target);return;}
    const point=ray.ray.intersectPlane(ground,vec());
-   if(point&&point.x>=-X&&point.x<=X&&point.z>=-Z&&point.z<=Z){selected=null;path=shortestPath(room,cat.g.position,point);if(path.length){marker.visible=true;marker.position.set(path.at(-1).x,.018,path.at(-1).z);}focusRing.visible=false;hint.textContent=originalTip;showPanel(null,false);}
+   if(point&&point.x>=-X&&point.x<=X&&point.z>=-Z&&point.z<=Z){selected=null;path=shortestPath(room,cat.g.position,point);if(path.length){marker.visible=true;marker.position.set(path.at(-1).x,.018,path.at(-1).z);}focusRing.visible=false;hint.textContent=originalTip();showPanel(null,false);}
  }
  const keyCodes=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','KeyQ','KeyR','KeyE','ShiftLeft','ShiftRight'];
  const down=e=>{
@@ -421,8 +471,8 @@ export function mountSchool3D(stage,data,handlers,session={}){
  const resize=()=>{const {width,height}=host.getBoundingClientRect();if(width&&height){renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();}};
  const resizeObs=new ResizeObserver(resize);resizeObs.observe(host);resize();
  window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',clear);
- renderer.domElement.addEventListener('pointerdown',e=>{stage.focus({preventScroll:true});audio.ensure();drag={x:e.clientX,y:e.clientY,last:e.clientX,moved:false};renderer.domElement.setPointerCapture?.(e.pointerId);});
- renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>7)drag.moved=true;if(drag.moved){yaw-= (e.clientX-drag.last)*.009;drag.last=e.clientX;}});
+ renderer.domElement.addEventListener('pointerdown',e=>{stage.focus({preventScroll:true});audio.ensure();drag={x:e.clientX,y:e.clientY,last:e.clientX,lastY:e.clientY,moved:false};renderer.domElement.setPointerCapture?.(e.pointerId);});
+ renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>7)drag.moved=true;if(drag.moved){if(selected&&path.length===0){selected=null;focusRing.visible=false;}if(overview)overviewYaw-=(e.clientX-drag.last)*.009;else{yaw-=(e.clientX-drag.last)*.006;pitch=clamp(pitch-(e.clientY-drag.lastY)*.005,-1.05,.86);}drag.last=e.clientX;drag.lastY=e.clientY;}});
  renderer.domElement.addEventListener('pointerup',e=>{if(drag&&!drag.moved)clickWorld(e);drag=null;});
  renderer.domElement.addEventListener('pointercancel',()=>{drag=null;});
  for(const button of stage.querySelectorAll('[data-world-key]')){
@@ -431,27 +481,51 @@ export function mountSchool3D(stage,data,handlers,session={}){
   for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,()=>keys.delete(code));
  }
  soundBtn.addEventListener('click',()=>{session.muted=!audio.toggle();soundState();});
- cameraBtn.title='Обзор кабинета / камера за котиком';cameraBtn.setAttribute('aria-pressed',String(overview));cameraBtn.addEventListener('click',()=>{overview=!overview;cameraBtn.setAttribute('aria-pressed',String(overview));stage.focus({preventScroll:true});});
+ const cameraMode=()=>{
+   stage.dataset.perspective=overview?'overview':'first';
+   cameraBtn.innerHTML=overview?'◉ <span>Глазами</span>':'▧ <span>Сверху</span>';
+   cameraBtn.title=overview?'Вид глазами героя':'Вид сверху';
+   cameraBtn.setAttribute('aria-label',cameraBtn.title);
+   cameraBtn.setAttribute('aria-pressed',String(overview));
+   $('[data-world-perspective]').textContent=overview?'Вид сверху':'Моими глазами';
+   hint.textContent=originalTip();
+   camera.fov=overview?49:65;camera.updateProjectionMatrix();
+ };
+ cameraMode();cameraBtn.addEventListener('click',()=>{overview=!overview;cameraMode();stage.focus({preventScroll:true});});
+ const fullBtn=$('[data-world-fullscreen]');
+ const fullState=()=>{
+   stage.dataset.expanded=String(Boolean(session.expanded));document.documentElement.classList.toggle('school-expanded',Boolean(session.expanded));
+   fullBtn.textContent=session.expanded?'↙':'⛶';fullBtn.title=session.expanded?'Свернуть (Esc)':'На весь экран';fullBtn.setAttribute('aria-label',fullBtn.title);fullBtn.setAttribute('aria-pressed',String(Boolean(session.expanded)));
+ };
+ const leaveFull=()=>{session.expanded=false;fullState();if(document.fullscreenElement===document.documentElement)document.exitFullscreen?.().catch(()=>{});};
+ const fullscreenChanged=()=>{if(!document.fullscreenElement&&session.nativeFullscreen){session.nativeFullscreen=false;session.expanded=false;fullState();}else if(document.fullscreenElement===document.documentElement&&session.expanded){session.nativeFullscreen=true;}};
+ const fullEscape=e=>{if(e.key==='Escape'&&session.expanded&&!document.fullscreenElement)leaveFull();};
+ document.addEventListener('fullscreenchange',fullscreenChanged);window.addEventListener('keydown',fullEscape);
+ fullState();fullBtn.addEventListener('click',()=>{
+   if(session.expanded){leaveFull();return;}
+   session.expanded=true;fullState();stage.focus({preventScroll:true});
+   if(document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});
+ });
  action.addEventListener('click',interact);
  const outside=stage.closest('.school-world');
- const listClick=e=>{const button=e.target.closest('[data-world-target]');if(!button)return;stage.focus({preventScroll:true});audio.ensure();choose(button.dataset.worldTarget);stage.scrollIntoView({block:'center',behavior:'smooth'});};
+ const listClick=e=>{const button=e.target.closest('[data-world-target]');if(!button)return;stage.focus({preventScroll:true});audio.ensure();choose(button.dataset.worldTarget);const journal=stage.querySelector('.world-journal');if(journal)journal.open=false;if(!session.expanded)stage.scrollIntoView({block:'center',behavior:'smooth'});};
  outside.addEventListener('click',listClick);
  function update(t){
   if(dead)return;
   if(!stage.isConnected){cleanup();return;}
   let dt=last?Math.min(.09,(t-last)/1000):.016;last=t;
-  if(keys.has('KeyQ'))yaw+=dt*1.35;if(keys.has('KeyR'))yaw-=dt*1.35;
+  const turn=((keys.has('KeyQ')?1:0)-(keys.has('KeyR')?1:0))*dt*1.35;if(overview)overviewYaw+=turn;else yaw+=turn;
   let sx=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0),sz=(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||keys.has('ArrowUp')?1:0);
   let dx=0,dz=0;
   const speed=keys.has('ShiftLeft')||keys.has('ShiftRight')?3.9:2.75;
   if(!busy&&(sx||sz)){
    path=[];marker.visible=false;selected=null;focusRing.visible=false;
    const norm=Math.hypot(sx,sz);sx/=norm;sz/=norm;
-   dx=(Math.cos(yaw)*sx+Math.sin(yaw)*sz)*speed*dt;dz=(-Math.sin(yaw)*sx+Math.cos(yaw)*sz)*speed*dt;
+   const angle=overview?overviewYaw:yaw;dx=(Math.cos(angle)*sx+Math.sin(angle)*sz)*speed*dt;dz=(-Math.sin(angle)*sx+Math.cos(angle)*sz)*speed*dt;
   }else if(!busy&&path.length){
    const target=path[0],x=target.x-cat.g.position.x,z=target.z-cat.g.position.z,len=Math.hypot(x,z);
-   if(len<.10){path.shift();if(!path.length){marker.visible=false;hint.textContent=selected?'Можно взаимодействовать: E или кнопка.':originalTip;}}
-   else{const factor=Math.min(1,speed*dt/len);dx=x*factor;dz=z*factor;}
+   if(len<.10){path.shift();if(!path.length){marker.visible=false;hint.textContent=selected?'Можно взаимодействовать: E или кнопка.':originalTip();}}
+   else{const factor=Math.min(1,speed*dt/len);dx=x*factor;dz=z*factor;if(!overview&&!drag){const desired=Math.atan2(-x,-z),diff=Math.atan2(Math.sin(desired-yaw),Math.cos(desired-yaw));yaw+=diff*Math.min(1,dt*4);}}
   }
   const pos=cat.g.position,ox=pos.x,oz=pos.z;
   if(!room.blocked(pos.x+dx,pos.z))pos.x+=dx;
@@ -471,22 +545,29 @@ export function mountSchool3D(stage,data,handlers,session={}){
   cat.arms[1].rotation.x+=(swing*.75-cat.arms[1].rotation.x)*Math.min(1,dt*14);
   cat.torso.position.y=moved?Math.abs(Math.sin(walkPhase))*.045:Math.sin(t*.002)*.007;
   cat.tailPivot.rotation.y=Math.sin(t*.003)*.28;
-  let closest=null;for(const target of targets.values()){const d=distance(pos,target);if(d<1.10&&(!closest||d<distance(pos,closest)))closest=target;if(target.badge){target.badge.visible=(overview||distance(pos,target)<5.3||target===selected)&&(!done(target.id)||target===selected);target.badge.position.y=target.point.y+Math.sin(t*.003+target.point.x)*.065;}}
+  let closest=null;for(const target of targets.values()){const d=distance(pos,target);if(d<1.10&&(!closest||d<distance(pos,closest)))closest=target;if(target.badge){target.badge.visible=(overview||distance(pos,target)<8.6||target===selected)&&(!done(target.id)||target===selected);target.badge.position.y=target.point.y+Math.sin(t*.003+target.point.x)*.065;}}
   if(!busy){
    const target=selected||closest,arrived=target&&distance(pos,target)<1.10;
    if(target?.id!==near?.id||Boolean(arrived)!==Boolean(near?.arrived)){near=target?{...target,arrived}:null;showPanel(target,arrived);}
-   if(arrived&&selected&&path.length===0)hint.textContent='Можно взаимодействовать: E или кнопка.';
+   if(arrived&&selected&&path.length===0){hint.textContent='Я рядом! Нажми E или «Починить».';if(!overview&&!drag&&!turn){const desired=Math.atan2(pos.x-selected.point.x,pos.z-selected.point.z);yaw+=Math.atan2(Math.sin(desired-yaw),Math.cos(desired-yaw))*Math.min(1,dt*3);pitch+=(Math.atan2(selected.point.y-1.42,Math.max(.5,distance(pos,selected.point)))-pitch)*Math.min(1,dt*3);}}
   }
-  const focus=overview?vec(0,.15,0):vec(pos.x*.8,1.0,pos.z*.8);
-  const scale=camera.aspect<1.10?1.10/camera.aspect:1;
-  const height=overview?11.7*scale:3.85,dist=overview?10.7*scale:5.6;
-  const desired=vec(focus.x+Math.sin(yaw)*dist,focus.y+height,focus.z+Math.cos(yaw)*dist);
-  if(!frame)camera.position.copy(desired);else camera.position.lerp(desired,1-Math.exp(-dt*5.5));
-  camera.lookAt(focus.x,focus.y+.08,focus.z);
+  room.setView(overview,overviewYaw);
+  cat.g.visible=overview;
+  if(overview){
+    cat.head.rotation.x=-.24; // the mascot looks up toward the overview camera
+    const scale=Math.max(1,1.1/camera.aspect);
+    const focus=vec(0,.37,0),height=13.8*scale,dist=9.9*scale;
+    camera.position.set(focus.x+Math.sin(overviewYaw)*dist,focus.y+height,focus.z+Math.cos(overviewYaw)*dist);
+    camera.lookAt(focus.x,focus.y,focus.z);
+  }else{
+    const eyeHeight=1.42+(moved?Math.sin(walkPhase*2)*.012:0);
+    camera.position.set(pos.x,eyeHeight,pos.z);
+    const cp=Math.cos(pitch);camera.lookAt(pos.x-Math.sin(yaw)*cp,eyeHeight+Math.sin(pitch),pos.z-Math.cos(yaw)*cp);
+  }
   state();renderer.render(scene,camera);frame=requestAnimationFrame(update);
  }
  function cleanup(){
-   if(dead)return;dead=true;cancelAnimationFrame(frame);resizeObs.disconnect();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',clear);outside.removeEventListener('click',listClick);audio.close();
+   if(dead)return;dead=true;cancelAnimationFrame(frame);resizeObs.disconnect();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',clear);outside.removeEventListener('click',listClick);document.removeEventListener('fullscreenchange',fullscreenChanged);window.removeEventListener('keydown',fullEscape);audio.close();
    const mats=new Set(),geos=new Set(),textures=new Set();
    scene.traverse(obj=>{if(obj.geometry)geos.add(obj.geometry);if(obj.material)for(const m of Array.isArray(obj.material)?obj.material:[obj.material]){mats.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v);}});
    geos.forEach(g=>g.dispose());textures.forEach(t=>t.dispose());mats.forEach(m=>m.dispose());renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();

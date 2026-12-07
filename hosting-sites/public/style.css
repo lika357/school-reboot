@@ -634,3 +634,87 @@ form{display:grid;gap:.75rem;margin-top:.8rem}form button{justify-self:start}lab
 .workspace .world-interaction:not([hidden]){bottom:83px}
 @media(max-width:680px){.workspace .world-interaction:not([hidden]){bottom:112px}}
 @media(max-width:680px){.workspace .world-stage:has(.world-interaction:not([hidden])) .world-hint{display:none}}
+
+/* Hero-led introduction: the portrait and dialogue never overlap. */
+.workspace .game-intro{width:min(100%,1040px);padding:clamp(.85rem,2.4vw,1.8rem);background:linear-gradient(145deg,#f9fdf8,#e6f7ec);gap:1.2rem}
+.workspace .intro-heading{display:grid;gap:.45rem}
+.workspace .intro-heading h2{color:#174c3c;font-size:clamp(1.35rem,3vw,2rem)}
+.workspace .intro-stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(1rem,3vw,2.3rem);align-items:center;justify-items:stretch;min-height:0;background:none}
+.workspace .intro-portrait{display:grid;align-content:center;justify-items:center;gap:.55rem;border-radius:22px;min-width:0;background:radial-gradient(ellipse at 50% 64%,#a7ebc4 0%,#dff5e7 56%,#f0faf1 100%);padding:1rem}
+.workspace .intro-stage .game-cat{width:100%;margin:0;transform:none}
+.workspace .intro-stage .game-cat img{width:100%;height:clamp(230px,49svh,440px);max-height:none;object-fit:contain;object-position:center}
+.workspace .intro-portrait-caption{background:#ffffffdc;border:1px solid #cae7d6;border-radius:999px;font-weight:650;font-size:.78rem;color:#38775a;padding:.4rem .8rem;text-align:center}
+.workspace .intro-dialogue{display:grid;gap:1rem;align-self:center;min-width:0;padding:clamp(1rem,3vw,2rem);background:#fff;border:1px solid #d5e9db;border-radius:22px;box-shadow:0 12px 35px #0e4f3020;animation:school-speech .28s ease both}
+.workspace .intro-speaker{display:flex;align-items:center;gap:.45rem;color:#16865a;font-size:.78rem;font-weight:800;letter-spacing:.07em;text-transform:uppercase}
+.workspace .intro-speaker i{width:8px;height:8px;border-radius:50%;background:#20bd77;box-shadow:0 0 0 4px #d5f7e1}
+.workspace .intro-dialogue h3{margin:0;font-size:clamp(1.28rem,2.9vw,1.85rem);line-height:1.2;color:#123e31;letter-spacing:-.025em}
+.workspace .intro-dialogue p{color:#426358;font-size:clamp(.91rem,1.7vw,1.04rem);line-height:1.65}
+.workspace .intro-footer{display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap;margin-top:.4rem}
+.workspace .intro-footer button{min-height:46px;white-space:normal;width:auto;flex:1}
+.workspace .intro-steps{display:flex;gap:.35rem}
+.workspace .intro-steps i{width:8px;height:8px;border-radius:999px;background:#d9e8dd}
+.workspace .intro-steps i.active{width:23px;background:#159461}
+@media(max-width:680px){
+ .workspace .intro-stage{grid-template-columns:1fr;gap:.8rem}
+ .workspace .intro-portrait{padding:.5rem}
+ .workspace .intro-stage .game-cat img{height:clamp(180px,32svh,300px)}
+ .workspace .intro-dialogue{gap:.65rem}
+ .workspace .intro-footer{margin:0}
+}
+
+/* Immersive world — full viewport shell, with useful HUD and mission controls. */
+.workspace .school-world{width:100%;max-width:1450px}
+.workspace .world-stage{height:clamp(510px,76svh,900px);background:#e5eee4;min-height:0}
+.workspace .world-stage[data-expanded=true]{position:fixed;inset:0;width:100vw;height:100dvh;min-height:0;max-height:none;z-index:2147482000;border:0;border-radius:0;margin:0;box-shadow:none}
+html.school-expanded,html.school-expanded body{overflow:hidden;overscroll-behavior:none}
+.workspace .world-overlay-top{z-index:3;top:max(.8rem,env(safe-area-inset-top));left:max(.8rem,env(safe-area-inset-left));right:max(.8rem,env(safe-area-inset-right));gap:.5rem}
+.workspace .world-hud-balance{margin-left:.3rem;color:#ffebac;border-left:1px solid #a6ddc36b;padding-left:.6rem;letter-spacing:0}
+.workspace button.world-camera-btn{display:flex;align-items:center;justify-content:center;gap:.4rem;width:auto;padding:0 .7rem;font-size:1.02rem;white-space:nowrap}
+.workspace button.world-camera-btn span{font-size:.77rem}
+.workspace .world-hero-hud{position:absolute;top:3.85rem;left:.85rem;display:flex;align-items:center;gap:.55rem;padding:.32rem .62rem .32rem .32rem;background:#173d35e8;color:#f6fff6;border:1px solid #b9e8cf70;border-radius:13px;pointer-events:none;box-shadow:0 3px 12px #163c3330}
+.workspace .world-hero-hud img{width:41px;height:41px;object-fit:cover;object-position:top;border-radius:9px;background:#d8f6df}
+.workspace .world-hero-hud div{display:grid;gap:.06rem}
+.workspace .world-hero-hud strong{font-size:.78rem}.workspace .world-hero-hud small{font-size:.67rem;color:#c5ead1}
+.workspace .world-journal{position:absolute;top:3.85rem;right:.85rem;z-index:4;width:max-content;max-width:calc(100% - 1.7rem);font-size:.78rem;color:#eaffef}
+.workspace .world-journal summary{cursor:pointer;list-style:none;background:#173e35e8;border:1px solid #aadbc080;padding:.62rem .85rem;border-radius:11px;font-weight:700;text-align:right}
+.workspace .world-journal summary::-webkit-details-marker{display:none}
+.workspace .world-journal summary::after{content:'  ▾';color:#b4e8c1}
+.workspace .world-journal[open] summary::after{content:'  ▴'}
+.workspace .world-journal[open]{width:min(320px,calc(100% - 1.7rem));background:#f4fff5ef;border-radius:13px;box-shadow:0 10px 24px #123b3260;color:#153f35}
+.workspace .world-journal-content{padding:.6rem;display:grid;gap:.3rem;max-height:min(65vh,480px);overflow:auto;overscroll-behavior:contain}
+.workspace .world-journal-content .world-door{margin-top:.1rem}
+.workspace .world-study-link{margin-top:.2rem;font-size:.76rem}
+.workspace .world-reticle{position:absolute;left:50%;top:50%;width:13px;height:13px;margin:-6.5px 0 0 -6.5px;border:1.5px solid #fff9;border-radius:50%;box-shadow:0 0 3px #29463d;pointer-events:none;z-index:1}
+.workspace .world-stage[data-perspective=overview] .world-reticle{display:none}
+.workspace .world-stage[data-perspective=first] .world-canvas canvas{cursor:crosshair}
+.workspace .world-stage[data-perspective=first] .world-canvas canvas:active{cursor:grabbing}
+.workspace .world-hint{bottom:1rem;max-width:50%;z-index:2}
+.workspace .world-help{bottom:48px}
+.workspace .world-interaction{bottom:5rem;left:auto;right:1rem;transform:none;width:min(385px,calc(100% - 2rem));padding:.85rem;z-index:3;border-radius:16px;box-shadow:0 8px 26px #082c3e45}
+.workspace .world-interaction:not([hidden]){bottom:5rem}
+.workspace .world-stage[data-expanded=true] .world-controls{bottom:max(.9rem,env(safe-area-inset-bottom))}
+@media(max-width:680px){
+ .workspace .world-stage{height:clamp(420px,68svh,660px);border-radius:14px}
+ .workspace .world-overlay-top{left:.45rem;right:.45rem;top:.45rem}
+ .workspace .world-location{padding:.5rem .42rem;font-size:.64rem;letter-spacing:0;gap:.25rem}
+ .workspace .world-hud-balance{margin:0;padding-left:.35rem}
+ .workspace button.world-icon{width:37px;min-width:37px;height:37px;font-size:1rem;border-radius:10px}
+ .workspace button.world-camera-btn{width:auto;padding:0 .45rem}
+ .workspace button.world-camera-btn span{font-size:.66rem}
+ .workspace .world-view-buttons{gap:.22rem}
+ .workspace .world-hero-hud{top:3.15rem;left:.5rem;padding:.25rem .4rem .25rem .25rem;gap:.3rem}
+ .workspace .world-hero-hud img{width:33px;height:33px}
+ .workspace .world-hero-hud strong{font-size:.68rem}
+ .workspace .world-hero-hud small{font-size:.61rem}
+ .workspace .world-journal{top:3.15rem;right:.5rem}
+ .workspace .world-journal summary{padding:.48rem .6rem;font-size:.67rem}
+ .workspace .world-journal-content{max-height:calc(100dvh - 9rem)}
+ .workspace .world-hint{bottom:5.6rem;max-width:94%;font-size:.67rem}
+ .workspace .world-interaction,.workspace .world-interaction:not([hidden]){bottom:5.65rem;right:.5rem;width:calc(100% - 1rem);padding:.6rem;gap:.4rem}
+ .workspace .world-interact-text span{font-size:.7rem}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .workspace .world-stage[data-expanded=true] .world-hero-hud{display:none}
+ .workspace .world-stage[data-expanded=true] .world-hint{max-width:55%}
+ .workspace .world-stage[data-expanded=true] .world-journal-content{max-height:calc(100dvh - 6.5rem)}
+}

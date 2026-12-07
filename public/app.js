@@ -115,7 +115,14 @@ function runAccessIntro() {
   intro.finished.then(finish,finish);
 }
 
+function clearSchoolFullscreen(){
+  const active=document.documentElement.classList.contains('school-expanded');
+  document.documentElement.classList.remove('school-expanded');
+  if(game.world){game.world.expanded=false;game.world.nativeFullscreen=false;}
+  if(active&&document.fullscreenElement===document.documentElement)document.exitFullscreen?.().catch(()=>{});
+}
 function showAuth(invitation) {
+  clearSchoolFullscreen();
   accessShell(`<h1>${invitation ? 'Создайте пароль' : 'Вход в журнал'}</h1>
     ${invitation ? `<p class="access-description">${html(invitation.name)} · ${html(invitation.email)}</p>` : ''}
     <form id="auth" class="access-form">${invitation ? '' : '<label><span class="access-field-label">Логин или почта</span><input name="login" required autocomplete="username" placeholder="Логин или почта"></label>'}
@@ -285,7 +292,9 @@ function showDashboard() {
     </nav></div>`;
   root.querySelectorAll('select[name="role"]').forEach(syncFields);
   const world=root.querySelector('[data-world-stage]');
+  if(!world)clearSchoolFullscreen();
   if(world){
+    world.dataset.expanded=String(Boolean(game.world?.expanded));
     import('./school3d.js').then(module=>{
       if(!world.isConnected)return;
       disposeWorld=module.mountSchool3D(world,practice.data,{
