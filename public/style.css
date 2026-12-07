@@ -340,3 +340,21 @@ form{display:grid;gap:.75rem;margin-top:.8rem}form button{justify-self:start}lab
   .workspace.menu-open .sidebar-profile .profile-avatar { display: grid; }
   .workspace .workbody > header .eyebrow { overflow-wrap: anywhere; }
 }
+/* Mint surfaces and a full-width mobile workspace */
+.workspace{background:radial-gradient(ellipse at 92% 3%,#a8efd1,transparent 58%),linear-gradient(150deg,#def6e9,#eef9f2)}
+.workspace .workbody>header{background:linear-gradient(110deg,#e8fbef,#c7f5df);border-bottom-color:#9cdfbf}
+.workspace .panel{background:linear-gradient(145deg,#f3fcf6,#e4f7ed);border-color:#b9e5d0}
+.workspace .school-matrix th:first-child{background:#edf9f1}
+.workspace .finding-panel,.workspace .work-meta{background:#d7f4e5}
+@media(max-width:780px){
+  .workspace{--sidebar-width:0px}
+  .workspace .workspace-sidebar{position:fixed;inset:0 auto 0 0;width:0;padding:0;overflow:clip;visibility:hidden;transition:none}
+  .workspace.menu-open .workspace-sidebar{visibility:visible;width:min(280px,84vw);padding:.9rem;overflow:auto;z-index:8}
+  .workspace .workspace-sidebar .sidebar-toggle{display:none}
+  .workspace .mobile-journal-menu{display:flex;align-items:center;gap:.45rem;justify-self:start;min-height:44px;margin-bottom:.6rem;padding:.45rem .75rem}
+  .workspace .mobile-journal-menu svg{width:20px;height:20px}
+  .workspace .menu-backdrop{display:block;position:fixed;inset:0;z-index:7;background:#06382c80;border:0;border-radius:0}
+  .workspace .workbody>header,.workspace .content{padding-inline:1rem}
+  .workspace .review-controls{padding:.75rem;border-radius:14px;background:#dff7e9}
+}
+@media(min-width:781px){.workspace .mobile-journal-menu,.workspace .menu-backdrop{display:none}}

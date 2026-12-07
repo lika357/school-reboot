@@ -214,9 +214,6 @@ function showDashboard() {
   root.innerHTML = `<div class="workspace${state.menuOpen?' menu-open':''}">
     <aside class="workspace-sidebar" aria-label="Боковая панель">
       <div class="brand"><span class="mark" aria-hidden="true">${accessIcon}</span><strong>Школа: <span>Перезагрузка</span></strong></div>
-      <button type="button" class="sidebar-toggle" aria-label="${state.menuOpen?'Свернуть меню':'Развернуть меню'}" aria-expanded="${state.menuOpen}" aria-controls="journal-navigation journal-context">
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-      </button>
       <nav id="journal-navigation" aria-label="Разделы журнала">${Object.entries(tabs).map(([key,title]) =>
         `<button class="${current===key?'active':''}" aria-label="${title}" title="${title}" ${current===key?'aria-current="page"':''} data-page="${key}">${journalIcon(key)}<span>${title}</span></button>`).join('')}</nav>
       <div class="sidebar-context" id="journal-context">
@@ -230,7 +227,8 @@ function showDashboard() {
         <button class="sidebar-logout" type="button" id="logout" aria-label="Выйти" title="Выйти"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 5H5v14h5m5-12 5 5-5 5m5-5H9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
     </aside>
-    <div class="workbody"><header><p class="eyebrow">${html(account.school)}</p><h1>${tabs[current]}</h1></header>
+    ${state.menuOpen?'<button type="button" class="menu-backdrop secondary" aria-label="Закрыть меню"></button>':''}
+    <div class="workbody"><header><button type="button" class="sidebar-toggle mobile-journal-menu secondary" aria-expanded="${state.menuOpen}" aria-controls="journal-navigation journal-context"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Меню</button><p class="eyebrow">${html(account.school)}</p><h1>${tabs[current]}</h1></header>
     <div class="content" id="journal-content">${content}</div></div></div>`;
   root.querySelectorAll('select[name="role"]').forEach(syncFields);
 }
@@ -262,11 +260,8 @@ async function login(credentials) {
 
 function toggleJournalMenu() {
   state.menuOpen = !state.menuOpen;
-  const workspace = root.querySelector('.workspace');
-  const button = root.querySelector('.sidebar-toggle');
-  workspace.classList.toggle('menu-open',state.menuOpen);
-  button.setAttribute('aria-expanded',String(state.menuOpen));
-  button.setAttribute('aria-label',state.menuOpen?'Свернуть меню':'Развернуть меню');
+  showDashboard();
+  root.querySelector(state.menuOpen?'#journal-navigation button':'.sidebar-toggle')?.focus();
 }
 
 root.addEventListener('keydown',(event) => {
@@ -293,7 +288,7 @@ root.addEventListener('change',async (event) => {
 root.addEventListener('click',async (event) => {
   const button = event.target.closest('button');
   if (!button) return;
-  if (button.matches('.sidebar-toggle')) { toggleJournalMenu(); return; }
+  if (button.matches('.sidebar-toggle,.menu-backdrop')) { toggleJournalMenu(); return; }
   if (button.closest('.review-shell') && button.matches('[data-work-back],[data-work-finding],[data-work-add],[data-work-remove],[data-work-clear],[data-work-mark],[data-work-mark-layer],[data-work-analyze]')) {
     await reviewClick(button,event);
     return;
