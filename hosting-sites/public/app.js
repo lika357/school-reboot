@@ -448,7 +448,8 @@ root.addEventListener('submit',async (event) => {
   try {
     if (form.dataset.action==='practice-case') {
       const choices=Object.entries(data).filter(([name])=>name.startsWith('choice-')).map(([,value])=>Number(value));
-      await updatePractice({action:'case',case:form.dataset.case,choices});
+      await updatePractice({action:data.hint==='yes'?'case-hint':'case',case:form.dataset.case,choices});
+      if(data.hint==='yes') for(const input of root.querySelectorAll('.demo-lab input[name^=choice-]')) input.checked=choices.includes(Number(input.value));
     } else if (form.dataset.action==='practice-step') {
       const answers=[...practice.answers,Number(data.answer)];
       if(answers.length===practice.data.questions.length) {

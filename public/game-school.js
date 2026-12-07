@@ -1,5 +1,8 @@
 export function gameSchool(data,html,game) {
-  const cat=(id,gear)=>`<span class="game-cat"><img src="/assets/pet-${id}.webp" alt="${id==='gray'?'СберКот':'СберКошка'}">${gear?`<span class="game-gear gear-${gear}" aria-hidden="true">${({hat:'🎅',scarf:'🧣',glasses:'👓',bag:'🎒'})[gear]}</span>`:''}</span>`;
+  const cat=(id,gear)=> {
+    const outfit=['hat','glasses','scarf'].includes(gear)||id==='ginger'&&['bag','sport'].includes(gear);
+    return `<span class="game-cat"><img src="/assets/pet-${id}${outfit?'-'+gear:''}.webp" alt="${id==='gray'?'СберКот':'СберКошка'}"></span>`;
+  };
   const message='<p class="feedback" data-practice-feedback aria-live="polite"></p>';
   if(!data.petChosen) return `<section class="panel game-school"><h2>С кем восстановим школу?</h2><p>Выбери героя, который отправится с тобой в кабинет 214.</p><div class="game-choose">${[['gray','СберКот'],['ginger','СберКошка']].map(([id,name])=>`<button class="secondary" data-pet="${id}">${cat(id)}<strong>${name}</strong></button>`).join('')}</div>${message}</section>`;
   if(!data.introDone) {
@@ -11,7 +14,7 @@ export function gameSchool(data,html,game) {
   const buy=id=>`<button class="mock-primary" data-buy="${id}" ${data.balance<display(id).cost?'disabled':''}>${html(display(id).name)} · ${display(id).cost} ★</button>`;
   return `<section class="panel game-school"><div class="game-heading"><h2>${game.shop?'Магазин':library?'Библиотека':'Кабинет 214'}</h2><span class="game-coins">★ ${data.balance}</span></div>
     <div class="game-tabs" aria-label="Локации"><button class="secondary" data-game-room="classroom" aria-pressed="${!game.shop&&!library}">Кабинет 214</button><button class="secondary" data-game-room="library" aria-pressed="${!game.shop&&library}" ${done('board')?'':'disabled'}>Библиотека</button><button class="secondary" data-game-room="shop" aria-pressed="${game.shop}">Магазин</button></div>
-    ${game.shop?`<div class="game-fitting">${cat(data.pet,data.equipped)}</div><div class="game-store">${data.itemsCatalog.filter(item=>item.kind==='wardrobe').map(item=>`<article><strong>${html(item.name)}</strong>${done(item.id)?`<button class="secondary" data-equip="${item.id}">${data.equipped===item.id?'Снять':'Надеть'}</button>`:buy(item.id)}</article>`).join('')}</div>`:
+    ${game.shop?`<div class="game-fitting">${cat(data.pet,data.equipped)}</div><div class="game-store">${data.itemsCatalog.filter(item=>item.kind==='wardrobe'&&(!item.pet||item.pet===data.pet)).map(item=>`<article>${cat(data.pet,item.id)}<strong>${html(item.name)}</strong>${done(item.id)?`<button class="secondary" data-equip="${item.id}">${data.equipped===item.id?'Снять':'Надеть'}</button>`:buy(item.id)}</article>`).join('')}</div>`:
     `<div class="game-scene ${library?'game-library':''} ${game.effect?'game-repairing':''}" data-target="${game.target||''}" aria-label="${library?'Библиотека':'Кабинет 214'}">
       <span class="game-room-label">${library?'Библиотека':'Кабинет 214'}</span>
       ${library?`<button class="secondary game-shelf ${done('books')?'filled':''}" data-inspect="books" aria-label="Осмотреть книжные полки"><span>📚　📗　📚</span><span>📘　📚　📙</span><span>📚　📕　📗</span><b class="library-tag">${done('books')?'Комплект собран':'Нажми на полки'}</b></button>`:

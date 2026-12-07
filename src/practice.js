@@ -10,10 +10,11 @@ export const schoolItems = [
   {id:'board',name:'Починить доску в кабинете 214',cost:20,kind:'room'},
   {id:'books',name:'Вернуть книги в библиотеку',cost:10,kind:'room'},
   {id:'desk',name:'Поставить новую парту',cost:10,kind:'room'},
-  {id:'glasses',name:'Очки для котика',cost:10,kind:'wardrobe'},
-  {id:'hat',name:'Новогодняя шапка',cost:5,kind:'wardrobe'},
-  {id:'scarf',name:'Мятный шарф',cost:5,kind:'wardrobe'},
-  {id:'bag',name:'Рюкзак для котика',cost:10,kind:'wardrobe'},
+  {id:'glasses',name:'Образ исследователя',cost:10,kind:'wardrobe'},
+  {id:'hat',name:'Новогодняя шуба',cost:5,kind:'wardrobe'},
+  {id:'scarf',name:'Уютный свитер',cost:5,kind:'wardrobe'},
+  {id:'bag',name:'Лабораторный костюм',cost:10,kind:'wardrobe',pet:'ginger'},
+  {id:'sport',name:'Спортивный костюм',cost:10,kind:'wardrobe',pet:'ginger'},
 ];
 const practiceTopic='Минус перед скобками';
 
@@ -28,7 +29,7 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
   const view=()=>{
     if(teacher) return {subject:subjectName,students,attempts:doc.attempts.filter(allowed).map(statusView),assigned:doc.assigned.filter(allowed),pulse:doc.pulse.filter(allowed)};
     const profile=doc.profiles[user]||newProfile();
-    return {...profile,demoStudent,cases:editorialCases.map(({key,notes,...entry})=>entry),available:Boolean(subject),topic:practiceTopic,
+    return {...profile,demoStudent,cases:editorialCases.map(({key,notes,hintPaid,...entry})=>({...entry,count:key.length,paidHint:Boolean(hintPaid),hintText:profile.caseHints?.[entry.id]?hintPaid:null})),available:Boolean(subject),topic:practiceTopic,
       questions:practiceBank.map(([question,options])=>({question,options})),
       attempt:statusView(doc.attempts.find(row=>matches(row,user))),
       assigned:doc.assigned.some(row=>matches(row,user)),
@@ -55,6 +56,16 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
       doc.profiles[user]=newProfile();
       doc.attempts=doc.attempts.filter(row=>row.student!==user);
       for(const poll of doc.pulse) delete poll.answers[user];
+    } else if(input.action==='case-hint') {
+      const entry=editorialCases.find(row=>row.id===input.case);
+      check(entry?.hintPaid,400,'Подсказка недоступна');
+      const hints=profile.caseHints||={};
+      if(!hints[entry.id]) {
+        check(!profile.caseResults?.[entry.id]?.passed,409,'Задание уже пройдено');
+        check(profile.balance>=5,400,'Для подсказки нужно 5 очков');
+        profile.balance-=5;
+        hints[entry.id]=true;
+      }
     } else if(input.action==='case') {
       const entry=editorialCases.find(row=>row.id===input.case);
       check(entry,400,'Кейс не найден');
@@ -86,7 +97,7 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
       poll.answers[user]=input.answer;
     } else if(input.action==='buy'||input.action==='equip') {
       const item=schoolItems.find(row=>row.id===input.item);
-      check(item,400,'Предмет не найден');
+      check(item&&(!item.pet||item.pet===profile.pet),400,'Этот образ недоступен для выбранного героя');
       if(input.action==='buy') {
         check(profile.introDone,400,'Сначала познакомьтесь со школой');
         check(item.id!=='books'||profile.items.includes('board'),400,'Сначала восстановите доску');
@@ -104,6 +115,7 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
     } else if(input.action==='pet') {
       check(['gray','ginger'].includes(input.pet),400,'Выберите котика');
       profile.pet=input.pet;
+      if(schoolItems.some(item=>item.id===profile.equipped&&item.pet&&item.pet!==profile.pet)) profile.equipped=null;
       profile.petChosen=true;
     } else check(false,400,'Неизвестное действие');
   }
