@@ -1,9 +1,9 @@
 import { worksPanel, encodeNotebook } from './works-ui.js';
-import { gradebookPanel } from './gradebook-ui.js';
+import { gradebookPanel, periodSelect } from './gradebook-ui.js';
 
 const root = document.querySelector('#app');
 const html = (str) => String(str ?? '').replace(/[&<>"']/g,(char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const state = {config:null,user:null,scope:null,data:null,page:'grades',classId:null,requests:[],testMail:[]};
+const state = {config:null,user:null,scope:null,data:null,page:'grades',menuOpen:false,classId:null,requests:[],testMail:[]};
 const journal = {data:null,period:'',pair:null,editing:null};
 const review = {data:null,work:null,index:0,marking:null};
 const workUrl = (path='works') => path+'?scope='+state.scope;
@@ -230,11 +230,28 @@ function showDashboard() {
   }
   if (current === 'requests') content = registrationPanel();
   if (current === 'mail') content = testMailPanel();
-  root.innerHTML = `<div class="workspace"><aside><div class="brand"><span class="mark" aria-hidden="true">${accessIcon}</span><strong>Школа: <span>Перезагрузка</span></strong></div><nav aria-label="Разделы журнала">${Object.entries(tabs).map(([key,title]) =>
-    `<button class="${current===key?'active':''}" ${current===key?'aria-current="page"':''} data-page="${key}">${journalIcon(key)}<span>${title}</span></button>`).join('')}</nav><div class="workspace-mascots"><img src="/assets/cats.png" alt=""></div></aside>
-    <div class="workbody"><header><div><p class="eyebrow">${html(account.school)}</p><h1>${tabs[current]}</h1></div>
-    <div class="profile"><span class="profile-avatar" aria-hidden="true">${html(account.name.slice(0,1))}</span><label>${html(account.name)}<select id="scope" aria-label="Роль">${roleOptions}</select></label><button class="secondary" id="logout">Выйти</button></div></header>
-    <div class="content">${content}</div></div></div>`;
+  const period = current==='grades' && journal.data ? periodSelect(journal.data.grades,journal.period,html) : '';
+  root.innerHTML = `<div class="workspace${state.menuOpen?' menu-open':''}">
+    <aside class="workspace-sidebar" aria-label="Боковая панель">
+      <div class="brand"><span class="mark" aria-hidden="true">${accessIcon}</span><strong>Школа: <span>Перезагрузка</span></strong></div>
+      <button type="button" class="sidebar-toggle" aria-label="${state.menuOpen?'Свернуть меню':'Развернуть меню'}" aria-expanded="${state.menuOpen}" aria-controls="journal-navigation journal-context">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </button>
+      <nav id="journal-navigation" aria-label="Разделы журнала">${Object.entries(tabs).map(([key,title]) =>
+        `<button class="${current===key?'active':''}" aria-label="${title}" title="${title}" ${current===key?'aria-current="page"':''} data-page="${key}">${journalIcon(key)}<span>${title}</span></button>`).join('')}</nav>
+      <div class="sidebar-context" id="journal-context">
+        <label class="scope-control">Роль и назначение<select id="scope" aria-label="Роль и назначение">${roleOptions}</select></label>
+        ${period}
+      </div>
+      <div class="workspace-mascots"><img src="/assets/cats.png" alt=""></div>
+      <div class="sidebar-profile">
+        <span class="profile-avatar" aria-hidden="true">${html(account.name.slice(0,1))}</span>
+        <span class="sidebar-name">${html(account.name)}</span>
+        <button class="sidebar-logout" type="button" id="logout" aria-label="Выйти" title="Выйти"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M10 5H5v14h5m5-12 5 5-5 5m5-5H9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+    </aside>
+    <div class="workbody"><header><p class="eyebrow">${html(account.school)}</p><h1>${tabs[current]}</h1></header>
+    <div class="content" id="journal-content">${content}</div></div></div>`;
   root.querySelectorAll('select[name="role"]').forEach(syncFields);
 }
 
@@ -266,12 +283,29 @@ async function login(credentials) {
   await loadDashboard();
 }
 
+function toggleJournalMenu() {
+  state.menuOpen = !state.menuOpen;
+  const workspace = root.querySelector('.workspace');
+  const button = root.querySelector('.sidebar-toggle');
+  workspace.classList.toggle('menu-open',state.menuOpen);
+  button.setAttribute('aria-expanded',String(state.menuOpen));
+  button.setAttribute('aria-label',state.menuOpen?'Свернуть меню':'Развернуть меню');
+}
+
+root.addEventListener('keydown',(event) => {
+  if (event.key==='Escape' && state.menuOpen && root.querySelector('.sidebar-toggle')?.getClientRects().length) {
+    toggleJournalMenu();
+    root.querySelector('.sidebar-toggle').focus();
+  }
+});
+
 root.addEventListener('change',async (event) => {
   const el = event.target;
   if (el.name === 'role') syncFields(el);
   if (el.id === 'grade-period') {journal.period=el.value;showDashboard();root.querySelector('#grade-period')?.focus();}
   if (el.id === 'scope') {
     Object.assign(review,{data:null,work:null,index:0,marking:null});
+    state.menuOpen = false;
     state.scope = Number(el.value);
     state.page = 'grades';
     Object.assign(journal,{data:null,period:'',pair:null,editing:null});
@@ -282,6 +316,7 @@ root.addEventListener('change',async (event) => {
 root.addEventListener('click',async (event) => {
   const button = event.target.closest('button');
   if (!button) return;
+  if (button.matches('.sidebar-toggle')) { toggleJournalMenu(); return; }
   if (button.closest('.review-shell') && button.matches('[data-work-back],[data-work-finding],[data-work-add],[data-work-remove],[data-work-clear],[data-work-mark],[data-work-mark-layer],[data-work-analyze]')) {
     await reviewClick(button,event);
     return;
@@ -291,6 +326,7 @@ root.addEventListener('click',async (event) => {
     return;
   }
   if (button.dataset.page) {
+    state.menuOpen = false;
     state.page = button.dataset.page;
     Object.assign(review,{work:null,index:0,marking:null});
     try { await loadDashboard(); } catch(error) { window.alert(error.message); }
@@ -320,7 +356,7 @@ root.addEventListener('click',async (event) => {
     journal.editing=Number(button.dataset.editGrade)||null;showDashboard();root.querySelector('.grade-entry input[name="title"]')?.focus();
   }
   if (button.id === 'logout') {
-    try { await api('logout',{}); state.scope=null; state.page='grades'; Object.assign(review,{data:null,work:null,index:0,marking:null}); Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
+    try { await api('logout',{}); state.scope=null; state.menuOpen=false; state.page='grades'; Object.assign(review,{data:null,work:null,index:0,marking:null}); Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
     catch(error) { window.alert(error.message); }
   }
   if (button.dataset.demo) {

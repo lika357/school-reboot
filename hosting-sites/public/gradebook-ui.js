@@ -16,11 +16,11 @@ export function currentSchoolDate() {
   return parts.year+'-'+parts.month+'-'+parts.day;
 }
 
-function headingCard(title,description,extra='') {
-  return `<div class="journal-head"><div><h2>${title}</h2><p class="muted">${description}</p></div>${extra}</div>`;
+function headingCard(title,description) {
+  return `<div class="journal-head"><div><h2>${title}</h2><p class="muted">${description}</p></div></div>`;
 }
 
-function periodSelect(grades,period,html) {
+export function periodSelect(grades,period,html) {
   const months = [...new Set(grades.map(item=>item.date.slice(0,7)))].sort().reverse();
   return `<label class="period-control">Период<select id="grade-period"><option value="">Все даты</option>
     ${months.map(month=>`<option value="${html(month)}" ${month===period?'selected':''}>${html(formatMonth.format(new Date(month+'-01')))}</option>`).join('')}</select></label>`;
@@ -79,7 +79,6 @@ export function gradebookPanel(data,scope,{period,pair,editing},html) {
   if (!data) return '<section class="panel"><p>Загружаем оценки…</p></section>';
   const {classes,subjects,students}=data;
   const grades=data.grades.filter(row=>!period||row.date.startsWith(period));
-  const controls=periodSelect(data.grades,period,html);
   if(['director','deputy','homeroom'].includes(scope.role)){
     const selectedClass=classes.find(row=>row.id===pair?.[0]);
     const selectedSubject=subjects.find(row=>row.id===pair?.[1]);
@@ -87,18 +86,18 @@ export function gradebookPanel(data,scope,{period,pair,editing},html) {
       const selected=grades.filter(row=>row.class_id===selectedClass.id&&row.subject_id===selectedSubject.id);
       const mean=average(selected);
       return `<section class="panel journal-panel"><button type="button" class="secondary return-matrix" data-grade-back>К таблице</button>
-        ${headingCard(html(selectedClass.name+' · '+selectedSubject.name),mean===null?'За этот период оценок нет.':'Средний балл '+formatAverage.format(mean)+' · оценок: '+selected.length,controls)}
+        ${headingCard(html(selectedClass.name+' · '+selectedSubject.name),mean===null?'За этот период оценок нет.':'Средний балл '+formatAverage.format(mean)+' · оценок: '+selected.length)}
         ${gradeRows(selected,students,subjects,false,html)}</section>`;
     }
-    return `<section class="panel journal-panel">${headingCard(scope.role==='homeroom'?'Оценки класса':'Оценки по школе','Средний балл по опубликованным отметкам. Нажмите на ячейку, чтобы открыть журнал.',controls)}
+    return `<section class="panel journal-panel">${headingCard(scope.role==='homeroom'?'Оценки класса':'Оценки по школе','Средний балл по опубликованным отметкам. Нажмите на ячейку, чтобы открыть журнал.')}
       ${schoolMatrix(classes,subjects,grades,html)}</section>`;
   }
   if(scope.role==='teacher'){
     const edit=data.grades.find(row=>row.id===editing&&row.editable);
-    return `<section class="panel journal-panel">${headingCard(html((scope.class_name||'Класс')+' · '+(scope.subject_name||'Предмет')),'Опубликованные отметки по вашему предмету.',controls)}
+    return `<section class="panel journal-panel">${headingCard(html((scope.class_name||'Класс')+' · '+(scope.subject_name||'Предмет')),'Опубликованные отметки по вашему предмету.')}
       ${gradeRows(grades,students,subjects,true,html)}</section>${formForGrade(students,edit,html)}`;
   }
   const mean=average(grades);
-  return `<section class="panel journal-panel">${headingCard('Мои оценки',mean===null?'Учитель ещё не опубликовал оценки за выбранный период.':'Средний балл '+formatAverage.format(mean)+' · оценок: '+grades.length,controls)}
+  return `<section class="panel journal-panel">${headingCard('Мои оценки',mean===null?'Учитель ещё не опубликовал оценки за выбранный период.':'Средний балл '+formatAverage.format(mean)+' · оценок: '+grades.length)}
     ${gradeRows(grades,students,subjects,false,html)}</section>`;
 }
