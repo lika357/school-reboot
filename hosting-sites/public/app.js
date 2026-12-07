@@ -3,11 +3,12 @@ import { gradebookPanel, periodSelect } from './gradebook-ui.js';
 
 const root = document.querySelector('#app');
 const html = (str) => String(str ?? '').replace(/[&<>"']/g,(char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const state = {config:null,user:null,scope:null,data:null,page:'grades',menuOpen:false,classId:null,requests:[]};
+const state = {config:null,user:null,scope:null,data:null,page:'today',menuOpen:false,classId:null,requests:[]};
 const journal = {data:null,period:'',pair:null,editing:null};
 const review = {data:null,work:null,index:0,marking:null};
 const workUrl = (path='works') => path+'?scope='+state.scope;
 const navIcons = {
+  today:'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4',
   works:'M7 3h7l4 4v14H7zM10 12l2 2 4-4',
   grades:'M3 19h18M6 15V9m6 6V5m6 10v-4',
   classes:'M3 20v-3a4 4 0 0 1 4-4h5a4 4 0 0 1 4 4v3M16 13h1a4 4 0 0 1 4 4v3M13 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Zm4-3a3 3 0 0 1 0 6',
@@ -178,6 +179,8 @@ function showDashboard() {
   const gradeTab = student?'Мои оценки':manage?'Оценки по школе':scope.role==='homeroom'?'Оценки класса':'Журнал оценок';
   const tabs = student ? {grades:gradeTab,classes:'Мой класс'} : {grades:gradeTab,classes:'Классы',subjects:'Предметы',accounts:manage?'Аккаунты':'Ученики'};
   if (['teacher','student'].includes(scope.role)) tabs.works = student?'Мои работы':'Проверка работ';
+  const sections = {today:'Сегодня',...tabs};
+  Object.assign(tabs,sections);
   if (director) tabs.requests = 'Заявки';
   const current = Object.hasOwn(tabs,state.page) ? state.page : 'grades';
   const roleOptions = roles.map((role) => `<option value="${role.id}" ${role.id===scope.id?'selected':''}>${html(roleLabel(role))}</option>`).join('');
@@ -185,6 +188,12 @@ function showDashboard() {
   const accountsPanel = box(tabs.accounts,'Роли и учебные назначения',`<div class="scroll"><table><thead><tr><th>Имя</th><th>Логин</th><th>Роли</th></tr></thead><tbody>${accountRows || '<tr><td colspan="3">Записей пока нет</td></tr>'}</tbody></table></div>`);
   let content = current === 'grades' ? gradebookPanel(journal.data,scope,journal,html) : '';
   if (current === 'works') content = worksPanel(review,scope,subjects,html);
+
+  if (current === 'today') {
+    content = `<section class="panel today-card"><div><h2>${html(account.name)}</h2><p class="muted">${html(roleLabel(scope))}</p>
+      <button type="button" data-page="${student||!tabs.works?'grades':'works'}">${student||!tabs.works?'Открыть журнал':'Открыть работы'}</button></div>
+      <img src="/assets/cats.png" alt=""></section>`;
+  }
   if (current === 'classes') {
     content = box(student?'Мой класс':'Классы школы',html(scope.subject_name ? 'Предмет: '+scope.subject_name : account.school),
       `<div class="class-grid">${classes.map((group) => {
@@ -214,7 +223,7 @@ function showDashboard() {
   root.innerHTML = `<div class="workspace${state.menuOpen?' menu-open':''}">
     <aside class="workspace-sidebar" aria-label="Боковая панель">
       <div class="brand"><span class="mark" aria-hidden="true">${accessIcon}</span><strong>Школа: <span>Перезагрузка</span></strong></div>
-      <nav id="journal-navigation" aria-label="Разделы журнала">${Object.entries(tabs).map(([key,title]) =>
+      <nav id="journal-navigation" aria-label="Разделы журнала">${Object.entries({...sections,...tabs}).map(([key,title]) =>
         `<button class="${current===key?'active':''}" aria-label="${title}" title="${title}" ${current===key?'aria-current="page"':''} data-page="${key}">${journalIcon(key)}<span>${title}</span></button>`).join('')}</nav>
       <div class="sidebar-context" id="journal-context">
         <label class="scope-control">Роль и назначение<select id="scope" aria-label="Роль и назначение">${roleOptions}</select></label>
@@ -228,8 +237,13 @@ function showDashboard() {
       </div>
     </aside>
     ${state.menuOpen?'<button type="button" class="menu-backdrop secondary" aria-label="Закрыть меню"></button>':''}
-    <div class="workbody"><header><button type="button" class="sidebar-toggle mobile-journal-menu secondary" aria-expanded="${state.menuOpen}" aria-controls="journal-navigation journal-context"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Меню</button><h1>${tabs[current]}</h1><img class="journal-header-cats" src="/assets/cats.png" alt=""></header>
-    <div class="content" id="journal-content">${content}</div></div></div>`;
+    <div class="workbody"><header><h1>${tabs[current]}</h1><img class="journal-header-cats" src="/assets/cats.png" alt=""></header>
+    <div class="content" id="journal-content">${content}</div></div>
+    <nav class="mobile-journal-nav" aria-label="Основные разделы">
+      ${[['today','Сегодня'],[!student&&tabs.works?'works':'grades',!student&&tabs.works?'Работы':'Журнал'],[student?'works':'classes',student?'Работы':'Класс']].filter(([key])=>tabs[key]).map(([key,label])=>
+        `<button type="button" data-page="${key}" ${current===key?'aria-current="page"':''}>${journalIcon(key)}<span>${label}</span></button>`).join('')}
+      <button type="button" class="sidebar-toggle" aria-expanded="${state.menuOpen}" aria-controls="journal-navigation journal-context"><span class="mobile-more-icon" aria-hidden="true">•••</span><span>Ещё</span></button>
+    </nav></div>`;
   root.querySelectorAll('select[name="role"]').forEach(syncFields);
 }
 
