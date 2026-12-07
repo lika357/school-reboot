@@ -1,3 +1,4 @@
+import { assignWorkSkills,emptyPractice } from './practice.js';
 import { workEndpoint } from './work-review.js';
 import { query, one, run, transaction } from './database.js';
 
@@ -24,6 +25,11 @@ export async function localWorks({path, method, input, account, scope, demo, che
     const result = run('UPDATE works SET document=?,version=version+1 WHERE id=? AND school_id=? AND version=?',doc,prev.id,account.school_id,version);
     check(result.changes===1,409,'Работа уже изменилась. Откройте её заново.');
     if (work.status==='published') {
+      const current=one('SELECT document FROM school_practice WHERE school_id=?',account.school_id);
+      const practiceDoc=current?JSON.parse(current.document):emptyPractice();
+      assignWorkSkills(practiceDoc,work,scope.subject_name);
+      run('INSERT INTO school_practice VALUES (?,?) ON CONFLICT(school_id) DO UPDATE SET document=excluded.document',
+        account.school_id,JSON.stringify(practiceDoc));
       run('INSERT INTO grades (school_id,student_id,class_id,subject_id,value,title,date,teacher_id) VALUES (?,?,?,?,?,?,?,?)',
         account.school_id,work.student_id,work.class_id,work.subject_id,work.value,work.title,work.created_at.slice(0,10),account.id);
     }

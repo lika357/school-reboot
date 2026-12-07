@@ -1,4 +1,5 @@
-import {emptyPractice,practiceEndpoint} from './practice.js';
+import { gigachatHomework,gigachatCase } from './gigachat.js';
+import {emptyPractice,practiceEndpoint,assignWorkSkills,bankHomework,normalizeGeneratedHomework,normalizeGeneratedCase} from './practice.js';
 import { workEndpoint } from './work-review.js';
 import { assets } from './assets.js';
 import { gradebookView, gradeDetails, sampleGrades } from './gradebook.js';
@@ -214,6 +215,7 @@ async function api(request, env, userId) {
       } else {
         works[works.indexOf(prev)]=item;
         if (item.status==='published') {
+          assignWorkSkills(data.practice||=emptyPractice(),item,scope.subject_name);
           data.grades.push({id:next(data.grades),student_id:item.student_id,class_id:item.class_id,subject_id:item.subject_id,
             teacher_id:person.id,value:item.value,title:item.title,date:item.created_at.slice(0,10)});
         }
@@ -223,6 +225,22 @@ async function api(request, env, userId) {
     };
     const result = await workEndpoint({path,method,input,scope,user:person.id,works,students,save:saveWork,env,demo:true,check:valid});
     return json(result.data,result.status||200);
+  }
+  if(path==='/api/case-generate'&&method==='POST'){
+    valid(scope.role==='teacher',403,'Генерация доступна учителю');
+    valid(typeof input.topic==='string'&&input.topic.trim()&&input.topic.length<=120,400,'Введите тему');
+    try{return json(normalizeGeneratedCase(await gigachatCase({topic:input.topic,group:scope.class_name},env),valid));}
+    catch(error){if(error.status)throw error;valid(false,502,error.gigachatHint||'Не удалось создать черновик');}
+  }
+  if(path==='/api/homework-generate'&&method==='POST'){
+    valid(scope.role==='teacher',403,'Генерация доступна учителю');
+    const count=Number(input.count);
+    valid(Number.isInteger(count)&&count>=1&&count<=10&&typeof input.topic==='string'&&input.topic.trim()&&input.topic.length<=3000&&['basic','medium','advanced'].includes(input.difficulty),400,'Заполните параметры задания');
+    if(input.generator!=='gigachat')return json(bankHomework(input,scope,valid));
+    try{
+      const draft=await gigachatHomework({topic:input.topic,subject:scope.subject_name,group:scope.class_name,count,difficulty:input.difficulty},env);
+      return json(normalizeGeneratedHomework(draft,count,valid));
+    }catch(error){if(error.status)throw error;valid(false,502,error.gigachatHint||'Не удалось создать черновик');}
   }
   if(path==='/api/practice'&&['GET','POST'].includes(method)) {
     const available=data.subjects.find(row=>row.name==='Алгебра'&&data.assignments.some(a=>a.role==='teacher'&&a.class_id===scope.class_id&&a.subject_id===row.id))?.id;

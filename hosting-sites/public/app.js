@@ -1,6 +1,6 @@
 import {casesPanel} from './cases-ui.js';
 import {gameSchool} from './game-school.js';
-import {practicePanel,practiceStatus} from './practice-ui.js';
+import {practicePanel,practiceStatus,practiceAssignments,practiceHomework} from './practice-ui.js';
 import { worksPanel, encodeNotebook } from './works-ui.js';
 import { gradebookPanel, periodSelect } from './gradebook-ui.js';
 
@@ -11,8 +11,9 @@ const journal = {data:null,period:'',pair:null,editing:null};
 const review = {data:null,work:null,index:0,marking:null};
 const workUrl = (path='works') => path+'?scope='+state.scope;
 const lab={mode:"history",topic:""};
-const practice={data:null,answers:[]};
-const game={intro:0,room:'classroom',shop:false,effect:false,target:null};
+const practice={data:null,answers:[],skill:'minus',homework:null,filter:''};
+const game={intro:0,room:'classroom',shop:false,effect:false,target:null,preview:null,replay:false,world:{}};
+let disposeWorld=null;
 const navIcons = {
   diagnosis:'M3 19h18M6 15V9m6 6V5m6 10v-4',
   practice:'M13 2 4 14h7l-1 8 10-12h-7z',
@@ -180,6 +181,7 @@ function registrationPanel() {
 }
 
 function showDashboard() {
+  disposeWorld?.();disposeWorld=null;
   const {account,roles} = state.user;
   const {classes,subjects,accounts,scope} = state.data;
   const director = scope.role === 'director';
@@ -202,14 +204,15 @@ function showDashboard() {
   if (current === 'today') {
     content = `<div class="mock-home"><img class="mock-cats" src="/assets/today-cats.webp" alt="">
       <section class="panel mock-skill"><div class="mock-tile">${journalIcon(student?'practice':'works')}</div><div>
-      <h2>${student?'Минус перед скобками':'Работы класса'}</h2><p class="muted">${html(student?'Алгебра · Пример навыка':scope.subject_name||roleLabel(scope))}</p></div>
+      <h2>${student?'Работа над навыками':'Работы класса'}</h2><p class="muted">${html(student?'Алгебра · Тренируйся и зарабатывай очки':scope.subject_name||roleLabel(scope))}</p></div>
       <button type="button" class="mock-primary" data-page="${student?'practice':tabs.works?'works':'grades'}">${student?'Открыть практику':tabs.works?'Открыть работы':'Открыть журнал'} <span aria-hidden="true">›</span></button></section>
       <button class="mock-link secondary" type="button" data-page="${tabs.works?'works':'grades'}">${journalIcon('works')}<span><strong>Последние работы</strong><small>Открыть список</small></span><b aria-hidden="true">›</b></button>
       ${student?'<button class="mock-link secondary" type="button" data-page="school">'+journalIcon('school')+'<span><strong>Моя школа</strong><small>★ '+(practice.data?.balance||0)+' очков знаний</small></span><b aria-hidden="true">›</b></button>':''}</div>`;
   }
+  if(current==='today'&&student)content+=practiceAssignments(practice.data,html);
   if(current==='school' && practice.data) content=gameSchool(practice.data,html,game);
-  if (['practice','diagnosis'].includes(current)) content=practicePanel(current,practice.data,practice.answers,html);
-  if(current==='practice') content=casesPanel(practice.data,lab,html)+(lab.mode==='algebra'?content:'');
+  if (['practice','diagnosis'].includes(current)) content=practicePanel(current,practice.data,practice.answers,html,practice);
+  if(current==='practice'&&practice.data) content=practiceAssignments(practice.data,html)+casesPanel(practice.data,lab,html)+(lab.mode==='algebra'?content:lab.mode==='homework'?practiceHomework(practice.data,practice,html):practice.data.polls?.length?'<section class="panel"><p>Учитель запустил быстрый вопрос.</p><button class="secondary" data-lab="algebra">Ответить на вопрос</button></section>':'');
   if (current === 'classes') {
     content = box(student?'Мой класс':'Классы школы',html(scope.subject_name ? 'Предмет: '+scope.subject_name : account.school),
       `<div class="class-grid">${classes.map((group) => {
@@ -261,6 +264,19 @@ function showDashboard() {
       ${student?'':`<button type="button" class="sidebar-toggle" aria-expanded="${state.menuOpen}" aria-controls="journal-navigation journal-context"><span class="mobile-more-icon" aria-hidden="true">•••</span><span>Ещё</span></button>`}
     </nav></div>`;
   root.querySelectorAll('select[name="role"]').forEach(syncFields);
+  const world=root.querySelector('[data-world-stage]');
+  if(world){
+    import('./school3d.js').then(module=>{
+      if(!world.isConnected)return;
+      disposeWorld=module.mountSchool3D(world,practice.data,{
+        buy:id=>updatePractice({action:'buy',item:id}),
+        room:room=>updatePractice({action:'room',room}),
+      },game.world||(game.world={}));
+      world.focus({preventScroll:true});
+    }).catch(error=>{
+      if(world.isConnected){world.querySelector('[data-world-loading]').textContent='Не удалось открыть 3D: '+error.message;}
+    });
+  }
 }
 
 function syncFields(selectBox) {
@@ -304,13 +320,16 @@ root.addEventListener('keydown',(event) => {
 
 root.addEventListener('change',async (event) => {
   const el = event.target;
+  if(el.id==='practice-skill'){practice.skill=el.value;practice.answers=[];showDashboard();return;}
+  if(el.id==='diagnosis-student'){practice.filter=el.value;showDashboard();return;}
   if(el.id==='lab-topic'){lab.topic=el.value;showDashboard();root.querySelector('#lab-topic')?.focus();return;}
   if (el.name === 'role') syncFields(el);
   if (el.id === 'grade-period') {journal.period=el.value;showDashboard();root.querySelector('#grade-period')?.focus();}
   if (el.id === 'scope') {
     Object.assign(review,{data:null,work:null,index:0,marking:null});
     state.menuOpen = false;
-    practice.answers=[];
+    practice.answers=[];practice.data=null;practice.skill='minus';practice.homework=null;practice.filter='';
+    game.world={};game.shop=false;
     state.scope = Number(el.value);
     state.page = 'grades';
     Object.assign(journal,{data:null,period:'',pair:null,editing:null});
@@ -321,17 +340,38 @@ root.addEventListener('change',async (event) => {
 root.addEventListener('click',async (event) => {
   const button = event.target.closest('button');
   if (!button) return;
+  if(button.matches('[data-open-skill],[data-open-case],[data-open-homework]')){
+    const {openSkill,openCase,openHomework}=button.dataset;
+    state.page='practice';state.menuOpen=false;practice.answers=[];
+    if(openSkill){lab.mode='algebra';practice.skill=openSkill;}
+    if(openCase){const entry=practice.data?.cases.find(row=>row.id===openCase);if(entry){lab.mode=entry.category;lab.topic=openCase;}}
+    if(openHomework){lab.mode='homework';practice.homework=openHomework;}
+    try {await loadDashboard();if(openSkill&&practice.data?.available){const bank=practice.data.skills.find(s=>s.id===openSkill);if(bank?.attempt?.status!=='approved'||bank?.assigned.some(a=>!a.completed_at))await updatePractice({action:'start',skill:openSkill});}}
+    catch(error){window.alert(error.message);}
+    return;
+  }
+  if(button.matches('[data-practice-repeat],[data-case-repeat],[data-poll-assign],[data-homework-back]')){
+    if(button.hasAttribute('data-homework-back')){practice.homework=null;showDashboard();return;}
+    button.disabled=true;
+    try{
+      if(button.dataset.practiceRepeat){practice.answers=[];await updatePractice({action:'start',skill:button.dataset.practiceRepeat});}
+      else if(button.dataset.caseRepeat)await updatePractice({action:'case-repeat',case:button.dataset.caseRepeat});
+      else await updatePractice({action:'pulse-assign',poll:button.dataset.pollAssign,group:button.dataset.group});
+    }catch(error){window.alert(error.message);}finally{button.disabled=false;}
+    return;
+  }
   if(button.dataset.lab){
-    lab.mode=button.dataset.lab;
+    lab.mode=button.dataset.lab;lab.topic='';
     showDashboard();
     root.querySelector('[data-lab='+lab.mode+']')?.focus();
     return;
   }
+  if(button.matches('[data-preview],[data-intro-replay]')){if(button.dataset.preview)game.preview=button.dataset.preview;else {game.replay=true;game.intro=0;}showDashboard();return;}
   if(button.matches('[data-game-room],[data-intro-next],[data-inspect]')) {
     if(button.dataset.inspect){game.target=button.dataset.inspect;game.effect=false;}
     else if(button.hasAttribute('data-intro-next')) game.intro++;
     else {
-      game.shop=button.dataset.gameRoom==='shop';
+      game.shop=button.dataset.gameRoom==='shop';game.preview=null;
       if(!game.shop) game.room=button.dataset.gameRoom;
       game.effect=false;
       game.target=null;
@@ -343,6 +383,9 @@ root.addEventListener('click',async (event) => {
   if(button.matches('[data-buy],[data-equip],[data-pet],[data-intro-start],[data-pulse]')) {
     if(button.disabled)return;
     const {buy,equip,pet}=button.dataset;
+    if(buy){const item=practice.data.itemsCatalog.find(row=>row.id===buy);if(!item||!window.confirm(item.name+' — '+item.cost+' очков знаний. Подтвердить?'))return;}
+    if(button.hasAttribute('data-intro-start')&&game.replay){game.intro=0;game.replay=false;showDashboard();return;}
+    if(equip||pet)game.preview=null;
     const input=buy?{action:'buy',item:buy}:equip?{action:'equip',item:equip}:pet?{action:'pet',pet}:
       button.hasAttribute('data-intro-start')?{action:'intro'}:{action:'pulse'};
     button.disabled=true;
@@ -391,7 +434,8 @@ root.addEventListener('click',async (event) => {
     journal.editing=Number(button.dataset.editGrade)||null;showDashboard();root.querySelector('.grade-entry input[name="title"]')?.focus();
   }
   if (button.id === 'logout') {
-    try { await api('logout',{}); state.scope=null; Object.assign(game,{intro:0,room:'classroom',shop:false,effect:false,target:null}); practice.answers=[]; state.menuOpen=false; state.page='grades'; Object.assign(review,{data:null,work:null,index:0,marking:null}); Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
+    disposeWorld?.();disposeWorld=null;
+    try { await api('logout',{}); state.scope=null; Object.assign(game,{intro:0,room:'classroom',shop:false,effect:false,target:null,preview:null,replay:false,world:{}}); practice.answers=[]; practice.data=null;practice.skill='minus';practice.homework=null;practice.filter='';lab.mode='history';lab.topic=''; state.menuOpen=false; state.page='grades'; Object.assign(review,{data:null,work:null,index:0,marking:null}); Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
     catch(error) { window.alert(error.message); }
   }
   if(button.dataset.switchDemo && state.config.demo) {
@@ -399,8 +443,8 @@ root.addEventListener('click',async (event) => {
     try {
       await api('login',{login:id+(state.config.hostedDemo?'':'@example.com'),password:'SchoolDemo2026!'});
       state.scope=null;
-      practice.answers=[];
-      Object.assign(game,{intro:0,room:'classroom',shop:false,effect:false,target:null});
+      practice.answers=[];practice.skill='minus';practice.homework=null;practice.filter='';lab.mode='history';lab.topic='';
+      Object.assign(game,{intro:0,room:'classroom',shop:false,effect:false,target:null,preview:null,replay:false,world:{}});
       await loadDashboard();
     } catch(error) {root.querySelector('[data-demo-feedback]').textContent=error.message;}
     return;
@@ -409,7 +453,7 @@ root.addEventListener('click',async (event) => {
     if(!window.confirm('Сбросить очки, покупки, героя и результаты практики этого тестового ученика?')) return;
     try {
       practice.answers=[];
-      Object.assign(game,{intro:0,room:'classroom',shop:false,effect:false,target:null});
+      Object.assign(game,{intro:0,room:'classroom',shop:false,effect:false,target:null,preview:null,replay:false,world:{}});
       await updatePractice({action:'reset'});
       root.querySelector('[data-demo-feedback]').textContent='Прогресс сброшен.';
     } catch(error) {root.querySelector('[data-demo-feedback]').textContent=error.message;}
@@ -427,7 +471,7 @@ async function updatePractice(input) {
   const result=await api('practice?scope='+scope,input);
   if(scope!==state.scope)return;
   practice.data=result;
-  game.effect=input.action==='buy'&&['board','books','desk'].includes(input.item);
+  game.effect=input.action==='buy'&&['board','books','desk','study','reading'].includes(input.item);
   if(input.action==='submit') practice.answers=[];
   showDashboard();
 }
@@ -452,17 +496,42 @@ root.addEventListener('submit',async (event) => {
       if(data.hint==='yes') for(const input of root.querySelectorAll('.demo-lab input[name^=choice-]')) input.checked=choices.includes(Number(input.value));
     } else if (form.dataset.action==='practice-step') {
       const answers=[...practice.answers,Number(data.answer)];
-      if(answers.length===practice.data.questions.length) {
-        await updatePractice({action:'submit',answers});
+      const skill=form.dataset.skill;
+      const bank=practice.data.skills.find(s=>s.id===skill);
+      if(answers.length===bank.questions.length) {
+        await updatePractice({action:'submit',skill,answers});
       } else {
         practice.answers=answers;
-        showDashboard();
+        if(answers.length===1&&bank.attempt?.status!=='started')await updatePractice({action:'start',skill});else showDashboard();
       }
     } else if (form.dataset.action==='practice-assign') {
-      await updatePractice({action:'assign',student:data.student});
+      await updatePractice({action:'assign',student:data.student,skill:data.skill});
       root.querySelector('[data-practice-feedback]').textContent='Практика назначена.';
     } else if (form.dataset.action==='practice-pulse') {
-      await updatePractice({action:'answer',answer:Number(data.answer)});
+      await updatePractice({action:'answer',poll:form.dataset.poll,answer:Number(data.answer)});
+    } else if(form.dataset.action==='case-assign'){
+      await updatePractice({action:'assign-case',student:data.student,case:data.case});
+      root.querySelector('[data-practice-feedback]').textContent='Тема назначена.';
+    } else if(form.dataset.action==='pulse-create'){
+      const question=data.question?.trim()?{question:data.question,options:[0,1,2].map(i=>data['option-'+i]),correct:Number(data.correct),reasons:[0,1,2].map(i=>data['reason-'+i])}:null;
+      await updatePractice({action:'pulse',skill:data.skill,question});
+    } else if(form.dataset.action==='propose-topic'){
+      await updatePractice({action:'propose-topic',topic:data.topic});
+    } else if(form.dataset.action==='case-generate'){
+      const draft=await api('case-generate?scope='+state.scope,data);
+      await updatePractice({action:'case-save',...draft});
+    } else if(form.dataset.action==='case-edit'){
+      const lines=Object.keys(data).filter(key=>/^text-\d+$/.test(key)).map(key=>key.slice(5)).map(i=>({text:data['text-'+i],target:data['target-'+i],wrong:data['wrong-'+i]==='on',explanation:data['explanation-'+i]}));
+      await updatePractice({action:data.mode==='publish'?'case-publish':'case-save',id:form.dataset.case,title:data.title,lines,sources:data.sources.split(/\r?\n/).map(s=>s.trim()).filter(Boolean),student:data.student,confirm:data.confirm==='on'});
+    } else if(form.dataset.action==='homework-generate'){
+      const draft=await api('homework-generate?scope='+state.scope,data);
+      await updatePractice({action:'homework-save',...draft});
+    } else if(form.dataset.action==='homework-edit'){
+      const questions=Object.keys(data).filter(key=>/^q-\d+$/.test(key)).map(key=>key.slice(2)).filter(i=>!data['remove-'+i]).map(i=>({question:data['q-'+i],options:[0,1,2].map(j=>data['o-'+i+'-'+j]),correct:Number(data['c-'+i]),explanation:data['e-'+i]}));
+      await updatePractice({action:data.mode==='publish'?'homework-publish':'homework-save',id:form.dataset.homework,title:data.title,questions,student:data.student});
+    } else if(form.dataset.action==='homework-submit'){
+      const row=practice.data.homeworks.find(h=>h.id===form.dataset.homework);
+      await updatePractice({action:'homework-submit',id:row.id,answers:row.questions.map((_,i)=>Number(data['answer-'+i]))});
     } else if (form.id === 'auth') {
       if (inviteToken) {
         const invitation = await api('invitation?token='+encodeURIComponent(inviteToken));
@@ -525,7 +594,10 @@ async function openWork(id) {
 
 function rememberComment() {
   const comment = root.querySelector('[data-finding-comment]');
-  if (comment && review.work.findings[review.index]) review.work.findings[review.index].comment=comment.value;
+  const finding=review.work?.findings[review.index];
+  if (comment && finding) finding.comment=comment.value;
+  const skill=root.querySelector('[data-finding-skill]');
+  if(skill&&finding){finding.skill_id=skill.value||null;if(skill.value)finding.skill=skill.selectedOptions[0].textContent;}
 }
 
 async function reviewClick(button,event) {

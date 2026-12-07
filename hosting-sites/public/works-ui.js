@@ -1,5 +1,6 @@
 import { currentSchoolDate } from './gradebook-ui.js';
 
+const reviewSkills=[['minus','Минус перед скобками'],['transfer','Знаки при переносе'],['like','Приведение подобных слагаемых'],['linear','Решение линейного уравнения']];
 const states = {submitted:'На проверке',draft:'Черновик',published:'Опубликовано'};
 const field = (name,options,html) => `<select name="${name}" required><option value="">Выбрать</option>${options.map(row=>`<option value="${row.id}">${html(row.name)}</option>`).join('')}</select>`;
 
@@ -17,7 +18,7 @@ export function worksPanel(state, scope, subjects, html) {
       <label>${teacher?'Ученик':'Предмет'}${teacher?field('student_id',students,html):field('subject_id',subjects,html)}</label>
       <label>Название<input name="title" maxlength="100" placeholder="Например, раскрытие скобок" required></label>
       <label>Условие и критерии<textarea name="task" maxlength="1200" rows="3" required placeholder="Условие с доски или из учебника"></textarea></label>
-      <label class="photo-upload">Фото одной страницы<input name="photo_file" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+      <label class="photo-upload">Фото одной страницы (в демо — без имён и личных данных)<input name="photo_file" type="file" accept="image/jpeg,image/png,image/webp" required></label>
       <button>Загрузить работу</button><p class="feedback" aria-live="polite"></p>
     </form>
     ${teacher&&mode!=='manual'&&students.length?`<form data-action="works" class="sample-work"><input type="hidden" name="student_id" value="${students[0].id}"><button type="submit" class="secondary" name="example" value="true">Открыть демо-работу</button><p class="feedback" aria-live="polite"></p></form>`:''}</section></div>`;
@@ -44,10 +45,10 @@ export function worksPanel(state, scope, subjects, html) {
       ${row.model==='demo'?'<p class="muted">Учебный пример с готовым разбором.</p>':row.model==='gigachat'?'<p class="muted">Черновик GigaChat. Координаты стоит сверить с фото.</p>':''}
       ${row.findings.length?`<div class="finding-tabs">${row.findings.map((_,i)=>`<button type="button" class="secondary" aria-pressed="${i===index}" data-work-finding="${i}">${i+1}</button>`).join('')}</div>
         <div class="finding-panel"><strong>${html(active.skill||'Замечание')}${active.task?' · № '+html(active.task):''}</strong>
-        ${editable?`<label class="finding-comment">Комментарий<textarea data-finding-comment rows="3" maxlength="700">${html(active.comment)}</textarea></label>
+        ${editable?`${scope.subject_name==='Алгебра'?`<label>Навык для тренировки<select data-finding-skill><option value="">Не назначать тренировку</option>${reviewSkills.map(([id,title])=>`<option value="${id}" ${active.skill_id===id?'selected':''}>${title}</option>`).join('')}</select></label>`: ''}<label class="finding-comment">Комментарий<textarea data-finding-comment rows="3" maxlength="700">${html(active.comment)}</textarea></label>
         <div class="finding-actions"><button type="button" class="secondary" data-work-mark>${state.marking?'Отменить выделение':'Выделить на фото'}</button>
         ${active.box?'<button type="button" class="secondary" data-work-clear>Убрать рамку</button>':''}
-        <button type="button" class="secondary" data-work-remove>Удалить замечание</button></div>`:`<p>${html(active.comment)}</p>`}</div>`
+        <button type="button" class="secondary" data-work-remove>Удалить замечание</button></div>`:`<p>${html(active.comment)}</p>${!teacher&&row.status==='published'&&active.skill_id?`<button type="button" class="mock-primary" data-open-skill="${html(active.skill_id)}">Потренировать навык</button>`: ''}`}</div>`
         :'<p class="muted">Замечаний пока нет.</p>'}
       ${state.marking?'<p class="mark-hint" role="status">Нажмите на верхний левый угол, затем на нижний правый угол рамки.</p>':''}
       ${editable?`<div class="finding-actions">

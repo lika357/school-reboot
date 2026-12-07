@@ -1,3 +1,5 @@
+import { gigachatReview } from './gigachat.js';
+import { skillId } from './practice.js';
 export const workRoles = ['teacher', 'student'];
 export const photoLimit = 350_000;
 
@@ -30,6 +32,7 @@ export function workFindings(value) {
     task: workText(row?.task, 20),
     comment: workText(row?.comment, 700),
     skill: workText(row?.skill, 100),
+    skill_id: row?.skill_id===null?null:skillId(row?.skill_id || row?.skill),
     kind: row?.kind === 'error' ? 'error' : 'manual',
     box: workBox(row?.box),
   })).filter(row => row.comment);
@@ -46,7 +49,7 @@ export function workPublic(work, scope) {
 }
 
 export function demoReview() {
-  return [{task:'1',kind:'error',skill:'Минус перед скобками',
+  return [{task:'1',kind:'error',skill:'Минус перед скобками',skill_id:'minus',
     comment:'Перед скобками стоит минус, поэтому нужно поменять знаки у обоих слагаемых. Должно получиться −x + 3.',
     box:[.13,.36,.61,.16]}];
 }
@@ -105,4 +108,3 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
   await save({...row,status:'published',value,findings:workFindings(input.findings)},row);
   return {data:{id:row.id}};
 }
-import { gigachatReview } from './gigachat.js';

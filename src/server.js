@@ -1,4 +1,5 @@
-import {emptyPractice,practiceEndpoint} from './practice.js';
+import { gigachatHomework,gigachatCase } from './gigachat.js';
+import {emptyPractice,practiceEndpoint,bankHomework,normalizeGeneratedHomework,normalizeGeneratedCase} from './practice.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
@@ -27,6 +28,8 @@ if (!one('SELECT id FROM schools LIMIT 1') && adminLogin && adminPassword?.lengt
 const assets = {
   '/': ['index.html','text/html'],
   '/app.js': ['app.js','text/javascript'],
+  '/school3d.js': ['school3d.js','text/javascript'],
+  '/vendor/three.module.min.js': ['vendor/three.module.min.js','text/javascript'],
   '/game-school.js': ['game-school.js','text/javascript'],
   '/assets/pet-gray-hat.webp': ['assets/pet-gray-hat.webp','image/webp'],
   '/assets/pet-ginger-hat.webp': ['assets/pet-ginger-hat.webp','image/webp'],
@@ -315,6 +318,24 @@ createServer(async (req,res) => {
       const result = await localWorks({path,method:req.method,
         input:req.method==='POST'?await body(req,365000):null,account,scope,demo,check});
       return send(res,result.status||200,result.data);
+    }
+    if(path==='/api/case-generate'&&req.method==='POST'){
+      check(scope.role==='teacher',403,'Генерация доступна учителю');
+      const input=await body(req);
+      check(typeof input.topic==='string'&&input.topic.trim()&&input.topic.length<=120,400,'Введите тему');
+      try{return send(res,200,normalizeGeneratedCase(await gigachatCase({topic:input.topic,group:scope.class_name},process.env),check));}
+      catch(error){if(error.status)throw error;check(false,502,error.gigachatHint||'Не удалось создать черновик');}
+    }
+    if(path==='/api/homework-generate'&&req.method==='POST'){
+      check(scope.role==='teacher',403,'Генерация доступна учителю');
+      const input=await body(req);
+      const count=Number(input.count);
+      check(Number.isInteger(count)&&count>=1&&count<=10&&typeof input.topic==='string'&&input.topic.trim()&&input.topic.length<=3000&&['basic','medium','advanced'].includes(input.difficulty),400,'Заполните параметры задания');
+      if(input.generator!=='gigachat')return send(res,200,bankHomework(input,scope,check));
+      try {
+        const draft=await gigachatHomework({topic:input.topic,subject:scope.subject_name,group:scope.class_name,count,difficulty:input.difficulty},process.env);
+        return send(res,200,normalizeGeneratedHomework(draft,count,check));
+      }catch(error){if(error.status)throw error;check(false,502,error.gigachatHint||'Не удалось создать черновик');}
     }
     if(path==='/api/practice' && ['GET','POST'].includes(req.method)) {
       const input=req.method==='POST'?await body(req):null;
