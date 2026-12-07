@@ -228,7 +228,7 @@ function showDashboard() {
       </div>
     </aside>
     ${state.menuOpen?'<button type="button" class="menu-backdrop secondary" aria-label="Закрыть меню"></button>':''}
-    <div class="workbody"><header><button type="button" class="sidebar-toggle mobile-journal-menu secondary" aria-expanded="${state.menuOpen}" aria-controls="journal-navigation journal-context"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Меню</button><p class="eyebrow">${html(account.school)}</p><h1>${tabs[current]}</h1></header>
+    <div class="workbody"><header><button type="button" class="sidebar-toggle mobile-journal-menu secondary" aria-expanded="${state.menuOpen}" aria-controls="journal-navigation journal-context"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Меню</button><h1>${tabs[current]}</h1><img class="journal-header-cats" src="/assets/cats.png" alt=""></header>
     <div class="content" id="journal-content">${content}</div></div></div>`;
   root.querySelectorAll('select[name="role"]').forEach(syncFields);
 }
