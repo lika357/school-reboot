@@ -1,0 +1,92 @@
+export const practiceBank = [
+  ['−(2x − 3)', ['−2x − 3','−2x + 3','2x + 3'],1],
+  ['−(x + 5)', ['−x − 5','−x + 5','x − 5'],0],
+  ['−(4 − x)', ['4 + x','−4 − x','−4 + x'],2],
+  ['−(3x + 2)', ['−3x + 2','−3x − 2','3x − 2'],1],
+  ['−(7 − 2x)', ['−7 + 2x','−7 − 2x','7 + 2x'],0],
+];
+export const schoolItems = [
+  {id:'board',name:'Починить доску в кабинете 214',cost:20,kind:'room'},
+  {id:'books',name:'Вернуть книги в библиотеку',cost:15,kind:'room'},
+  {id:'desk',name:'Поставить новую парту',cost:15,kind:'room'},
+  {id:'glasses',name:'Очки для котика',cost:10,kind:'wardrobe'},
+  {id:'bag',name:'Рюкзак для котика',cost:10,kind:'wardrobe'},
+];
+const practiceTopic='Минус перед скобками';
+
+export function practiceEndpoint({input,scope,user,students,doc,check,available,subjectName}) {
+  check(['student','teacher'].includes(scope.role),403,'Практика доступна ученику и учителю');
+  const teacher=scope.role==='teacher';
+  const subject=teacher?scope.subject_id:available;
+  const allowed=row=>row.class_id===scope.class_id&&row.subject_id===subject;
+  const matches=(row,id)=>allowed(row)&&row.student===id;
+  const view=()=>{
+    if(teacher) return {subject:subjectName,students,attempts:doc.attempts.filter(allowed),assigned:doc.assigned.filter(allowed),pulse:doc.pulse.filter(allowed)};
+    const profile=doc.profiles[user]||{balance:0,items:[],equipped:null,pet:'gray'};
+    return {...profile,available:Boolean(subject),topic:practiceTopic,
+      questions:practiceBank.map(([question,options])=>({question,options})),
+      attempt:doc.attempts.find(row=>matches(row,user)),
+      assigned:doc.assigned.some(row=>matches(row,user)),
+      pulse:doc.pulse.filter(allowed).at(-1)?.active===true,
+      answered:doc.pulse.filter(allowed).at(-1)?.answers[user]!==undefined,
+      itemsCatalog:schoolItems};
+  };
+  if(!input) return view();
+  if(teacher) {
+    check(subjectName==='Алгебра',400,'Этот набор подготовлен для алгебры');
+    if(input.action==='assign') {
+      const ids=input.student==='all'?students.map(row=>row.id):[Number(input.student)];
+      check(ids.length&&ids.every(id=>students.some(row=>row.id===id)),400,'Выберите ученика своего класса');
+      for(const id of ids) if(!doc.assigned.some(row=>matches(row,id))) doc.assigned.push({student:id,class_id:scope.class_id,subject_id:subject});
+    } else if(input.action==='decide') {
+      const row=doc.attempts.find(item=>matches(item,Number(input.student)));
+      check(row?.status==='pending',409,'Попытка уже рассмотрена или ещё не пройдена');
+      check(['approved','retry'].includes(input.decision),400,'Выберите решение');
+      row.status=input.decision;
+    } else if(input.action==='pulse') {
+      const existing=doc.pulse.filter(allowed).at(-1);
+      if(existing?.active) existing.active=false;
+      else doc.pulse.push({class_id:scope.class_id,subject_id:subject,active:true,answers:{}});
+    } else check(false,400,'Неизвестное действие');
+  } else {
+    const profile=doc.profiles[user] ||= {balance:0,items:[],equipped:null,pet:'gray'};
+    if(input.action==='submit') {
+      check(subject,400,'Алгебра пока недоступна в вашем классе');
+      check(Array.isArray(input.answers)&&input.answers.length===practiceBank.length&&input.answers.every((n,i)=>Number.isInteger(n)&&n>=0&&n<practiceBank[i][1].length),400,'Ответьте на все вопросы');
+      let row=doc.attempts.find(item=>matches(item,user));
+      check(!row||['retry','failed'].includes(row.status),409,'Результат уже отправлен');
+      if(!row) {
+        row={student:user,class_id:scope.class_id,subject_id:subject,rewarded:false};
+        doc.attempts.push(row);
+      }
+      const score=input.answers.filter((answer,i)=>answer===practiceBank[i][2]).length;
+      Object.assign(row,{score,answers:input.answers,status:score>=4?'pending':'failed'});
+      if(score>=4&&!row.rewarded) {profile.balance+=30;row.rewarded=true;}
+    } else if(input.action==='answer') {
+      const poll=doc.pulse.filter(allowed).at(-1);
+      check(poll?.active&&poll.answers[user]===undefined,409,'Вопрос закрыт или ответ уже принят');
+      check(Number.isInteger(input.answer)&&input.answer>=0&&input.answer<3,400,'Выберите вариант');
+      poll.answers[user]=input.answer;
+    } else if(input.action==='buy'||input.action==='equip') {
+      const item=schoolItems.find(row=>row.id===input.item);
+      check(item,400,'Предмет не найден');
+      if(input.action==='buy') {
+        check(!profile.items.includes(item.id),409,'Уже приобретено');
+        check(profile.balance>=item.cost,400,'Недостаточно очков знаний');
+        profile.balance-=item.cost;
+        profile.items.push(item.id);
+      } else {
+        check(item.kind==='wardrobe'&&profile.items.includes(item.id),400,'Сначала приобретите аксессуар');
+        profile.equipped=profile.equipped===item.id?null:item.id;
+      }
+    } else if(input.action==='pet') {
+      check(['gray','ginger'].includes(input.pet),400,'Выберите котика');
+      profile.pet=input.pet;
+    } else check(false,400,'Неизвестное действие');
+  }
+  return view();
+}
+
+export function emptyPractice() {
+  return {attempts:[],assigned:[],pulse:[],profiles:{}};
+}

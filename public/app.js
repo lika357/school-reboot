@@ -1,3 +1,4 @@
+import {practicePanel,practiceStatus} from './practice-ui.js';
 import { worksPanel, encodeNotebook } from './works-ui.js';
 import { gradebookPanel, periodSelect } from './gradebook-ui.js';
 
@@ -7,7 +8,9 @@ const state = {config:null,user:null,scope:null,data:null,page:'today',menuOpen:
 const journal = {data:null,period:'',pair:null,editing:null};
 const review = {data:null,work:null,index:0,marking:null};
 const workUrl = (path='works') => path+'?scope='+state.scope;
+const practice={data:null,answers:[]};
 const navIcons = {
+  diagnosis:'M3 19h18M6 15V9m6 6V5m6 10v-4',
   practice:'M13 2 4 14h7l-1 8 10-12h-7z',
   school:'M3 11l9-8 9 8M5 10v11h14V10M10 21v-6h4v6',
   today:'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4',
@@ -199,7 +202,7 @@ function showDashboard() {
   const gradeTab = student?'Мои оценки':manage?'Оценки по школе':scope.role==='homeroom'?'Оценки класса':'Журнал оценок';
   const tabs = student ? {grades:gradeTab,classes:'Мой класс'} : {grades:gradeTab,classes:'Классы',subjects:'Предметы',accounts:manage?'Аккаунты':'Ученики'};
   if (['teacher','student'].includes(scope.role)) tabs.works = student?'Мои работы':'Проверка работ';
-  const sections = {today:'Сегодня',...tabs,...(student?{practice:'Практика',school:'Моя школа'}:{})};
+  const sections = {today:'Сегодня',...tabs,...(student?{practice:'Практика',school:'Моя школа'}:scope.role==='teacher'?{diagnosis:'Разбор класса'}:{})};
   Object.assign(tabs,sections);
   if (director) tabs.requests = 'Заявки';
   if (director && state.config.testMail) tabs.mail = 'Письма';
@@ -208,6 +211,7 @@ function showDashboard() {
   const accountRows = accounts.map((person) => `<tr><td><strong>${html(person.name)}</strong></td><td>${html(person.login || '—')}</td><td>${person.assignments.map((role) => `<span class="pill">${html(roleLabel(role))}</span>`).join(' ') || '—'}</td></tr>`).join('');
   const accountsPanel = box(tabs.accounts,'Роли и учебные назначения',`<div class="scroll"><table><thead><tr><th>Имя</th><th>Логин</th><th>Роли</th></tr></thead><tbody>${accountRows || '<tr><td colspan="3">Записей пока нет</td></tr>'}</tbody></table></div>`);
   let content = current === 'grades' ? gradebookPanel(journal.data,scope,journal,html) : '';
+  if (current === 'grades' && student) content += practiceStatus(practice.data,html);
   if (current === 'works') content = worksPanel(review,scope,subjects,html);
 
   if (current === 'today') {
@@ -216,20 +220,9 @@ function showDashboard() {
       <h2>${student?'Минус перед скобками':'Работы класса'}</h2><p class="muted">${html(student?'Алгебра · Пример навыка':scope.subject_name||roleLabel(scope))}</p></div>
       <button type="button" class="mock-primary" data-page="${student?'practice':tabs.works?'works':'grades'}">${student?'Открыть практику':tabs.works?'Открыть работы':'Открыть журнал'} <span aria-hidden="true">›</span></button></section>
       <button class="mock-link secondary" type="button" data-page="${tabs.works?'works':'grades'}">${journalIcon('works')}<span><strong>Последние работы</strong><small>Открыть список</small></span><b aria-hidden="true">›</b></button>
-      ${student?'<button class="mock-link secondary" type="button" data-page="school">'+journalIcon('school')+'<span><strong>Моя школа</strong><small>Посмотреть кабинеты</small></span><b aria-hidden="true">›</b></button>':''}</div>`;
+      ${student?'<button class="mock-link secondary" type="button" data-page="school">'+journalIcon('school')+'<span><strong>Моя школа</strong><small>★ '+(practice.data?.balance||0)+' очков знаний</small></span><b aria-hidden="true">›</b></button>':''}</div>`;
   }
-  if (current === 'practice') {
-    content = `<section class="panel mock-practice"><p class="mock-progress">Пример задания <span>Алгебра</span></p><div class="mock-track"></div>
-      <h2>Раскройте скобки</h2><p class="mock-equation">−(2x − 3)</p>
-      ${['−2x − 3','−2x + 3','2x + 3'].map(text=>`<label class="mock-answer"><input type="radio" name="preview-answer">${text}</label>`).join('')}
-      <details><summary>Подсказка</summary><p>Поменяйте знак каждого слагаемого в скобках.</p></details>
-      <button type="button" class="mock-primary" disabled>Проверить</button><small class="muted">Предпросмотр экрана. Результат пока не сохраняется.</small></section>`;
-  }
-  if (current === 'school') {
-    content = `<section class="panel mock-school"><img src="/assets/school-room.webp" alt="Кабинет с доской, которую нужно починить">
-      <div class="mock-school-task"><h2>Починить доску</h2><button type="button" class="mock-primary" disabled>За 20 очков ★</button></div>
-      <p class="mock-achievement">🏅 Первый ремонт</p><small class="muted">Предпросмотр кабинета. Покупки появятся после подключения очков.</small></section>`;
-  }
+  if (['practice','school','diagnosis'].includes(current)) content=practicePanel(current,practice.data,practice.answers,html);
   if (current === 'classes') {
     content = box(student?'Мой класс':'Классы школы',html(scope.subject_name ? 'Предмет: '+scope.subject_name : account.school),
       `<div class="class-grid">${classes.map((group) => {
@@ -277,7 +270,7 @@ function showDashboard() {
     <div class="workbody"><header><h1>${tabs[current]}</h1>${student?'<button type="button" class="sidebar-toggle mock-profile secondary" aria-label="Профиль и настройки" aria-expanded="'+state.menuOpen+'">'+journalIcon('accounts')+'</button>':'<img class="journal-header-cats" src="/assets/cats.png" alt="">'}</header>
     <div class="content" id="journal-content">${content}</div></div>
     <nav class="mobile-journal-nav" aria-label="Основные разделы">
-      ${(student?[['today','Сегодня'],['grades','Журнал'],['practice','Практика'],['school','Школа']]:[['today','Сегодня'],[tabs.works?'works':'grades',tabs.works?'Работы':'Журнал'],['classes','Класс']]).map(([key,label])=>
+      ${(student?[['today','Сегодня'],['grades','Журнал'],['practice','Практика'],['school','Школа']]:[['today','Сегодня'],[tabs.works?'works':'grades',tabs.works?'Работы':'Журнал'],[tabs.diagnosis?'diagnosis':'classes','Класс']]).map(([key,label])=>
         `<button type="button" data-page="${key}" ${current===key?'aria-current="page"':''}>${journalIcon(key)}<span>${label}</span></button>`).join('')}
       ${student?'':`<button type="button" class="sidebar-toggle" aria-expanded="${state.menuOpen}" aria-controls="journal-navigation journal-context"><span class="mobile-more-icon" aria-hidden="true">•••</span><span>Ещё</span></button>`}
     </nav></div>`;
@@ -297,6 +290,7 @@ async function loadDashboard() {
   const role = state.user.roles.find((value) => value.id === state.scope) || state.user.roles[0];
   state.scope = role.id;
   state.data = await api('overview?scope='+state.scope);
+  if (role.role==='student'||state.page==='diagnosis') practice.data=await api('practice?scope='+state.scope);
   if (state.page === 'works') review.data = await api(workUrl());
   if (state.page === 'grades') journal.data = await api('grades?scope='+state.scope);
   if (state.page === 'requests' && role.role === 'director') {
@@ -332,6 +326,7 @@ root.addEventListener('change',async (event) => {
   if (el.id === 'scope') {
     Object.assign(review,{data:null,work:null,index:0,marking:null});
     state.menuOpen = false;
+    practice.answers=[];
     state.scope = Number(el.value);
     state.page = 'grades';
     Object.assign(journal,{data:null,period:'',pair:null,editing:null});
@@ -342,6 +337,17 @@ root.addEventListener('change',async (event) => {
 root.addEventListener('click',async (event) => {
   const button = event.target.closest('button');
   if (!button) return;
+  if(button.matches('[data-buy],[data-equip],[data-pet],[data-decide],[data-pulse]')) {
+    if(button.disabled)return;
+    const {buy,equip,pet,decide,student}=button.dataset;
+    const input=buy?{action:'buy',item:buy}:equip?{action:'equip',item:equip}:pet?{action:'pet',pet}:
+      decide?{action:'decide',decision:decide,student}:{action:'pulse'};
+    button.disabled=true;
+    try { await updatePractice(input); }
+    catch(error) {root.querySelector('[data-practice-feedback]').textContent=error.message;}
+    finally {button.disabled=false;}
+    return;
+  }
   if (button.matches('.sidebar-toggle,.menu-backdrop')) { toggleJournalMenu(); return; }
   if (button.closest('.review-shell') && button.matches('[data-work-back],[data-work-finding],[data-work-add],[data-work-remove],[data-work-clear],[data-work-mark],[data-work-mark-layer],[data-work-analyze]')) {
     await reviewClick(button,event);
@@ -382,7 +388,7 @@ root.addEventListener('click',async (event) => {
     journal.editing=Number(button.dataset.editGrade)||null;showDashboard();root.querySelector('.grade-entry input[name="title"]')?.focus();
   }
   if (button.id === 'logout') {
-    try { await api('logout',{}); state.scope=null; state.menuOpen=false; state.page='grades'; Object.assign(review,{data:null,work:null,index:0,marking:null}); Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
+    try { await api('logout',{}); state.scope=null; practice.answers=[]; state.menuOpen=false; state.page='grades'; Object.assign(review,{data:null,work:null,index:0,marking:null}); Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
     catch(error) { window.alert(error.message); }
   }
   if (button.dataset.demo) {
@@ -392,6 +398,15 @@ root.addEventListener('click',async (event) => {
     finally { button.disabled = false; }
   }
 });
+async function updatePractice(input) {
+  const scope=state.scope;
+  const result=await api('practice?scope='+scope,input);
+  if(scope!==state.scope)return;
+  practice.data=result;
+  if(input.action==='submit') practice.answers=[];
+  showDashboard();
+}
+
 root.addEventListener('submit',async (event) => {
   event.preventDefault();
   const form = event.target;
@@ -406,7 +421,20 @@ root.addEventListener('submit',async (event) => {
   const buttonTitle = label?.textContent;
   if (label) label.textContent = form.id === 'register' ? 'Отправляем заявку…' : 'Проверяем…';
   try {
-    if (form.id === 'auth') {
+    if (form.dataset.action==='practice-step') {
+      const answers=[...practice.answers,Number(data.answer)];
+      if(answers.length===practice.data.questions.length) {
+        await updatePractice({action:'submit',answers});
+      } else {
+        practice.answers=answers;
+        showDashboard();
+      }
+    } else if (form.dataset.action==='practice-assign') {
+      await updatePractice({action:'assign',student:data.student});
+      root.querySelector('[data-practice-feedback]').textContent='Практика назначена.';
+    } else if (form.dataset.action==='practice-pulse') {
+      await updatePractice({action:'answer',answer:Number(data.answer)});
+    } else if (form.id === 'auth') {
       if (inviteToken) {
         const invitation = await api('invitation?token='+encodeURIComponent(inviteToken));
         await api('activate',{token:inviteToken,password:data.password});

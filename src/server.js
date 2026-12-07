@@ -1,3 +1,4 @@
+import {emptyPractice,practiceEndpoint} from './practice.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
@@ -26,6 +27,7 @@ if (!one('SELECT id FROM schools LIMIT 1') && adminLogin && adminPassword?.lengt
 const assets = {
   '/': ['index.html','text/html'],
   '/app.js': ['app.js','text/javascript'],
+  '/practice-ui.js': ['practice-ui.js','text/javascript'],
   '/works-ui.js': ['works-ui.js','text/javascript'],
   '/assets/notebook-demo.svg': ['assets/notebook-demo.svg','image/svg+xml'],
   '/gradebook-ui.js': ['gradebook-ui.js','text/javascript'],
@@ -301,6 +303,21 @@ createServer(async (req,res) => {
       const result = await localWorks({path,method:req.method,
         input:req.method==='POST'?await body(req,365000):null,account,scope,demo,check});
       return send(res,result.status||200,result.data);
+    }
+    if(path==='/api/practice' && ['GET','POST'].includes(req.method)) {
+      const input=req.method==='POST'?await body(req):null;
+      const view=transaction(()=>{
+        const row=one('SELECT document FROM school_practice WHERE school_id=?',account.school_id);
+        const doc=row?JSON.parse(row.document):emptyPractice();
+        const available=one(`SELECT s.id FROM subjects s JOIN assignments a ON a.subject_id=s.id
+          WHERE s.school_id=? AND s.name='Алгебра' AND a.role='teacher' AND a.class_id=? LIMIT 1`,account.school_id,scope.class_id)?.id;
+        const students=scope.role==='teacher'?overview(account,scope).accounts:[];
+        const result=practiceEndpoint({input,scope,user:account.id,students,doc,check,available,subjectName:scope.subject_name});
+        if(input) run('INSERT INTO school_practice VALUES (?,?) ON CONFLICT(school_id) DO UPDATE SET document=excluded.document',
+          account.school_id,JSON.stringify(doc));
+        return result;
+      });
+      return send(res,200,view);
     }
     if (req.method === 'GET' && path === '/api/overview') return send(res,200,overview(account,scope));
     if (path === '/api/grades' && req.method === 'GET') {

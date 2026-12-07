@@ -99,6 +99,7 @@ db.exec(`
     title TEXT NOT NULL,
     date TEXT NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS school_practice (school_id INTEGER PRIMARY KEY REFERENCES schools(id), document TEXT NOT NULL);
   CREATE TABLE IF NOT EXISTS works (
     id INTEGER PRIMARY KEY,
     school_id INTEGER NOT NULL REFERENCES schools(id),

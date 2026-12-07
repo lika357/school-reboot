@@ -1,3 +1,4 @@
+import {emptyPractice,practiceEndpoint} from './practice.js';
 import { workEndpoint } from './work-review.js';
 import { assets } from './assets.js';
 import { gradebookView, gradeDetails, sampleGrades } from './gradebook.js';
@@ -222,6 +223,12 @@ async function api(request, env, userId) {
     };
     const result = await workEndpoint({path,method,input,scope,user:person.id,works,students,save:saveWork,env,demo:true,check:valid});
     return json(result.data,result.status||200);
+  }
+  if(path==='/api/practice'&&['GET','POST'].includes(method)) {
+    const available=data.subjects.find(row=>row.name==='Алгебра'&&data.assignments.some(a=>a.role==='teacher'&&a.class_id===scope.class_id&&a.subject_id===row.id))?.id;
+    const students=scope.role==='teacher'?scopeView(data,person,scope).accounts:[];
+    const result=practiceEndpoint({input,scope,user:person.id,students,doc:data.practice||=emptyPractice(),check:valid,available,subjectName:scope.subject_name});
+    return method==='POST'?commit(result):json(result);
   }
   if(path==='/api/overview'&&method==='GET')return json(scopeView(data,person,scope));
   if(path==='/api/grades'&&method==='GET'){

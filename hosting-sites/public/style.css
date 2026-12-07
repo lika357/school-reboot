@@ -420,3 +420,7 @@ form{display:grid;gap:.75rem;margin-top:.8rem}form button{justify-self:start}lab
   .workspace .content{padding-top:.35rem}
   .workspace .mock-profile{display:grid;place-items:center;width:44px;height:44px;padding:.45rem;border-radius:50%}
 }
+.workspace .mock-pet{display:flex;align-items:center;gap:.65rem}
+.workspace .mock-pet img{width:85px}
+.workspace .mock-practice progress{width:100%;accent-color:#079562}
+.workspace [data-pet][aria-pressed=true]{background:#baf3d2;box-shadow:0 0 12px #32df9066}

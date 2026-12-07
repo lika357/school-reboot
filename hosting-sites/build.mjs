@@ -5,6 +5,7 @@ for(const [url,file,mime,base64] of [
   ['/','index.html','text/html; charset=utf-8',false],
   ['/app.js','app.js','text/javascript; charset=utf-8',false],
   ['/gradebook-ui.js','gradebook-ui.js','text/javascript; charset=utf-8',false],
+  ['/practice-ui.js','practice-ui.js','text/javascript; charset=utf-8',false],
   ['/works-ui.js','works-ui.js','text/javascript; charset=utf-8',false],
   ['/assets/notebook-demo.svg','assets/notebook-demo.svg','image/svg+xml',false],
   ['/style.css','style.css','text/css; charset=utf-8',false],
@@ -19,7 +20,7 @@ for(const [url,file,mime,base64] of [
 await mkdir('dist/server',{recursive:true});
 await mkdir('dist/.openai',{recursive:true});
 const source=await readFile('worker/index.js','utf8');
-const modules = await Promise.all(['gradebook','gigachat','work-review'].map(name=>readFile('worker/'+name+'.js','utf8')));
+const modules = await Promise.all(['gradebook','gigachat','work-review','practice'].map(name=>readFile('worker/'+name+'.js','utf8')));
 const stripImports = text => text.replace(/^import .+;\r?\n/gm,'');
 await writeFile('dist/server/index.js', 'const assets = '+JSON.stringify(assets)+';\n'+
   [...modules,source].map(stripImports).join('\n'));
