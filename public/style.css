@@ -527,3 +527,18 @@ form{display:grid;gap:.75rem;margin-top:.8rem}form button{justify-self:start}lab
 
 .workspace .game-store .game-cat img{height:clamp(85px,26vw,148px)}
 .workspace .lab-mark span{border-bottom:1px dashed #68a88c}
+.workspace .game-selection .game-choose button{align-content:space-between;padding:.65rem .25rem;overflow:hidden}
+.workspace .game-selection .game-cat{width:100%}
+.workspace .game-selection .game-cat img{width:100%;height:clamp(185px,42svh,400px);max-height:none;object-fit:contain}
+.workspace .game-intro{overflow:hidden}
+.workspace .intro-stage{position:relative;display:grid;align-items:end;justify-items:center;min-height:clamp(330px,58svh,610px);background:radial-gradient(ellipse at 42% 60%,#a7f4ce,transparent 71%);border-radius:20px;isolation:isolate}
+.workspace .intro-stage .game-cat{width:min(92%,460px);margin:0 auto}
+.workspace .intro-stage .game-cat img{width:100%;height:clamp(330px,58svh,610px);max-height:none;object-fit:contain;object-position:center bottom}
+.workspace .intro-stage .intro-speech{position:absolute;inset:9% 2% auto auto;width:min(210px,46%);max-width:none;transform:none;font-size:clamp(.79rem,2.4vw,1.05rem);padding:.65rem .75rem;text-align:left}
+.workspace .intro-stage .intro-speech::after{top:100%;left:10%;width:26px;height:40px;border:0;background:#fcfff8;clip-path:polygon(25% 0,100% 0,0 100%)}
+.workspace .intro-stage[data-hero=ginger] .intro-speech{top:12%}
+@media(max-width:480px){
+  .workspace .intro-stage .game-cat{transform:translateX(-11%);width:84%}
+  .workspace .intro-stage .intro-speech{top:14%;right:1%;width:43%}
+  .workspace .intro-stage[data-hero=ginger] .intro-speech{top:16%}
+}

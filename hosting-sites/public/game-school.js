@@ -4,10 +4,10 @@ export function gameSchool(data,html,game) {
     return `<span class="game-cat"><img src="/assets/pet-${id}${outfit?'-'+gear:''}.webp" alt="${id==='gray'?'СберКот':'СберКошка'}"></span>`;
   };
   const message='<p class="feedback" data-practice-feedback aria-live="polite"></p>';
-  if(!data.petChosen) return `<section class="panel game-school"><h2>С кем восстановим школу?</h2><p>Выбери героя, который отправится с тобой в кабинет 214.</p><div class="game-choose">${[['gray','СберКот'],['ginger','СберКошка']].map(([id,name])=>`<button class="secondary" data-pet="${id}">${cat(id)}<strong>${name}</strong></button>`).join('')}</div>${message}</section>`;
+  if(!data.petChosen) return `<section class="panel game-school game-selection"><h2>С кем восстановим школу?</h2><p>Выбери героя, который отправится с тобой в кабинет 214.</p><div class="game-choose">${[['gray','СберКот'],['ginger','СберКошка']].map(([id,name])=>`<button class="secondary" data-pet="${id}">${cat(id)}<strong>${name}</strong></button>`).join('')}</div>${message}</section>`;
   if(!data.introDone) {
     const lines=['После Катастрофы знаний наша школа опустела. Поможешь вернуть её к жизни?','Решай задания, получай очки знаний и трать их на ремонт и наряды.','На первое знакомство дарю 25 очков. Заглянем в кабинет 214!'];
-    return `<section class="panel game-school game-intro">${cat(data.pet)}<h2>${data.pet==='gray'?'СберКот':'СберКошка'}</h2><p class="game-speech intro-speech" role="status">${lines[game.intro]}</p><button class="mock-primary" ${game.intro<2?'data-intro-next':'data-intro-start'}>${game.intro<2?'Дальше':'Открыть кабинет 214'}</button>${message}</section>`;
+    return `<section class="panel game-school game-intro"><h2>${data.pet==='gray'?'СберКот':'СберКошка'}</h2><div class="intro-stage" data-hero="${data.pet}">${cat(data.pet)}<p class="game-speech intro-speech" role="status">${lines[game.intro]}</p></div><button class="mock-primary" ${game.intro<2?'data-intro-next':'data-intro-start'}>${game.intro<2?'Дальше':'Открыть кабинет 214'}</button>${message}</section>`;
   }
   const done=id=>data.items.includes(id), library=game.room==='library';
   const display=id=>data.itemsCatalog.find(item=>item.id===id);
