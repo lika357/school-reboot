@@ -117,7 +117,7 @@ function runAccessIntro() {
 
 function clearSchoolFullscreen(){
   const active=document.documentElement.classList.contains('school-expanded');
-  document.documentElement.classList.remove('school-expanded');
+  document.documentElement.classList.remove('school-expanded','school-play');
   if(game.world){game.world.expanded=false;game.world.nativeFullscreen=false;}
   if(active&&document.fullscreenElement===document.documentElement)document.exitFullscreen?.().catch(()=>{});
 }
@@ -217,7 +217,28 @@ function showDashboard() {
       ${student?'<button class="mock-link secondary" type="button" data-page="school">'+journalIcon('school')+'<span><strong>Моя школа</strong><small>★ '+(practice.data?.balance||0)+' очков знаний</small></span><b aria-hidden="true">›</b></button>':''}</div>`;
   }
   if(current==='today'&&student)content+=practiceAssignments(practice.data,html);
-  if(current==='school' && practice.data) content=gameSchool(practice.data,html,game);
+  if(current==='school'&&student&&practice.data){
+    document.documentElement.classList.add('school-play');
+    const inWorld=practice.data.petChosen&&practice.data.introDone&&!game.replay;
+    if(!inWorld){game.shop=false;}
+    root.innerHTML=`<div class="workspace school-shell ${inWorld?'':'school-onboard'}">${!inWorld?'<header class="school-onboard-bar"><button class="secondary" data-page="today">← Журнал</button><strong>ШКОЛА: ПЕРЕЗАГРУЗКА</strong><span>3D</span></header>':''}${gameSchool(practice.data,html,game)}</div>`;
+    const world=root.querySelector('[data-world-stage]');
+    if(world){
+      import('./school3d.js').then(module=>{
+        if(!world.isConnected)return;
+        disposeWorld=module.mountSchool3D(world,practice.data,{
+          buy:id=>updatePractice({action:'buy',item:id}),
+          room:room=>updatePractice({action:'room',room}),
+        },game.world||(game.world={}));
+        world.focus({preventScroll:true});
+      }).catch(error=>{
+        if(world.isConnected)world.querySelector('[data-world-loading]').textContent='Не удалось открыть 3D: '+error.message;
+      });
+    }
+    return;
+  }
+  clearSchoolFullscreen();
+
   if (['practice','diagnosis'].includes(current)) content=practicePanel(current,practice.data,practice.answers,html,practice);
   if(current==='practice'&&practice.data) content=practiceAssignments(practice.data,html)+casesPanel(practice.data,lab,html)+(lab.mode==='algebra'?content:lab.mode==='homework'?practiceHomework(practice.data,practice,html):practice.data.polls?.length?'<section class="panel"><p>Учитель запустил быстрый вопрос.</p><button class="secondary" data-lab="algebra">Ответить на вопрос</button></section>':'');
   if (current === 'classes') {
@@ -271,21 +292,7 @@ function showDashboard() {
       ${student?'':`<button type="button" class="sidebar-toggle" aria-expanded="${state.menuOpen}" aria-controls="journal-navigation journal-context"><span class="mobile-more-icon" aria-hidden="true">•••</span><span>Ещё</span></button>`}
     </nav></div>`;
   root.querySelectorAll('select[name="role"]').forEach(syncFields);
-  const world=root.querySelector('[data-world-stage]');
-  if(!world)clearSchoolFullscreen();
-  if(world){
-    world.dataset.expanded=String(Boolean(game.world?.expanded));
-    import('./school3d.js').then(module=>{
-      if(!world.isConnected)return;
-      disposeWorld=module.mountSchool3D(world,practice.data,{
-        buy:id=>updatePractice({action:'buy',item:id}),
-        room:room=>updatePractice({action:'room',room}),
-      },game.world||(game.world={}));
-      world.focus({preventScroll:true});
-    }).catch(error=>{
-      if(world.isConnected){world.querySelector('[data-world-loading]').textContent='Не удалось открыть 3D: '+error.message;}
-    });
-  }
+
 }
 
 function syncFields(selectBox) {
@@ -375,7 +382,7 @@ root.addEventListener('click',async (event) => {
     root.querySelector('[data-lab='+lab.mode+']')?.focus();
     return;
   }
-  if(button.matches('[data-preview],[data-intro-replay]')){if(button.dataset.preview)game.preview=button.dataset.preview;else {game.replay=true;game.intro=0;}showDashboard();return;}
+  if(button.matches('[data-preview],[data-intro-replay]')){if(button.dataset.preview)game.preview=button.dataset.preview;else {game.replay=true;game.intro=0;game.shop=false;}showDashboard();return;}
   if(button.matches('[data-game-room],[data-intro-next],[data-inspect]')) {
     if(button.dataset.inspect){game.target=button.dataset.inspect;game.effect=false;}
     else if(button.hasAttribute('data-intro-next')) game.intro++;
@@ -413,6 +420,7 @@ root.addEventListener('click',async (event) => {
     return;
   }
   if (button.dataset.page) {
+    if(button.dataset.page==='school'&&state.page!=='school'){game.shop=false;game.preview=null;}
     state.menuOpen = false;
     state.page = button.dataset.page;
     Object.assign(review,{work:null,index:0,marking:null});

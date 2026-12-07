@@ -66,10 +66,7 @@ class Room {
     const target={id,group,x:approach[0],z:approach[1],point:vec(position[0],labelY,position[1])};
     this.targets.set(id,target);
     group.traverse(o=>{if(o.isMesh){o.userData.target=id;this.pickables.push(o);}});
-    if(id!=='door'){
-      const tex=texCanvas(96,96,(ctx)=>{ctx.beginPath();ctx.arc(48,48,38,0,Math.PI*2);ctx.fillStyle=this.done(id)?'#047f58':'#c8792e';ctx.fill();ctx.strokeStyle='#fff4d5';ctx.lineWidth=5;ctx.stroke();ctx.fillStyle='#fff';ctx.font='bold 48px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(this.done(id)?'✓':'!',48,50);});
-      const sprite=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:false,transparent:true}));sprite.scale.set(.42,.42,1);sprite.position.copy(target.point);sprite.renderOrder=10;this.scene.add(sprite);target.badge=sprite;sprite.userData.target=id;
-    }
+
  }
  plane(w,h,x,y,z,map,parent=this.base,ry=0){
   const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map,transparent:true,side:T.DoubleSide}));mesh.position.set(x,y,z);mesh.rotation.y=ry;parent.add(mesh);return mesh;
@@ -246,17 +243,25 @@ class Room {
  plant(x,z){const g=this.group(x,z),m=this.materials,b=(...a)=>this.box(...a,g);b(.57,.53,.57,0,.26,0,sceneMat('#ae8568'));b(.46,.036,.46,0,.54,0,m.woodDark);for(let i=0;i<6;i++){const t=i*1.047;this.sphere(.31,Math.cos(t)*.23,.8+(i%2)*.24,Math.sin(t)*.23,sceneMat(i%2?'#72a16c':'#477e59'),g,.75,1.55,.65);}this.block(x,z,.63,.63);}
  door(){
   const m=this.materials,g=this.group(5.23,-5.18),b=(...a)=>this.box(...a,g);
-  b(1.5,2.65,.16,0,1.325,0,m.woodDark);b(1.38,2.53,.13,0,1.27,.09,m.dark);
+  // A real doorway and a short corridor replace the solid backing panel.
+  b(.13,2.65,.25,-.71,1.325,0,m.woodDark);b(.13,2.65,.25,.71,1.325,0,m.woodDark);b(1.55,.14,.25,0,2.60,0,m.woodDark);
+  const passage=this.group(5.23,-6.5);this.corridor=passage;
+  this.box(1.55,.12,2.5,0,-.08,0,m.woodLight,passage,false);
+  this.box(.14,2.75,2.5,-.83,1.37,0,m.white,passage,false);
+  this.box(.14,2.75,2.5,.83,1.37,0,m.white,passage,false);
+  this.box(1.72,.13,2.5,0,2.75,0,m.trim,passage,false);
+  this.box(1.72,2.75,.12,0,1.37,-1.25,sceneMat('#38695b'),passage,false);
+  this.box(1.24,.05,.27,0,2.66,-.28,sceneMat('#fff0c1',{emissive:'#ffedb9',emissiveIntensity:1.6}),passage,false);
   const pivot=new T.Group();pivot.position.set(-.65,0,.18);g.add(pivot);this.doorPivot=pivot;
   this.box(1.3,2.44,.14,.65,1.25,0,m.wood,pivot);
   this.box(.86,.64,.035,.65,1.87,.08,m.glass,pivot);
   this.sphere(.065,1.12,1.19,.12,m.metal,pivot);this.box(.18,.045,.06,1.08,1.19,.17,m.metal,pivot);
   const code=this.room==='classroom'?'215':'214';const tex=texCanvas(256,96,(c,w,h)=>{c.fillStyle='#1f6656';c.fillRect(0,0,w,h);c.fillStyle='white';c.font='bold 48px sans-serif';c.textAlign='center';c.fillText(code,128,64);});
   this.plane(.90,.32,0,2.9,.13,tex,g);
-  this.mark('door',g,[5.23,-5.07],[5.23,-3.95],2.95);
+  this.mark('door',g,[5.23,-5.07],[5.23,-3.95],2.02);
  }
  setView(overview,yaw){
-   this.ceiling.visible=!overview;
+   this.ceiling.visible=!overview;this.corridor.visible=!overview;
    this.walls.front.visible=!overview||Math.cos(yaw)<-.15;
    this.walls.back.visible=!overview||Math.cos(yaw)>.15;
    this.walls.left.visible=!overview||Math.sin(yaw)>.15;
@@ -351,6 +356,14 @@ function shortestPath(room,start,goal){
  }
  return [];
 }
+function smoothPath(room,start,goal){
+ const nodes=shortestPath(room,start,goal);
+ if(!nodes.length)return nodes;
+ const clear=(a,b)=>{const count=Math.ceil(distance(a,b)/.14);for(let i=1;i<=count;i++){const f=i/count;if(room.blocked(a.x+(b.x-a.x)*f,a.z+(b.z-a.z)*f))return false;}return true;};
+ const waypoints=[];let current=start,index=0;
+ while(index<nodes.length){let end=index;for(let i=nodes.length-1;i>index;i--)if(clear(current,nodes[i])){end=i;break;}current=nodes[end];waypoints.push(current);index=end+1;}
+ return waypoints;
+}
 function makeAudio(){
  let ctx=null,enabled=true;
  const ensure=()=>{if(!enabled)return null;try{ctx||=new (window.AudioContext||window.webkitAudioContext)();if(ctx.state==='suspended')ctx.resume().catch(()=>{});return ctx;}catch{return null;}};
@@ -364,214 +377,352 @@ function makeAudio(){
  const chime=()=>{const c=ensure();if(!c)return;for(const [i,f] of [440,554,659].entries()){const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+i*.08;o.frequency.value=f;o.type='sine';g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.075,t+.018);g.gain.exponentialRampToValueAtTime(.001,t+.32);o.connect(g).connect(c.destination);o.start(t);o.stop(t+.35);}};
  return {ensure,step:()=>thump(.057,105,.085),door:()=>thump(.13,83,.19),chime,toggle(){enabled=!enabled;if(enabled)ensure();return enabled;},close(){ctx?.close().catch(()=>{});}};
 }
+// Choose a nearby card position without letting it escape the safe viewport.
+export function positionObjectCard(x,y,w,h,viewW,viewH){
+ const pad=10,gap=28;
+ const candidates=[
+   {side:'right',left:x+gap,top:y-h/2,free:viewW-x},
+   {side:'left',left:x-gap-w,top:y-h/2,free:x},
+   {side:'above',left:x-w/2,top:y-gap-h,free:y},
+   {side:'below',left:x-w/2,top:y+gap,free:viewH-y},
+ ];
+ const fit=c=>c.side==='left'||c.side==='right'?c.free>=w+gap+pad:c.free>=h+gap+pad;
+ const c=candidates.filter(fit).sort((a,b)=>b.free-a.free)[0]||candidates.sort((a,b)=>b.free-(b.side==='left'||b.side==='right'?w:h)-a.free+(a.side==='left'||a.side==='right'?w:h))[0];
+ const left=clamp(c.left,pad,Math.max(pad,viewW-w-pad)),top=clamp(c.top,pad,Math.max(pad,viewH-h-pad));
+ const pointer=c.side==='left'||c.side==='right'?clamp(y-top,16,Math.max(16,h-16)):clamp(x-left,16,Math.max(16,w-16));
+ return {left,top,side:c.side,pointer};
+}
+export function normalizeStick(x,y,radius,deadZone=.12){
+ const r=Math.max(1,radius),length=Math.hypot(x,y),amount=clamp(length/r,0,1);
+ if(amount<=deadZone||!length)return {x:0,y:0,dx:0,dy:0};
+ const scale=(amount-deadZone)/(1-deadZone),nx=x/length,ny=y/length;
+ return {x:nx*scale,y:ny*scale,dx:nx*Math.min(r,length),dy:ny*Math.min(r,length)};
+}
 export function mountSchool3D(stage,data,handlers,session={}){
- const $=selector=>stage.querySelector(selector);
+ const outside=stage.closest('.school-world');
+ const $=selector=>outside.querySelector(selector);
  const host=$('[data-world-canvas]'),loading=$('[data-world-loading]');
  let renderer;
- try{
-  renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
- }catch(error){loading.innerHTML='<strong>3D недоступно на этом устройстве.</strong><p>Попробуй другой браузер или включи аппаратное ускорение.</p>';return ()=>{};}
+ try{renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});}
+ catch(error){
+  try{renderer=new T.WebGLRenderer({antialias:false,alpha:false,powerPreference:'default'});}
+  catch{
+   // A GPU-less browser can still complete the learning/rebuilding loop from the mission list.
+   loading.innerHTML='<img class="fallback-picture" src="/assets/school-room.webp" alt=""><strong>Этот браузер не смог открыть 3D.</strong><p class="fallback-note">Попробуй включить аппаратное ускорение. Пока можно восстанавливать школу через список задач.</p><button class="fallback-open">Открыть задачи</button>';
+   const missions=$('.play-missions'),status=loading.querySelector('.fallback-note'),open=()=>{missions.open=true;};
+   loading.querySelector('.fallback-open').addEventListener('click',open);
+   let pending=false;
+   const click=async e=>{const b=e.target.closest('[data-world-target]');if(!b||pending)return;const id=b.dataset.worldTarget,entry=data.itemsCatalog.find(x=>x.id===id);
+     if(id==='door'){if(data.room!=='library'&&!FIRST.every(x=>data.items.includes(x))){status.textContent='Дверь откроется после всех пяти улучшений.';missions.open=false;return;}}
+     else if(!entry||data.items.includes(id)||entry.cost>data.balance){status.textContent=data.items.includes(id)?'Этот предмет уже восстановлен.':'Недостаточно очков знаний.';missions.open=false;return;}
+     if(id!=='door'&&!window.confirm(entry.name+' за '+entry.cost+' очков знаний?'))return;
+     pending=true;
+     try{if(id==='door')await handlers.room(data.room==='library'?'classroom':'library');else await handlers.buy(id);}
+     catch(error){status.textContent=error.message;missions.open=false;pending=false;}
+   };
+   outside.addEventListener('click',click);return ()=>outside.removeEventListener('click',click);
+  }
+ }
  const scene=new T.Scene();scene.background=color('#c9dfd4');scene.fog=new T.Fog('#c9dfd4',22,45);
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.35;renderer.outputColorSpace=T.SRGBColorSpace;
+ const touch=window.matchMedia('(pointer:coarse)').matches;
+ const reduced=window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,touch?1.35:1.7));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.35;renderer.outputColorSpace=T.SRGBColorSpace;
  host.append(renderer.domElement);
- const hemi=new T.HemisphereLight('#fff8e9','#638377',2.2);scene.add(hemi);
- const sun=new T.DirectionalLight('#fff2d6',3);sun.position.set(6,10,3);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);sun.shadow.camera.left=-10;sun.shadow.camera.right=10;sun.shadow.camera.top=9;sun.shadow.camera.bottom=-9;sun.shadow.camera.near=.1;sun.shadow.camera.far=30;sun.shadow.bias=-.0002;sun.shadow.normalBias=.023;scene.add(sun);
+ scene.add(new T.HemisphereLight('#fff8e9','#638377',2.2));
+ const sun=new T.DirectionalLight('#fff2d6',3);sun.position.set(6,10,3);sun.castShadow=true;sun.shadow.mapSize.set(touch?1024:1536,touch?1024:1536);sun.shadow.camera.left=-10;sun.shadow.camera.right=10;sun.shadow.camera.top=9;sun.shadow.camera.bottom=-9;sun.shadow.camera.near=.1;sun.shadow.camera.far=30;sun.shadow.bias=-.0002;sun.shadow.normalBias=.023;scene.add(sun);
+ sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
  const fill=new T.DirectionalLight('#cbe8ff',1.25);fill.position.set(-5,5,-4);scene.add(fill);
  const mode=FIRST.every(id=>data.items.includes(id))&&data.room==='library'?'library':'classroom';
- const room=new Room(scene,mode,data);
- const cat=createCat(data);scene.add(cat.g);
+ const room=new Room(scene,mode,data),cat=createCat(data);scene.add(cat.g);
+ const arrival=session.transition?.to===mode;
  const saved=session.room===mode?session.position:null, spawn=mode==='classroom'?{x:-5.05,z:3.75}:{x:5.15,z:-3.9};
- const safe=saved&&!room.blocked(saved.x,saved.z)?saved:spawn;
- cat.g.position.set(safe.x,0,safe.z);cat.g.rotation.y=session.room===mode?(session.facing??0):0;
+ const safe=arrival?{x:5.23,z:-5.57}:saved&&!room.blocked(saved.x,saved.z)?saved:spawn;
+ cat.g.position.set(safe.x,0,safe.z);cat.g.rotation.y=arrival?0:session.room===mode?(session.facing??0):0;
  const camera=new T.PerspectiveCamera(65,1,.06,80);
- let yaw=session.room===mode?(session.yaw??-.55):(mode==='classroom'?-.55:2.55),pitch=session.pitch??-.06,overview=session.overview??false;
+ let yaw=arrival?Math.PI:session.room===mode?(session.yaw??-.55):(mode==='classroom'?-.55:2.55),pitch=arrival?-.04:session.pitch??-.06,overview=session.overview??false;
  let overviewYaw=session.overviewYaw??.35;
- let path=[],selected=null,near=null,walkPhase=0,lastStep=-1,frame=0,last=0,dead=false,busy=false,drag=null;
+ let path=[],selected=null,near=null,walkPhase=0,lastStep=-1,frame=0,last=0,dead=false,busy=false,drag=null,autoFocus=false,confirming=false,transiting=arrival;
+ let vx=0,vz=0,lookDX=0,lookDY=0,viewW=0,viewH=0,preTransition=null;
  const keys=new Set(),audio=makeAudio();
  if(session.muted)audio.toggle();
  const soundBtn=$('[data-world-sound]'),cameraBtn=$('[data-world-camera]'),panel=$('[data-world-interaction]'),action=$('[data-world-action]');
- const soundState=()=>{soundBtn.textContent=session.muted?'♫̸':'♪';soundBtn.title=session.muted?'Включить звук':'Выключить звук';soundBtn.setAttribute('aria-pressed',String(!session.muted));};soundState();
+ const cancelBtn=$('[data-world-cancel]'),closeBtn=$('[data-world-close]'),useBtn=$('[data-world-use]');
+ const transition=$('[data-world-transition]'),transitionTitle=$('[data-world-transition-title]');
+ const markerLayer=$('[data-world-markers]'),hint=$('[data-world-hint]');
+ const originalTip=()=>overview?'Нажми на оранжевый знак или на пол.':touch?'Джойстик — ходьба · пальцем — осмотр':'WASD — ходьба · потяни мышью, чтобы осмотреться';
+ const soundState=()=>{soundBtn.dataset.muted=String(Boolean(session.muted));soundBtn.title=session.muted?'Включить звук':'Выключить звук';soundBtn.setAttribute('aria-label',soundBtn.title);soundBtn.setAttribute('aria-pressed',String(!session.muted));};soundState();
  const targets=room.targets,done=id=>data.items.includes(id),unlocked=FIRST.every(done);
  const dependencies={'study':['board','desk'],'reading':['books'],'pc1':['media-desk'],'pc2':['media-desk'],'pc3':['media-desk']};
  const item=id=>data.itemsCatalog.find(row=>row.id===id);
- const hint=$('[data-world-hint]');
- const originalTip=()=>overview?'Нажми на пол или предмет, чтобы направить героя.':'Потяни экран, чтобы осмотреться. Нажми на светящийся предмет.';
+ const title=id=>id==='door'?(mode==='classroom'?'Дверь в кабинет 215':'Дверь в кабинет 214'):item(id)?.name||'Предмет';
+ const locked=id=>id==='door'&&mode==='classroom'&&!unlocked;
+ const projection=new T.Vector3(),forward=new T.Vector3(),delta=new T.Vector3();
+ const markerElements=new Map();
  const marker=new T.Mesh(new T.RingGeometry(.24,.33,32),new T.MeshBasicMaterial({color:'#3be29a',transparent:true,opacity:.8,side:T.DoubleSide}));marker.rotation.x=-Math.PI/2;marker.position.y=.018;marker.visible=false;scene.add(marker);
  const focusRing=new T.Mesh(new T.RingGeometry(.39,.46,40),new T.MeshBasicMaterial({color:'#ffe7a2',transparent:true,opacity:.85,side:T.DoubleSide}));focusRing.rotation.x=-Math.PI/2;focusRing.position.y=.021;focusRing.visible=false;scene.add(focusRing);
  const state=()=>{session.room=mode;session.position={x:cat.g.position.x,z:cat.g.position.z};session.facing=cat.g.rotation.y;session.yaw=yaw;session.pitch=pitch;session.overview=overview;session.overviewYaw=overviewYaw;};
- const choose=id=>{
-  const target=targets.get(id);if(!target||busy)return;
-  selected=target;
-  path=shortestPath(room,cat.g.position,target);
-  marker.visible=path.length>0;
-  if(path.length)marker.position.set(path.at(-1).x,.018,path.at(-1).z);
-  focusRing.position.set(target.x,.021,target.z);focusRing.visible=true;
-  hint.textContent='Подхожу к '+(id==='door'?'двери':'предмету')+'…';
-  showPanel(target,distance(cat.g.position,target)<1.02);
- };
+ const restoreFocus=()=>stage.focus({preventScroll:true});
+ const stopPath=()=>{path=[];marker.visible=false;autoFocus=false;vx=vz=0;};
+ const clearSelection=()=>{selected=null;confirming=false;autoFocus=false;focusRing.visible=false;panel.hidden=true;panel.dataset.positioned='false';hint.textContent=originalTip();};
+ function choose(id,approachNow=false){
+   const target=targets.get(id);if(!target||busy)return;
+   stopPath();selected=target;confirming=false;
+   focusRing.position.set(target.x,.021,target.z);focusRing.visible=true;
+   showPanel(target,distance(cat.g.position,target)<1.07);
+   hint.textContent='Выбран предмет: '+title(id);
+   if(approachNow&&!locked(id)&&!done(id))approach(target);
+ }
+ function approach(target){
+   if(busy||!target)return;
+   selected=target;confirming=false;path=smoothPath(room,cat.g.position,target);autoFocus=true;vx=vz=0;
+   marker.visible=path.length>0;
+   if(path.length)marker.position.set(path.at(-1).x,.018,path.at(-1).z);
+   hint.textContent=path.length?'Подхожу к предмету…':'Я рядом. Нажми действие.';
+   showPanel(target,distance(cat.g.position,target)<1.07);
+ }
  function showPanel(target,arrived){
-  if(!target){panel.hidden=true;return;}
-  const id=target.id,entry=item(id),door=id==='door',isDone=done(id),locked=door&&mode==='classroom'&&!unlocked;
-  panel.hidden=false;
-  $('[data-world-label]').textContent=(data.pet==='ginger'?'СБЕРКОШКА':'СБЕРКОТ')+' · '+(door?'ПЕРЕХОД':isDone?'ГОТОВО':'РЕМОНТ');
-  $('[data-world-title]').textContent=door?(mode==='classroom'?'Дверь в кабинет 215':'Дверь в кабинет 214'):entry?.name||'Предмет';
-  $('[data-world-description]').textContent=locked?'Нам нужно восстановить все пять предметов кабинета 214.':isDone?'Ура! Наш класс стал уютнее.':door?'Давай откроем дверь.':descriptions[id]||'Давай восстановим этот предмет.';
-  const dependency=(dependencies[id]||[]).find(x=>!done(x));
-  action.disabled=busy||!arrived||locked||isDone||Boolean(dependency)||(!door&&data.balance<entry.cost);
-  action.textContent=locked?'Закрыто':isDone?'Готово ✓':!arrived?'Подойди ближе':dependency?'Сначала '+(item(dependency)?.name.toLowerCase()||'предыдущий предмет'):door?'Открыть дверь':data.balance<entry.cost?'Не хватает очков':'Починить · '+entry.cost+' ★';
-  if(!arrived)action.title='Подойди к предмету';else action.title='';
+   if(!target){panel.hidden=true;return;}
+   const id=target.id,entry=item(id),door=id==='door',isDone=done(id),isLocked=locked(id);
+   panel.hidden=false;panel.dataset.target=id;
+   $('[data-world-label]').textContent=(data.pet==='ginger'?'СБЕРКОШКА':'СБЕРКОТ')+' · '+(door?'ПЕРЕХОД':isDone?'ГОТОВО':'РЕМОНТ');
+   $('[data-world-title]').textContent=title(id);
+   const dependency=(dependencies[id]||[]).find(x=>!done(x));
+   $('[data-world-description]').textContent=confirming?'Подтвердить ремонт за '+entry.cost+' очков знаний?':isLocked?'Сначала восстанови все пять предметов кабинета 214.':isDone?'Ура! Наш класс стал уютнее.':dependency?'Сначала восстановим «'+item(dependency)?.name+'».':door?'Давай откроем дверь и перейдём в следующий кабинет.':descriptions[id]||'Давай восстановим этот предмет.';
+   action.disabled=busy||isLocked||isDone||Boolean(dependency)||(!door&&arrived&&data.balance<entry.cost);
+   action.textContent=isLocked?'Пока закрыто':isDone?'Готово ✓':dependency?'Сначала другое улучшение':!arrived?(path.length?'Подхожу…':'Подойти'):door?'Открыть дверь':data.balance<entry.cost?'Не хватает очков':confirming?'Подтвердить · '+entry.cost+' ★':'Починить · '+entry.cost+' ★';
+   if(path.length&&!arrived)action.disabled=true;
+   cancelBtn.hidden=!confirming;
+ }
+ for(const target of targets.values()){
+   const el=document.createElement('button');el.type='button';el.className='play-marker';el.textContent=target.id==='door'?(locked(target.id)?'⌑':'➜'):'!';
+   el.dataset.door=String(target.id==='door');el.dataset.locked=String(locked(target.id));el.hidden=true;el.title=title(target.id);el.setAttribute('aria-label',title(target.id));
+   el.addEventListener('click',e=>{e.stopPropagation();restoreFocus();audio.ensure();choose(target.id);});
+   markerLayer.append(el);markerElements.set(target.id,el);
+ }
+ function project(point){
+   if(!viewW||!viewH)return null;
+   delta.copy(point).sub(camera.position);
+   if(delta.dot(forward)<=.07)return null;
+   projection.copy(point).project(camera);
+   if(projection.z < -1||projection.z>1||Math.abs(projection.x)>1.05||Math.abs(projection.y)>1.05)return null;
+   return {x:(projection.x+1)*viewW/2,y:(1-projection.y)*viewH/2};
+ }
+ function updateMarkers(t){
+   camera.updateMatrixWorld();camera.getWorldDirection(forward);
+   for(const target of targets.values()){
+     const el=markerElements.get(target.id),door=target.id==='door';
+     const at=project(target.point),visible=!transiting&&at&&(overview||distance(cat.g.position,target)<10.5||selected===target)&&(door||!done(target.id)||selected===target);
+     el.hidden=!visible;
+     if(visible){el.style.left=clamp(at.x,20,viewW-20)+'px';el.style.top=clamp(at.y+Math.sin(t*.0025+target.point.x)*2.5,20,viewH-20)+'px';el.dataset.selected=String(selected===target);}
+   }
+   if(!selected||panel.hidden||transiting){panel.dataset.positioned='false';return;}
+   const at=project(selected.point);
+   if(!at){panel.dataset.positioned='false';return;}
+   const w=panel.offsetWidth,h=panel.offsetHeight;
+   const placement=positionObjectCard(clamp(at.x,20,viewW-20),clamp(at.y,20,viewH-20),w,h,viewW,viewH);
+   panel.style.left=Math.round(placement.left)+'px';panel.style.top=Math.round(placement.top)+'px';panel.style.setProperty('--pointer-offset',Math.round(placement.pointer)+'px');panel.dataset.side=placement.side;panel.dataset.positioned='true';
+ }
+ const tween=(ms,fn)=>new Promise(resolve=>{
+   const begin=performance.now(),duration=reduced?Math.min(ms,140):ms;
+   const tick=t=>{if(dead){resolve(false);return;}const f=clamp((t-begin)/duration,0,1);fn(f,f*f*(3-2*f));if(f<1)requestAnimationFrame(tick);else resolve(true);};requestAnimationFrame(tick);
+ });
+ function setTransition(value,nextMode){
+   transition.dataset.active=String(value);transition.setAttribute('aria-hidden',String(!value));
+   if(nextMode)transitionTitle.textContent=nextMode==='library'?'Медиакабинет 215':'Кабинет 214';
+ }
+ async function passDoor(){
+   const next=mode==='classroom'?'library':'classroom',pos=cat.g.position;
+   preTransition={x:pos.x,z:pos.z,yaw,pitch};
+   transiting=true;stopPath();panel.hidden=true;clear();
+   hint.textContent='Открываю дверь…';audio.door();
+   const beginYaw=yaw,turn=Math.atan2(Math.sin(-yaw),Math.cos(-yaw)),beginPitch=pitch;
+   const startX=pos.x,startZ=pos.z,phaseStart=walkPhase;
+   if(!await tween(480,(_,e)=>{yaw=beginYaw+turn*e;pitch=beginPitch*(1-e);room.doorPivot.rotation.y=-e*Math.PI/2;sun.shadow.needsUpdate=true;}))return;
+   if(!await tween(820,(_,e)=>{pos.x=startX+(5.23-startX)*e;pos.z=startZ+(-6.18-startZ)*e;cat.g.rotation.y=Math.PI;walkPhase=phaseStart+e*7;sun.shadow.needsUpdate=true;}))return;
+   setTransition(true,next);if(!await tween(420,()=>{}))return;
+   session.transition={to:next,from:mode};
+   try{await handlers.room(next);}
+   catch(error){session.transition=null;room.doorPivot.rotation.y=0;pos.set(preTransition.x,0,preTransition.z);yaw=preTransition.yaw;pitch=preTransition.pitch;transiting=false;setTransition(false);throw error;}
+ }
+ async function enterRoom(){
+   busy=true;transiting=true;room.doorPivot.rotation.y=-Math.PI/2;setTransition(true,mode);
+   if(!await tween(120,()=>{}))return;
+   setTransition(false);
+   const pos=cat.g.position,phaseStart=walkPhase;
+   if(!await tween(820,(_,e)=>{pos.z=-5.57+1.62*e;pos.x=5.23;walkPhase=phaseStart+e*6;sun.shadow.needsUpdate=true;}))return;
+   audio.door();if(!await tween(440,(_,e)=>{room.doorPivot.rotation.y=-(1-e)*Math.PI/2;sun.shadow.needsUpdate=true;}))return;
+   session.transition=null;transiting=false;busy=false;hint.textContent=originalTip();state();
  }
  async function interact(){
-   if(busy)return;const target=selected||near;if(!target)return;
-   if(distance(cat.g.position,target)>1.05){choose(target.id);return;}
-   showPanel(target,true);if(action.disabled)return;
-   busy=true;action.disabled=true;
-   const id=target.id;state();
+   if(busy)return;
+   const target=selected||near||centerTarget();
+   if(!target){hint.textContent='Выбери оранжевый знак, чтобы открыть задание.';return;}
+   if(selected!==target){choose(target.id);return;}
+   const id=target.id,arrived=distance(cat.g.position,target)<1.07;
+   showPanel(target,arrived);if(action.disabled)return;
+   if(!arrived){approach(target);return;}
+   if(id!=='door'&&!confirming){confirming=true;showPanel(target,true);return;}
+   busy=true;action.disabled=true;cancelBtn.hidden=true;state();stopPath();clear();
    try{
-    if(id==='door'){
-      hint.textContent='Открываем дверь…';audio.door();
-      const start=performance.now();
-      await new Promise(resolve=>{const rotate=t=>{if(dead){resolve();return;}const f=Math.min(1,(t-start)/420);room.doorPivot.rotation.y=-f*Math.PI/2;if(f<1)requestAnimationFrame(rotate);else resolve();};requestAnimationFrame(rotate);});
-      if(dead)return;const previous=session.room;session.room=null;session.position=null;
-      try{await handlers.room(mode==='classroom'?'library':'classroom');}catch(e){session.room=previous;room.doorPivot.rotation.y=0;throw e;}
-    }else{
-      const entry=item(id);
-      // The visible action shows the exact price; the backend performs the real debit once.
-      if(!window.confirm(entry.name+' за '+entry.cost+' очков знаний?')){busy=false;showPanel(target,true);return;}
+    if(id==='door'){await passDoor();}
+    else{
       audio.chime();hint.textContent='Ремонтируем…';
       const sparks=new T.Group();scene.add(sparks);
-      const starMat=new T.MeshBasicMaterial({color:'#fff09b',transparent:true,opacity:.9});
-      for(let i=0;i<10;i++){const spark=new T.Mesh(new T.OctahedronGeometry(.075+(i%3)*.018),starMat);sparks.add(spark);}
-      const start=performance.now();
-      await new Promise(resolve=>{function animate(t){if(dead){resolve();return;}const f=Math.min(1,(t-start)/420);sparks.children.forEach((v,i)=>{const a=i/10*Math.PI*2;v.position.set(target.point.x+Math.cos(a)*f*.8,Math.min(2.8,target.point.y)+f*.45, target.point.z+Math.sin(a)*f*.8);v.rotation.set(f*4,i,f*3);});starMat.opacity=1-f;if(f<1)requestAnimationFrame(animate);else resolve();}requestAnimationFrame(animate);});
+      const starMat=new T.MeshBasicMaterial({color:'#fff09b',transparent:true,opacity:1});
+      for(let i=0;i<14;i++){const spark=new T.Mesh(new T.OctahedronGeometry(.075+(i%3)*.018),starMat);sparks.add(spark);}
+      await tween(650,(f)=>{sparks.children.forEach((v,i)=>{const a=i/14*Math.PI*2;v.position.set(target.point.x+Math.cos(a)*f*1.1,Math.min(2.8,target.point.y)+f*.65,target.point.z+Math.sin(a)*f*1.1);v.rotation.set(f*4,i,f*3);});starMat.opacity=1-f;});
       sparks.children.forEach(v=>v.geometry.dispose());starMat.dispose();scene.remove(sparks);
-      if(dead)return;await handlers.buy(id);
+      if(dead)return;session.justRepaired=id;await handlers.buy(id);
     }
-   }catch(error){hint.textContent=error.message||'Не удалось выполнить действие';busy=false;showPanel(target,true);}
+   }catch(error){hint.textContent=error.message||'Не удалось выполнить действие';busy=false;transiting=false;session.justRepaired=null;confirming=false;showPanel(target,true);}
  }
  const ray=new T.Raycaster(),pointer=new T.Vector2(),ground=new T.Plane(vec(0,1,0),0);
+ function centerTarget(){
+   ray.setFromCamera(new T.Vector2(0,0),camera);
+   const hit=ray.intersectObjects(room.pickables,false)[0];return hit?targets.get(hit.object.userData.target):null;
+ }
  function clickWorld(ev){
+   if(busy)return;
    const b=renderer.domElement.getBoundingClientRect();pointer.set((ev.clientX-b.left)/b.width*2-1,-((ev.clientY-b.top)/b.height)*2+1);ray.setFromCamera(pointer,camera);
-   const visibleBadges=[...targets.values()].filter(t=>t.badge?.visible).map(t=>t.badge);
-   const hits=ray.intersectObjects(visibleBadges,false);if(!hits.length)hits.push(...ray.intersectObjects(room.pickables,false));
+   const hits=ray.intersectObjects(room.pickables,false);
    if(hits.length){choose(hits[0].object.userData.target);return;}
+   clearSelection();stopPath();
+   // Tap-to-move is useful with the overview camera, but in first person use the analogue stick.
+   if(!overview)return;
    const point=ray.ray.intersectPlane(ground,vec());
-   if(point&&point.x>=-X&&point.x<=X&&point.z>=-Z&&point.z<=Z){selected=null;path=shortestPath(room,cat.g.position,point);if(path.length){marker.visible=true;marker.position.set(path.at(-1).x,.018,path.at(-1).z);}focusRing.visible=false;hint.textContent=originalTip();showPanel(null,false);}
+   if(point&&point.x>=-X&&point.x<=X&&point.z>=-Z&&point.z<=Z){path=smoothPath(room,cat.g.position,point);if(path.length){marker.visible=true;marker.position.set(path.at(-1).x,.018,path.at(-1).z);}hint.textContent=originalTip();}
  }
  const keyCodes=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','KeyQ','KeyR','KeyE','ShiftLeft','ShiftRight'];
  const down=e=>{
-  if(!stage.isConnected||!keyCodes.includes(e.code)||e.target.matches?.('input,textarea,select'))return;
-  // Do not steal normal page scrolling unless the 3D world has focus.
-  if(!stage.contains(document.activeElement)&&document.activeElement!==stage)return;
+  if(!stage.isConnected||!keyCodes.includes(e.code)||e.target.matches?.('input,textarea,select')||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(outside.querySelector('.play-missions')?.open&&e.target.closest?.('.play-missions'))return;
   e.preventDefault();audio.ensure();
   if(e.code==='KeyE'&&!e.repeat){interact();return;}
-  keys.add(e.code);
+  if(!busy)keys.add(e.code);
  };
- const up=e=>keys.delete(e.code),clear=()=>keys.clear();
- const resize=()=>{const {width,height}=host.getBoundingClientRect();if(width&&height){renderer.setSize(width,height,false);camera.aspect=width/height;camera.updateProjectionMatrix();}};
- const resizeObs=new ResizeObserver(resize);resizeObs.observe(host);resize();
- window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',clear);
- renderer.domElement.addEventListener('pointerdown',e=>{stage.focus({preventScroll:true});audio.ensure();drag={x:e.clientX,y:e.clientY,last:e.clientX,lastY:e.clientY,moved:false};renderer.domElement.setPointerCapture?.(e.pointerId);});
- renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>7)drag.moved=true;if(drag.moved){if(selected&&path.length===0){selected=null;focusRing.visible=false;}if(overview)overviewYaw-=(e.clientX-drag.last)*.009;else{yaw-=(e.clientX-drag.last)*.006;pitch=clamp(pitch-(e.clientY-drag.lastY)*.005,-1.05,.86);}drag.last=e.clientX;drag.lastY=e.clientY;}});
- renderer.domElement.addEventListener('pointerup',e=>{if(drag&&!drag.moved)clickWorld(e);drag=null;});
- renderer.domElement.addEventListener('pointercancel',()=>{drag=null;});
- for(const button of stage.querySelectorAll('[data-world-key]')){
-  const code=button.dataset.worldKey;
-  button.addEventListener('pointerdown',e=>{e.preventDefault();stage.focus({preventScroll:true});audio.ensure();keys.add(code);button.setPointerCapture?.(e.pointerId);});
-  for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,()=>keys.delete(code));
+ const up=e=>keys.delete(e.code);
+ let stick={x:0,y:0},stickId=null;
+ const joystick=$('[data-world-joystick]'),track=joystick.querySelector('.play-joystick-track'),knob=$('[data-world-knob]');
+ function resetStick(){stickId=null;stick={x:0,y:0};joystick.dataset.active='false';knob.style.setProperty('--joy-x','0px');knob.style.setProperty('--joy-y','0px');}
+ function clear(){keys.clear();resetStick();drag=null;lookDX=lookDY=0;}
+ function stickMove(e){
+   if(e.pointerId!==stickId||busy)return;
+   const b=track.getBoundingClientRect(),r=b.width*.34,v=normalizeStick(e.clientX-b.left-b.width/2,e.clientY-b.top-b.height/2,r);
+   stick={x:v.x,y:v.y};knob.style.setProperty('--joy-x',v.dx+'px');knob.style.setProperty('--joy-y',v.dy+'px');
  }
+ joystick.addEventListener('pointerdown',e=>{if(busy||stickId!==null)return;e.preventDefault();restoreFocus();audio.ensure();stickId=e.pointerId;joystick.dataset.active='true';joystick.setPointerCapture?.(e.pointerId);stickMove(e);});
+ joystick.addEventListener('pointermove',stickMove);
+ for(const name of ['pointerup','pointercancel','lostpointercapture'])joystick.addEventListener(name,e=>{if(e.pointerId===stickId)resetStick();});
+ const resize=()=>{const {width,height}=host.getBoundingClientRect();if(width&&height){viewW=width;viewH=height;renderer.setSize(width,height,false);camera.aspect=width/height;camera.fov=overview?49:(camera.aspect<.8?77:65);camera.updateProjectionMatrix();}};
+ const resizeObs=new ResizeObserver(resize);resizeObs.observe(host);resize();
+ window.addEventListener('keydown',down);window.addEventListener('keyup',up);window.addEventListener('blur',clear);document.addEventListener('visibilitychange',clear);
+ renderer.domElement.addEventListener('pointerdown',e=>{if(busy||drag||e.button>0)return;restoreFocus();audio.ensure();drag={id:e.pointerId,x:e.clientX,y:e.clientY,last:e.clientX,lastY:e.clientY,moved:false};renderer.domElement.setPointerCapture?.(e.pointerId);});
+ renderer.domElement.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId||busy)return;if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5)drag.moved=true;if(drag.moved){autoFocus=false;lookDX+=(e.clientX-drag.last)*(touch?.007:.005);lookDY+=(e.clientY-drag.lastY)*(touch?.006:.0045);drag.last=e.clientX;drag.lastY=e.clientY;}});
+ const endDrag=(e,click)=>{if(!drag||drag.id!==e.pointerId)return;if(click&&!drag.moved)clickWorld(e);drag=null;};
+ renderer.domElement.addEventListener('pointerup',e=>endDrag(e,true));renderer.domElement.addEventListener('pointercancel',e=>endDrag(e,false));renderer.domElement.addEventListener('lostpointercapture',e=>endDrag(e,false));
  soundBtn.addEventListener('click',()=>{session.muted=!audio.toggle();soundState();});
  const cameraMode=()=>{
    stage.dataset.perspective=overview?'overview':'first';
-   cameraBtn.innerHTML=overview?'◉ <span>Глазами</span>':'▧ <span>Сверху</span>';
-   cameraBtn.title=overview?'Вид глазами героя':'Вид сверху';
-   cameraBtn.setAttribute('aria-label',cameraBtn.title);
-   cameraBtn.setAttribute('aria-pressed',String(overview));
-   $('[data-world-perspective]').textContent=overview?'Вид сверху':'Моими глазами';
-   hint.textContent=originalTip();
-   camera.fov=overview?49:65;camera.updateProjectionMatrix();
+   cameraBtn.querySelector('span').textContent=overview?'Глазами':'Сверху';
+   cameraBtn.title=overview?'Вид глазами героя':'Вид сверху';cameraBtn.setAttribute('aria-label',cameraBtn.title);cameraBtn.setAttribute('aria-pressed',String(overview));
+   $('[data-world-perspective]').textContent=overview?'Вид сверху':'Моими глазами';hint.textContent=originalTip();resize();sun.shadow.needsUpdate=true;
  };
- cameraMode();cameraBtn.addEventListener('click',()=>{overview=!overview;cameraMode();stage.focus({preventScroll:true});});
+ cameraMode();cameraBtn.addEventListener('click',()=>{if(busy)return;overview=!overview;autoFocus=false;cameraMode();restoreFocus();});
  const fullBtn=$('[data-world-fullscreen]');
- const fullState=()=>{
-   stage.dataset.expanded=String(Boolean(session.expanded));document.documentElement.classList.toggle('school-expanded',Boolean(session.expanded));
-   fullBtn.textContent=session.expanded?'↙':'⛶';fullBtn.title=session.expanded?'Свернуть (Esc)':'На весь экран';fullBtn.setAttribute('aria-label',fullBtn.title);fullBtn.setAttribute('aria-pressed',String(Boolean(session.expanded)));
- };
- const leaveFull=()=>{session.expanded=false;fullState();if(document.fullscreenElement===document.documentElement)document.exitFullscreen?.().catch(()=>{});};
- const fullscreenChanged=()=>{if(!document.fullscreenElement&&session.nativeFullscreen){session.nativeFullscreen=false;session.expanded=false;fullState();}else if(document.fullscreenElement===document.documentElement&&session.expanded){session.nativeFullscreen=true;}};
- const fullEscape=e=>{if(e.key==='Escape'&&session.expanded&&!document.fullscreenElement)leaveFull();};
- document.addEventListener('fullscreenchange',fullscreenChanged);window.addEventListener('keydown',fullEscape);
- fullState();fullBtn.addEventListener('click',()=>{
-   if(session.expanded){leaveFull();return;}
-   session.expanded=true;fullState();stage.focus({preventScroll:true});
-   if(document.documentElement.requestFullscreen&&!document.fullscreenElement)document.documentElement.requestFullscreen().catch(()=>{});
- });
- action.addEventListener('click',interact);
- const outside=stage.closest('.school-world');
- const listClick=e=>{const button=e.target.closest('[data-world-target]');if(!button)return;stage.focus({preventScroll:true});audio.ensure();choose(button.dataset.worldTarget);const journal=stage.querySelector('.world-journal');if(journal)journal.open=false;if(!session.expanded)stage.scrollIntoView({block:'center',behavior:'smooth'});};
+ const fullState=()=>{const active=document.fullscreenElement===document.documentElement;session.nativeFullscreen=active;document.documentElement.classList.toggle('school-expanded',active);fullBtn.title=active?'Выйти из полноэкранного режима':'На весь экран';fullBtn.setAttribute('aria-label',fullBtn.title);fullBtn.setAttribute('aria-pressed',String(active));};
+ document.addEventListener('fullscreenchange',fullState);fullState();
+ fullBtn.addEventListener('click',async()=>{if(document.fullscreenElement===document.documentElement){await document.exitFullscreen?.();}else if(document.documentElement.requestFullscreen){try{await document.documentElement.requestFullscreen();}catch{hint.textContent='Игра уже занимает весь экран страницы.';}}else{hint.textContent='Игра уже занимает весь экран страницы.';}fullState();restoreFocus();});
+ action.addEventListener('click',interact);useBtn.addEventListener('click',()=>{restoreFocus();audio.ensure();interact();});
+ closeBtn.addEventListener('click',()=>{if(!busy){clearSelection();stopPath();restoreFocus();}});
+ cancelBtn.addEventListener('click',()=>{if(!busy&&selected){confirming=false;showPanel(selected,distance(cat.g.position,selected)<1.07);}});
+ const listClick=e=>{const button=e.target.closest('[data-world-target]');if(!button)return;restoreFocus();audio.ensure();choose(button.dataset.worldTarget,true);const journal=$('.play-missions');if(journal)journal.open=false;};
  outside.addEventListener('click',listClick);
+ const mission=$('.play-missions');mission?.addEventListener('toggle',()=>{if(mission.open)clear();});
+ const fullEscape=e=>{if(e.key==='Escape'){if(mission?.open){mission.open=false;return;}if(!busy&&selected){clearSelection();stopPath();}}};
+ window.addEventListener('keydown',fullEscape);
+ let uiSignature='',shadowTick=0,stuckTime=0;
  function update(t){
   if(dead)return;
   if(!stage.isConnected){cleanup();return;}
-  let dt=last?Math.min(.09,(t-last)/1000):.016;last=t;
-  const turn=((keys.has('KeyQ')?1:0)-(keys.has('KeyR')?1:0))*dt*1.35;if(overview)overviewYaw+=turn;else yaw+=turn;
-  let sx=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0),sz=(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||keys.has('ArrowUp')?1:0);
-  let dx=0,dz=0;
-  const speed=keys.has('ShiftLeft')||keys.has('ShiftRight')?3.9:2.75;
-  if(!busy&&(sx||sz)){
-   path=[];marker.visible=false;selected=null;focusRing.visible=false;
-   const norm=Math.hypot(sx,sz);sx/=norm;sz/=norm;
-   const angle=overview?overviewYaw:yaw;dx=(Math.cos(angle)*sx+Math.sin(angle)*sz)*speed*dt;dz=(-Math.sin(angle)*sx+Math.cos(angle)*sz)*speed*dt;
-  }else if(!busy&&path.length){
-   const target=path[0],x=target.x-cat.g.position.x,z=target.z-cat.g.position.z,len=Math.hypot(x,z);
-   if(len<.10){path.shift();if(!path.length){marker.visible=false;hint.textContent=selected?'Можно взаимодействовать: E или кнопка.':originalTip();}}
-   else{const factor=Math.min(1,speed*dt/len);dx=x*factor;dz=z*factor;if(!overview&&!drag){const desired=Math.atan2(-x,-z),diff=Math.atan2(Math.sin(desired-yaw),Math.cos(desired-yaw));yaw+=diff*Math.min(1,dt*4);}}
-  }
+  const dt=last?Math.min(.09,(t-last)/1000):.016;last=t;
   const pos=cat.g.position,ox=pos.x,oz=pos.z;
-  if(!room.blocked(pos.x+dx,pos.z))pos.x+=dx;
-  if(!room.blocked(pos.x,pos.z+dz))pos.z+=dz;
+  let sx=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+stick.x,sz=(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||keys.has('ArrowUp')?1:0)+stick.y;
+  const input=Math.hypot(sx,sz);if(input>1){sx/=input;sz/=input;}
+  const turn=((keys.has('KeyQ')?1:0)-(keys.has('KeyR')?1:0))*dt*1.55;
+  const easing=1-Math.exp(-dt*21),lx=lookDX*easing,ly=lookDY*easing;lookDX-=lx;lookDY-=ly;
+  if(!transiting){if(overview)overviewYaw+=turn-lx;else{yaw+=turn-lx;pitch=clamp(pitch-ly,-1.03,.82);}}
+  if(turn)autoFocus=false;
+  let dx=0,dz=0,following=false;
+  const speed=keys.has('ShiftLeft')||keys.has('ShiftRight')?3.9:2.85;
+  if(!busy&&input>.015){
+   if(path.length){path=[];marker.visible=false;autoFocus=false;}if(confirming)confirming=false;
+   const angle=overview?overviewYaw:yaw,vtx=(Math.cos(angle)*sx+Math.sin(angle)*sz)*speed,vtz=(-Math.sin(angle)*sx+Math.cos(angle)*sz)*speed;
+   const smooth=1-Math.exp(-dt*13);vx+=(vtx-vx)*smooth;vz+=(vtz-vz)*smooth;dx=vx*dt;dz=vz*dt;
+  }else if(!busy&&path.length){
+   following=true;vx=vz=0;
+   const target=path[0],x=target.x-pos.x,z=target.z-pos.z,len=Math.hypot(x,z);
+   if(len<.026){path.shift();if(!path.length){marker.visible=false;hint.textContent=selected?'Я рядом. Можно выполнить действие.':originalTip();}}
+   else{const factor=Math.min(1,speed*dt/len);dx=x*factor;dz=z*factor;if(!overview&&autoFocus&&!drag){const desired=Math.atan2(-x,-z),diff=Math.atan2(Math.sin(desired-yaw),Math.cos(desired-yaw));yaw+=diff*Math.min(1,dt*4.5);}}
+  }else if(!busy){const friction=Math.exp(-dt*19);vx*=friction;vz*=friction;dx=vx*dt;dz=vz*dt;}
+  if(!transiting){
+   // Small collision substeps keep corners solid even on slower phones.
+   const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.065));
+   for(let i=0;i<count;i++){
+    const stepX=dx/count,stepZ=dz/count;
+    if(!room.blocked(pos.x+stepX,pos.z+stepZ)){pos.x+=stepX;pos.z+=stepZ;}
+    else{if(!room.blocked(pos.x+stepX,pos.z))pos.x+=stepX;else vx=0;if(!room.blocked(pos.x,pos.z+stepZ))pos.z+=stepZ;else vz=0;}
+   }
+  }
   const moved=Math.hypot(pos.x-ox,pos.z-oz)>.001;
+  if(following&&!moved&&Math.hypot(dx,dz)>.005){
+    stuckTime+=dt;
+    if(stuckTime>.6){stopPath();stuckTime=0;hint.textContent='Подойди ближе с помощью джойстика.';}
+  }else stuckTime=0;
   if(moved){
-   const facing=Math.atan2(pos.x-ox,pos.z-oz);
-   let diff=((facing-cat.g.rotation.y+Math.PI*3)%(Math.PI*2))-Math.PI;
+   const facing=Math.atan2(pos.x-ox,pos.z-oz),diff=Math.atan2(Math.sin(facing-cat.g.rotation.y),Math.cos(facing-cat.g.rotation.y));
    cat.g.rotation.y+=diff*Math.min(1,dt*13);
    walkPhase+=dt*(speed===3.9?12:9.5);
    const step=Math.floor(walkPhase/Math.PI);if(step!==lastStep){lastStep=step;audio.step();}
   }
-  const swing=moved?Math.sin(walkPhase)*.47:0;
+  if(transiting){const step=Math.floor(walkPhase/Math.PI);if(step!==lastStep){lastStep=step;audio.step();}}
+  const swing=(moved||transiting)?Math.sin(walkPhase)*.47:0;
   cat.legs[0].rotation.x+=(swing-cat.legs[0].rotation.x)*Math.min(1,dt*14);
   cat.legs[1].rotation.x+=(-swing-cat.legs[1].rotation.x)*Math.min(1,dt*14);
   cat.arms[0].rotation.x+=(-swing*.75-cat.arms[0].rotation.x)*Math.min(1,dt*14);
   cat.arms[1].rotation.x+=(swing*.75-cat.arms[1].rotation.x)*Math.min(1,dt*14);
-  cat.torso.position.y=moved?Math.abs(Math.sin(walkPhase))*.045:Math.sin(t*.002)*.007;
-  cat.tailPivot.rotation.y=Math.sin(t*.003)*.28;
-  let closest=null;for(const target of targets.values()){const d=distance(pos,target);if(d<1.10&&(!closest||d<distance(pos,closest)))closest=target;if(target.badge){target.badge.visible=(overview||distance(pos,target)<8.6||target===selected)&&(!done(target.id)||target===selected);target.badge.position.y=target.point.y+Math.sin(t*.003+target.point.x)*.065;}}
-  if(!busy){
-   const target=selected||closest,arrived=target&&distance(pos,target)<1.10;
-   if(target?.id!==near?.id||Boolean(arrived)!==Boolean(near?.arrived)){near=target?{...target,arrived}:null;showPanel(target,arrived);}
-   if(arrived&&selected&&path.length===0){hint.textContent='Я рядом! Нажми E или «Починить».';if(!overview&&!drag&&!turn){const desired=Math.atan2(pos.x-selected.point.x,pos.z-selected.point.z);yaw+=Math.atan2(Math.sin(desired-yaw),Math.cos(desired-yaw))*Math.min(1,dt*3);pitch+=(Math.atan2(selected.point.y-1.42,Math.max(.5,distance(pos,selected.point)))-pitch)*Math.min(1,dt*3);}}
+  cat.torso.position.y=moved?Math.abs(Math.sin(walkPhase))*.045:Math.sin(t*.002)*.007;cat.tailPivot.rotation.y=Math.sin(t*.003)*.28;
+  near=null;for(const target of targets.values()){const d=distance(pos,target);if(d<1.12&&(!near||d<distance(pos,near)))near=target;}
+  if(!busy&&selected){
+   const arrived=distance(pos,selected)<1.07,signature=selected.id+':'+arrived+':'+path.length+':'+confirming;
+   if(signature!==uiSignature){uiSignature=signature;showPanel(selected,arrived);}
+   if(arrived&&autoFocus&&!path.length&&!overview&&!drag&&!turn){
+     const desired=Math.atan2(pos.x-selected.point.x,pos.z-selected.point.z);yaw+=Math.atan2(Math.sin(desired-yaw),Math.cos(desired-yaw))*Math.min(1,dt*3.5);
+     const desiredPitch=clamp(Math.atan2(selected.point.y-1.42,Math.max(.5,distance(pos,selected.point))),-.58,.66);pitch+=(desiredPitch-pitch)*Math.min(1,dt*3.5);
+   }
   }
-  room.setView(overview,overviewYaw);
-  cat.g.visible=overview;
+  useBtn.dataset.ready=String(Boolean(!busy&&(selected||near)));useBtn.disabled=busy;
+  room.setView(overview,overviewYaw);cat.g.visible=overview;
   if(overview){
-    cat.head.rotation.x=-.24; // the mascot looks up toward the overview camera
-    const scale=Math.max(1,1.1/camera.aspect);
-    const focus=vec(0,.37,0),height=13.8*scale,dist=9.9*scale;
-    camera.position.set(focus.x+Math.sin(overviewYaw)*dist,focus.y+height,focus.z+Math.cos(overviewYaw)*dist);
-    camera.lookAt(focus.x,focus.y,focus.z);
+    cat.head.rotation.x=-.24;
+    const scale=Math.max(1,1.10/camera.aspect),focus=vec(0,.37,0),height=13.8*scale,dist=9.9*scale;
+    camera.position.set(focus.x+Math.sin(overviewYaw)*dist,focus.y+height,focus.z+Math.cos(overviewYaw)*dist);camera.lookAt(focus.x,focus.y,focus.z);
   }else{
-    const eyeHeight=1.42+(moved?Math.sin(walkPhase*2)*.012:0);
-    camera.position.set(pos.x,eyeHeight,pos.z);
-    const cp=Math.cos(pitch);camera.lookAt(pos.x-Math.sin(yaw)*cp,eyeHeight+Math.sin(pitch),pos.z-Math.cos(yaw)*cp);
+    const eyeHeight=1.42+(!reduced&&(moved||transiting)?Math.sin(walkPhase*2)*.018:0);camera.position.set(pos.x,eyeHeight,pos.z);const cp=Math.cos(pitch);camera.lookAt(pos.x-Math.sin(yaw)*cp,eyeHeight+Math.sin(pitch),pos.z-Math.cos(yaw)*cp);
   }
-  state();renderer.render(scene,camera);frame=requestAnimationFrame(update);
+  // Update moving-character shadows at a lower rate to keep touch controls responsive.
+  if((overview&&moved||transiting)&&t-shadowTick>70){sun.shadow.needsUpdate=true;shadowTick=t;}
+  if(!transiting)state();renderer.render(scene,camera);updateMarkers(t);frame=requestAnimationFrame(update);
  }
  function cleanup(){
-   if(dead)return;dead=true;cancelAnimationFrame(frame);resizeObs.disconnect();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',clear);outside.removeEventListener('click',listClick);document.removeEventListener('fullscreenchange',fullscreenChanged);window.removeEventListener('keydown',fullEscape);audio.close();
+   if(dead)return;dead=true;cancelAnimationFrame(frame);resizeObs.disconnect();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',clear);document.removeEventListener('visibilitychange',clear);outside.removeEventListener('click',listClick);document.removeEventListener('fullscreenchange',fullState);window.removeEventListener('keydown',fullEscape);audio.close();
    const mats=new Set(),geos=new Set(),textures=new Set();
    scene.traverse(obj=>{if(obj.geometry)geos.add(obj.geometry);if(obj.material)for(const m of Array.isArray(obj.material)?obj.material:[obj.material]){mats.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v);}});
    geos.forEach(g=>g.dispose());textures.forEach(t=>t.dispose());mats.forEach(m=>m.dispose());renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();
  }
- loading.hidden=true;stage.dataset.ready='true';update(performance.now());
+ loading.hidden=true;stage.dataset.ready='true';
+ if(arrival){setTransition(true,mode);busy=true;room.doorPivot.rotation.y=-Math.PI/2;}
+ else if(session.justRepaired){hint.textContent='Готово! '+title(session.justRepaired)+' восстановлено.';session.justRepaired=null;}
+ else hint.textContent=originalTip();
+ update(performance.now());if(arrival)enterRoom();
  return cleanup;
 }
