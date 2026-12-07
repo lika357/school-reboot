@@ -150,3 +150,32 @@ form{display:grid;gap:.75rem;margin-top:.8rem}form button{justify-self:start}lab
 }
 @media(prefers-reduced-motion:reduce){.workspace aside button,.workspace .matrix-cell{transition:none}}
 .workspace aside .mark{width:37px;height:37px;background:transparent}.workspace aside .mark svg{display:block;width:100%;height:100%}
+/* Dashboard surfaces and motion */
+.workspace{--journal-line:#d8e9df;grid-template-columns:224px minmax(0,1fr);background:radial-gradient(ellipse at 94% 0%,#d7f9ea 0,transparent 58%),#f7faf8}
+.workspace aside{isolation:isolate;padding-top:1.55rem;background:radial-gradient(ellipse at 12% 100%,#158c61,transparent 48%),linear-gradient(170deg,#007453,#00543e 55%,#063b32)}
+.workspace aside::after{content:"";position:absolute;z-index:-1;inset:auto -12% 0 -12%;height:28%;border-radius:55% 60% 0 0;background:linear-gradient(135deg,#62f3b26e,#2ddd9118);transform:rotate(-12deg);pointer-events:none}
+.workspace aside .brand{font-size:1.02rem}
+.workspace aside .brand span:not(.mark){color:#e5fff2}
+.workspace aside .mark{filter:drop-shadow(0 0 8px #29fcbf78)}
+.workspace aside button.active{background:linear-gradient(108deg,#dcffea,#b7fbd9);border-color:#b9ffda;box-shadow:0 0 16px #75ffb46b,inset 0 0 12px #fff8}
+.workspace aside button svg{transition:transform .2s ease}
+.workspace aside button:hover svg{transform:translateY(-2px)}
+.workspace-mascots{animation:journal-rise .55s .12s both}
+.workspace-mascots img{filter:drop-shadow(0 0 15px #8effc87a)}
+.workspace .workbody>header{padding-block:1.05rem;box-shadow:0 5px 16px #12563d0a}
+.workspace .workbody h1{font-size:clamp(1.7rem,3.8vw,2.25rem)}
+.workspace .profile select{background:#e2faec;border-color:#a6eac5;color:#005a3e;border-radius:20px;padding-block:.42rem}
+.workspace .profile-avatar{box-shadow:0 0 16px #64f3ac54}
+.workspace .content{padding-top:1.15rem;gap:.85rem}
+.workspace .panel{border-radius:17px;padding:clamp(.85rem,2vw,1.3rem);box-shadow:0 4px 14px #12563d0a,0 1px 3px #12563d10;animation:journal-rise .32s ease-out both}
+.workspace .panel:nth-child(2){animation-delay:.045s}
+.workspace .journal-head{padding-bottom:.65rem;border-bottom:1px solid #e8f3ed}
+.workspace .matrix-cell{min-height:54px}
+.workspace .matrix-cell:hover{box-shadow:0 0 0 2px #14a86e77,0 0 18px #42f3ae63}
+.workspace .grade-excellent{background:linear-gradient(135deg,#d9fae7,#b2f6d2)}
+.workspace button:not(.secondary):not(.matrix-cell):not([data-page]){background:linear-gradient(110deg,#00935e,#006449);box-shadow:0 3px 14px #11ca8a3d;transition:box-shadow .2s,filter .2s}
+.workspace button:not(.secondary):not(.matrix-cell):not([data-page]):hover{box-shadow:0 4px 18px #19e69e70;filter:brightness(1.07)}
+.workspace .class-grid article{border:1px solid #d5efdf;background:linear-gradient(135deg,#f3fcf7,#dcf8e9)}
+@keyframes journal-rise{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:780px){.workspace{grid-template-columns:minmax(0,1fr)}.workspace aside{padding-top:.95rem}}
+@media(prefers-reduced-motion:reduce){.workspace *,.workspace *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
