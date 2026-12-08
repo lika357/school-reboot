@@ -8,10 +8,45 @@ function diagnostic(message) {
   return Object.assign(new Error(message), { gigachatHint: message });
 }
 
+// Signed application-level transport for a separately hosted Node.js GigaChat service.
+// TLS is verified at both hops; no API credential or general-purpose URL is forwarded.
+export async function gigaRelaySignature(key, operation, timestamp, nonce, body) {
+  const encoder=new TextEncoder();
+  const material=await crypto.subtle.importKey('raw',encoder.encode(key.trim()),'HKDF',false,['deriveKey']);
+  const signingKey=await crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:encoder.encode('school-reboot-gigachat-relay-v1'),info:encoder.encode('request-signature')},material,{name:'HMAC',hash:'SHA-256',length:256},false,['sign']);
+  const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(body)));
+  const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+  return hex(new Uint8Array(await crypto.subtle.sign('HMAC',signingKey,encoder.encode(['v1',operation,timestamp,nonce,hex(hash)].join('\n')))));
+}
+async function gigaRelayCall(env,operation,input) {
+  const key=env.GIGACHAT_AUTH_KEY?.trim();
+  if(!key)throw diagnostic('GigaChat не настроен. Нужен серверный ключ авторизации.');
+  let base;
+  try {base=new URL(env.GIGACHAT_RELAY_URL);if(base.protocol!=='https:'||base.username||base.password||base.search||base.hash||base.pathname!=='/'||base.port)throw Error();}
+  catch {throw diagnostic('GigaChat · адрес сервиса не настроен.');}
+  const timestamp=String(Date.now()),nonce=crypto.randomUUID(),body=JSON.stringify(input);
+  const signature=await gigaRelaySignature(key,operation,timestamp,nonce,body);
+  let response;
+  try {response=await fetch(new URL('/giga/'+operation,base).href,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-School-Time':timestamp,'X-School-Nonce':nonce,'X-School-Signature':signature},body,redirect:'manual',signal:AbortSignal.timeout(100000)});}
+  catch(error) {
+    // Never log headers, bodies, credentials or URLs.
+    console.error('GigaChat relay fetch failed:',error?.name||'Error');
+    throw diagnostic('GigaChat · сервис недоступен. Проверьте подключение шлюза.');
+  }
+  if(response.status>=300&&response.status<400)throw diagnostic('GigaChat · перенаправление сервиса запрещено.');
+  let result;
+  try {result=await response.json();}catch {throw diagnostic('GigaChat · сервис вернул непредвиденный ответ (HTTP '+response.status+').');}
+  if(!response.ok||result?.ok!==true) {
+    if(response.status===401)throw diagnostic('GigaChat · ключ сервиса не совпадает с секретом сайта.');
+    throw diagnostic(typeof result?.error==='string'&&result.error.startsWith('GigaChat')?result.error.slice(0,350):'GigaChat · сервер вернул HTTP '+response.status+'.');
+  }
+  return result.data;
+}
+
 async function request(stage, url, options) {
   let response;
   try {
-    response = await fetch(url, {...options,redirect:'error',signal:AbortSignal.timeout(25000)});
+    response = await fetch(url, {...options,redirect:'manual',signal:AbortSignal.timeout(25000)});
   } catch (error) {
     const code = error.cause?.code;
     const hint = ['SELF_SIGNED_CERT_IN_CHAIN','UNABLE_TO_GET_ISSUER_CERT_LOCALLY','UNABLE_TO_VERIFY_LEAF_SIGNATURE'].includes(code)
@@ -45,6 +80,7 @@ async function tokenFor(env) {
 }
 
 export async function gigachatReview(work, env) {
+  if(env.GIGACHAT_RELAY_URL)return gigaRelayCall(env,'review',{photo:work.photo,task_photo:work.task_photo||null,task:work.task||'',criteria:work.criteria||''});
   const headers = {Authorization:'Bearer '+await tokenFor(env),Accept:'application/json'};
   const uploaded = [];
   const upload = async (data, name) => {
@@ -75,11 +111,12 @@ export async function gigachatReview(work, env) {
     if (!Array.isArray(data.findings)) throw diagnostic('GigaChat · Разбор фото — в ответе нет списка замечаний.');
     return data.findings;
   } finally {
-    await Promise.all([...new Set(uploaded)].map(id=>fetch(apiUrl+'/files/'+encodeURIComponent(id)+'/delete',{method:'POST',headers,redirect:'error',signal:AbortSignal.timeout(6000)}).catch(()=>{})));
+    await Promise.all([...new Set(uploaded)].map(id=>fetch(apiUrl+'/files/'+encodeURIComponent(id)+'/delete',{method:'POST',headers,redirect:'manual',signal:AbortSignal.timeout(6000)}).catch(()=>{})));
   }
 }
 
 export async function gigachatHomework(input,env) {
+  if(env.GIGACHAT_RELAY_URL)return gigaRelayCall(env,'homework',{topic:input.topic,subject:input.subject,group:input.group,count:input.count,difficulty:input.difficulty});
   if(!env.GIGACHAT_AUTH_KEY?.trim())throw diagnostic('GigaChat не настроен. Для алгебры можно использовать проверенный банк.');
   const result=await request('Генерация ДЗ',apiUrl+'/chat/completions',{
     method:'POST',headers:{Authorization:'Bearer '+await tokenFor(env),Accept:'application/json','Content-Type':'application/json'},
@@ -94,6 +131,7 @@ export async function gigachatHomework(input,env) {
 }
 
 export async function gigachatCase(input,env) {
+  if(env.GIGACHAT_RELAY_URL)return gigaRelayCall(env,'case',{topic:input.topic,group:input.group});
   if(!env.GIGACHAT_AUTH_KEY?.trim())throw diagnostic('Для новой темы нужен серверный ключ GigaChat. Готовые темы остаются доступны.');
   const result=await request('Генерация текста',apiUrl+'/chat/completions',{
     method:'POST',headers:{Authorization:'Bearer '+await tokenFor(env),Accept:'application/json','Content-Type':'application/json'},
@@ -108,6 +146,7 @@ export async function gigachatCase(input,env) {
 }
 
 export async function gigachatStatus(env){
+  if(env.GIGACHAT_RELAY_URL)return gigaRelayCall(env,'status',{});
   if(!env.GIGACHAT_AUTH_KEY?.trim())return {configured:false,reachable:false,modelAvailable:false};
   const result=await request('Список моделей',apiUrl+'/models',{method:'GET',headers:{Authorization:'Bearer '+await tokenFor(env),Accept:'application/json'}});
   const model=env.GIGACHAT_MODEL||'GigaChat-2-Max';

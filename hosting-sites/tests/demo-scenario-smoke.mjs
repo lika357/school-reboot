@@ -58,6 +58,25 @@ try{
  const pendingDetail=await teacher('works/'+pending.id+'?scope='+t.id);
  assert.equal(pendingDetail.catalog_id,'work-09');assert.equal(pendingDetail.findings.length,0);
  await teacher('works/'+pending.id+'/analyze?scope='+t.id,{},503);
+ // A real GigaChat-enabled server must send the referenced JPEG even if D1 stores no bytes.
+ env.GIGACHAT_ENABLED='true';
+ let sentSeedPhoto=false;
+ globalThis.fetch=async (url,options)=>{
+   const path=new URL(url).pathname;
+   if(path.endsWith('/oauth'))return Response.json({access_token:'fake',expires_at:Math.floor(Date.now()/1000)+1800});
+   if(path==='/v1/files'){
+     assert.equal(Buffer.from(await options.body.get('file').arrayBuffer()).toString('base64'),(await readFile('public/assets/demo-works/work-09.jpg')).toString('base64'));
+     sentSeedPhoto=true;return Response.json({id:'simulated-jpeg'});
+   }
+   if(path==='/v1/chat/completions')return Response.json({choices:[{message:{content:JSON.stringify({findings:[{task:'1',kind:'error',skill:'Минус перед скобками',comment:'Исправь знак',box:null}]})}}]});
+   if(path==='/v1/files/simulated-jpeg/delete')return Response.json({deleted:true});
+   throw Error('Unexpected mocked path');
+ };
+ await teacher('works/'+pending.id+'/analyze?scope='+t.id,{},400);
+ await teacher('works/'+pending.id+'/analyze?scope='+t.id,{confirmPrivacy:true});
+ assert.ok(sentSeedPhoto);assert.equal((await teacher('works/'+pending.id+'?scope='+t.id)).model,'gigachat');
+ delete env.GIGACHAT_ENABLED;
+ globalThis.fetch=()=>{throw Error('Live AI must not run in bank mode');};
  const manual=demoWorkEntries.find(e=>e.id==='work-09');
  await teacher('works/'+pending.id+'/publish?scope='+t.id,{confirm:true,value:manual.value,findings:manual.findings});
  assert.equal((await teacher(stats)).reviewedWorks,9);

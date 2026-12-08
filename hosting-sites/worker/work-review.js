@@ -179,12 +179,15 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
       await save({...row,status:'draft',findings:structuredClone(entry.findings),model:'catalog',suggested_value:entry.value},row);
       return {data:{id:row.id}};
     }
-    check(!row.example&&mode==='gigachat'&&row.photo,503,'Используйте ИИ на устройстве или ручную проверку.');
+    // The seeded fictional worksheets retain an asset reference rather than storing JPEG bytes in D1.
+    const referenced=demo&&demoWorkEntries.some(e=>e.id===row.catalog_id)?catalogAssets[catalogUrl(row.catalog_id)]:null;
+    const image=full.photo||(referenced?.mime==='image/jpeg'&&referenced.base64?referenced.body:null);
+    check(!row.example&&mode==='gigachat'&&image,503,'Используйте ИИ на устройстве или ручную проверку.');
     check(input.confirmPrivacy===true,400,'Подтвердите, что фото и условие не содержат личных данных перед отправкой в GigaChat');
     if (reserveAI) await reserveAI();
     let findings;
     try {
-      findings = workFindings(await gigachatReview(expanded(row),env));
+      findings = workFindings(await gigachatReview({...full,photo:image},env));
     } catch (error) {
       check(false,502,error.gigachatHint || 'GigaChat не вернул разбор. Можно повторить запрос или проверить вручную.');
     }

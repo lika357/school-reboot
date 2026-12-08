@@ -7,7 +7,7 @@ const calls=[];let fail=false,failAnswerUpload=false;
 const fake={GIGACHAT_AUTH_KEY:'FAKE_TEST_KEY_NOT_REAL',GIGACHAT_SCOPE:'GIGACHAT_API_PERS',GIGACHAT_MODEL:'GigaChat-2-Max'};
 const result=body=>Response.json(body);
 globalThis.fetch=async (url,options)=>{
- const request=new URL(url); calls.push({url,options});
+ const request=new URL(url); calls.push({url,options});assert.equal(options.redirect,'manual');
  if(request.pathname.endsWith('/oauth')){
    assert.equal(options.headers.Authorization,'Basic '+fake.GIGACHAT_AUTH_KEY);
    assert.ok(options.headers.RqUID);assert.ok(options.body.get('scope'));
