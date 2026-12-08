@@ -1,7 +1,7 @@
 import {attachHeroVoice,stopHeroVoice} from './hero-voice.js';
 import {gameSchool} from './game-school.js';
 import {practicePanel,practiceStatus,practiceAssignments,practiceHomework} from './practice-ui.js';
-import { worksPanel, encodeNotebook, updateSharedWorkForm, workListMarkup } from './works-ui.js';
+import { worksPanel, encodeNotebook, updateSharedWorkForm, workListMarkup, assessmentOptions, assessmentCards } from './works-ui.js';
 import { gradebookPanel, periodSelect } from './gradebook-ui.js';
 import {todayPanel,practiceHub,errorsPanel,journalSubnav,pupilPortrait,pupilBalance} from './student-ui.js';
 
@@ -217,6 +217,18 @@ async function refreshWorkQueue(){
       target.innerHTML=markup;
       const count=root.querySelector('[data-work-count]');
       if(count)count.textContent=next.works.filter(w=>w.status!=='published').length+' на проверке';
+    }
+    const select=root.querySelector('[data-shared-assessment]'),subjects=state.data?.subjects||[];
+    if(select&&!select.form.hasAttribute('aria-busy')&&JSON.stringify(review.data?.assessments)!==JSON.stringify(next.assessments)){
+      const selected=next.assessments.find(a=>String(a.id)===select.value&&(role==='teacher'||!a.submitted_count));
+      select.innerHTML=assessmentOptions(next,role==='teacher',subjects,html,selected?.id);
+      review.assessmentId=selected?.id||null;
+      updateSharedWorkForm(select.form,selected,subjects,html);
+    }
+    const cards=root.querySelector('[data-assessment-cards]');
+    if(cards&&!cards.querySelector('details[open]')){
+      const updated=assessmentCards(next,subjects,html);
+      if(cards.dataset.signature!==JSON.stringify(next.assessments)){cards.innerHTML=updated;cards.dataset.signature=JSON.stringify(next.assessments);}
     }
     review.data=next;
   }catch{/* Retry on next refresh; keep current uploads intact. */}
@@ -736,10 +748,12 @@ root.addEventListener('submit',async (event) => {
       const id=review.work.id;
       await api(workUrl('works/'+id+'/publish'),{value:data.value,confirm:data.confirm==='on',findings:review.work.findings});
       await openWork(id);
-    } else if (form.dataset.action==='assessment') {
+    } else if (['assessment','assessment-update'].includes(form.dataset.action)) {
       const hasPhoto=Boolean(data.task_photo_file?.size);
-      if(!String(data.task||'').trim()&&!hasPhoto)throw new Error('Введите условия или приложите фото.');
-      const input={action:'create-assessment',title:data.title,task:data.task,criteria:data.criteria};
+      const updating=form.dataset.action==='assessment-update';
+      const original=review.data?.assessments?.find(a=>a.id===Number(data.assessment_id));
+      if ((data.work_type==='control'||original?.work_type==='control')&&!String(data.task||'').trim()&&!hasPhoto&&!original?.task_photo)throw new Error('Введите условия или приложите фото контрольной.');
+      const input={action:updating?'update-assessment':'create-assessment',assessment_id:data.assessment_id,work_type:data.work_type,title:data.title,task:data.task,criteria:data.criteria};
       if(hasPhoto)input.task_photo=await encodeNotebook(data.task_photo_file);
       const result=await api(workUrl(),input);
       review.assessmentId=result.assessment_id;

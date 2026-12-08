@@ -1,6 +1,6 @@
 import { gigachatHomework,gigachatCase,gigachatStatus } from './gigachat.js';
 import {emptyPractice,practiceEndpoint,assignWorkSkills,bankHomework,normalizeGeneratedHomework,normalizeGeneratedCase} from './practice.js';
-import { workEndpoint,classErrorTopics } from './work-review.js';
+import { workEndpoint,classErrorTopics,assessmentType } from './work-review.js';
 import { assets } from './assets.js';
 import { gradebookView, gradeDetails, sampleGrades, staffInsights } from './gradebook.js';
 
@@ -222,18 +222,20 @@ async function api(request, env, userId) {
     const works = data.works ||= [];
     const assessments = data.assessments ||= [];
     const usedMedia=()=>works.reduce((size,row)=>size+(row.photo?.length||0)+(row.task_photo?.length||0),0)+assessments.reduce((size,row)=>size+(row.task_photo?.length||0),0);
-    const saveAssessment=async item=>{
-      valid(assessments.length<40&&usedMedia()+(item.task_photo?.length||0)<=700000,413,'Хранилище фото демоверсии заполнено');
-      item.id=next(assessments);assessments.push(item);await save(env.DB,userId,record);return item.id;
+    const saveAssessment=async (item,prev)=>{
+      valid((prev||assessments.length<40)&&usedMedia()-(prev?.task_photo?.length||0)+(item.task_photo?.length||0)<=700000,413,'Хранилище фото демоверсии заполнено');
+      if(prev)assessments[assessments.indexOf(prev)]=item;
+      else {item.id=next(assessments);assessments.push(item);}
+      await save(env.DB,userId,record);return item.id;
     };
     const students=data.assignments.filter(row=>row.role==='student' && row.class_id===scope.class_id &&
       (scope.role==='teacher'||row.account_id===person.id)).map(row=>({
         id:row.account_id,name:data.accounts.find(account=>account.id===row.account_id).name
       }));
     if(method==='POST' && path==='/api/works' && scope.role==='student') {
-      valid(input.action!=='create-assessment',403,'Общую контрольную создаёт учитель класса');
+      valid(!['create-assessment','update-assessment'].includes(input.action),403,'Карточки работ создаёт учитель');
       const chosen=assessments.find(a=>a.id===Number(input.assessment_id)&&a.class_id===scope.class_id);
-      valid(!input.assessment_id&&(!input.work_type||input.work_type==='homework'),403,'Ученик может загружать только домашние работы. Контрольные загружает учитель.');
+      valid(chosen&&assessmentType(chosen)==='homework'&&(!input.work_type||input.work_type==='homework'),403,'Выберите домашнюю работу, созданную учителем');
       valid(data.assignments.some(row=>row.role==='teacher' && row.class_id===scope.class_id &&
         row.subject_id===(chosen?.subject_id||Number(input.subject_id))),400,'По этому предмету пока нет учителя в вашем классе');
     }

@@ -3,61 +3,71 @@ import { currentSchoolDate } from './gradebook-ui.js';
 const reviewSkills=[['minus','Минус перед скобками'],['transfer','Знаки при переносе'],['like','Приведение подобных слагаемых'],['linear','Решение линейного уравнения']];
 const states = {submitted:'На проверке',draft:'На проверке',published:'Проверено'};
 const typeLabel = row => ({homework:'Домашняя работа',control:'Контрольная'}[row.work_type]||'Работа');
+const workRow=(row,teacher,subjects,html)=>`<button type="button" class="secondary work-row" data-work-id="${row.id}">
+    <span><strong>${html(teacher&&row.assessment_id?(row.name||'Ученик'):row.title)}</strong><small>${teacher&&!row.assessment_id?html(row.name||'Ученик')+' · ':''}${html(subjects.find(item=>item.id===row.subject_id)?.name||'')}</small><small><b class="work-type ${row.work_type==='control'?'control':'homework'}">${typeLabel(row)}</b>${teacher&&row.source_role==='student'?' · От ученика':''}</small></span>
+    <span class="work-status ${row.status}">${teacher&&row.status==='draft'?'Черновик':states[row.status]}${row.status==='published'&&row.value?' · '+row.value:''}</span></button>`;
 export function workListMarkup(data,teacher,subjects,html){
   const works=data.works||[];
-  return works.map(row=>`<button type="button" class="secondary work-row" data-work-id="${row.id}">
-    <span><strong>${html(row.title)}</strong><small>${teacher?html(row.name||'Ученик')+' · ':''}${html(subjects.find(item=>item.id===row.subject_id)?.name||'')}</small><small><b class="work-type ${row.work_type==='control'?'control':'homework'}">${typeLabel(row)}</b>${teacher&&row.source_role==='student'?' · От ученика':''}</small></span>
-    <span class="work-status ${row.status}">${teacher&&row.status==='draft'?'Черновик':states[row.status]}${row.status==='published'&&row.value?' · '+row.value:''}</span></button>`).join('') || '<p class="muted">Здесь появятся загруженные работы.</p>';
+  if(!works.length)return '<p class="muted">Здесь появятся загруженные работы.</p>';
+  if(!teacher)return works.map(w=>workRow(w,false,subjects,html)).join('');
+  const groups=new Map();
+  for(const w of works){const key=w.assessment_id||'single';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(w);}
+  return [...groups].map(([id,rows])=>`<section class="work-group"><header><strong>${id==='single'?'Отдельные работы':html(rows[0].title)}</strong><small>${rows.filter(w=>w.status!=='published').length} на проверке · ${rows.length} всего</small></header>${rows.map(w=>workRow(w,true,subjects,html)).join('')}</section>`).join('');
 }
-
+export function assessmentOptions(data,teacher,subjects,html,selected){
+ const rows=(data.assessments||[]).filter(a=>teacher||a.work_type==='homework');
+ return `<option value="">${teacher?'Отдельная работа':'Выберите ДЗ из списка'}</option>`+rows.map(a=>`<option value="${a.id}" ${String(a.id)===String(selected)?'selected':''} ${!teacher&&a.submitted_count?'disabled':''}>${html(subjects.find(s=>s.id===a.subject_id)?.name||'')} · ${html(a.title)}${teacher?' · '+typeLabel(a):a.submitted_count?' · сдано':''}</option>`).join('');
+}
 const field = (name,options,html) => `<select name="${name}" required><option value="">Выбрать</option>${options.map(row=>`<option value="${row.id}">${html(row.name)}</option>`).join('')}</select>`;
 
 
-function taskFields(teacher=false){
-  return `<fieldset class="task-source"><legend>Условия заданий</legend>
-    <p class="muted">${teacher?'Введите условия текстом или прикрепите фото листа с заданиями.':'Введите условия текстом или прикрепите фото. Для ДЗ можно оставить пустым, если задания уже видны на фото решения.'}</p>
-    <label>Текст условий<textarea name="task" maxlength="1200" rows="3" placeholder="Например: решить уравнения 1–5"></textarea></label>
-    <label class="photo-upload">Фото условий<input name="task_photo_file" type="file" accept="image/jpeg,image/png,image/webp"><small>Без имён и личных данных.</small></label>
+function taskFields(a=null,optional=true){
+  return `<fieldset class="task-source"><legend>Условия заданий${optional?' (можно добавить позже)':''}</legend>
+    <label>Текст условий<textarea name="task" maxlength="1200" rows="3" placeholder="Например: решить уравнения 1–5">${a?.task||''}</textarea></label>
+    <label class="photo-upload">Фото условий<input name="task_photo_file" type="file" accept="image/jpeg,image/png,image/webp"><small>${a?.task_photo?'Фото уже прикреплено. Новый файл заменит его.':'Без имён и личных данных.'}</small></label>
     </fieldset>`;
 }
-const sharedPreview=(a,html,subjects)=>a?`<div class="shared-preview"><strong>${html(a.title)}</strong><small>${html(subjects.find(s=>s.id===a.subject_id)?.name||'')} · условия уже сохранены</small>${a.task?`<p>${html(a.task)}</p>`:''}${a.task_photo?`<details class="task-photo-preview"><summary>Посмотреть фото заданий</summary><img src="data:image/jpeg;base64,${a.task_photo}" alt="Условия контрольной"></details>`:''}</div>`:'';
+const sharedPreview=(a,html,subjects)=>a?`<div class="shared-preview"><strong>${html(a.title)}</strong><small>${html(subjects.find(s=>s.id===a.subject_id)?.name||'')} · ${a.has_conditions?'Условия добавлены':'Учитель добавит условия позже'}</small>${a.task?`<p>${html(a.task)}</p>`:''}${a.task_photo?`<details class="task-photo-preview"><summary>Посмотреть фото задания</summary><img src="data:image/jpeg;base64,${a.task_photo}" alt="Условия работы"></details>`:''}</div>`:'';
 export function updateSharedWorkForm(form,assessment,subjects,html){
-  const kind=form.querySelector('[data-work-type]');
-  if(kind&&assessment)kind.value='control';
+  const kind=form.querySelector('select[data-work-type]');
+  if(kind&&assessment)kind.value=assessment.work_type;
   if(kind)kind.disabled=Boolean(assessment);
   const manual=form.querySelector('[data-work-manual]');
   if(manual){manual.hidden=Boolean(assessment);manual.disabled=Boolean(assessment);}
   const preview=form.querySelector('[data-shared-preview]');
   if(preview)preview.innerHTML=sharedPreview(assessment,html,subjects);
+  const submit=form.querySelector('[data-submit-work]');
+  if(submit&&form.querySelector('[data-shared-assessment]')?.required)submit.disabled=!assessment||Boolean(assessment.submitted_count);
 }
+function sharedCard(a,subjects,html){
+ return `<article class="shared-card"><button class="secondary shared-assessment-card" type="button" data-assessment-pick="${a.id}"><span><strong>${html(a.title)}</strong><small>${typeLabel(a)} · ${a.has_conditions?'Условия готовы':'Нужно добавить условия'}</small></span><span class="work-status ${a.published_count===a.student_count?'published':'submitted'}">${a.submitted_count}/${a.student_count} сдано · ${a.published_count} проверено</span></button>
+ ${!a.published_count?`<details class="assessment-edit"><summary>${a.has_conditions?'Изменить условия':'＋ Добавить условия для проверки'}</summary><form data-action="assessment-update" class="work-upload"><input type="hidden" name="assessment_id" value="${a.id}">${taskFields({...a,task:html(a.task)},false)}<label>Критерии проверки (только учителю)<textarea name="criteria" maxlength="1600" rows="2">${html(a.criteria||'')}</textarea></label><button>Сохранить для всех работ</button><p class="feedback" aria-live="polite"></p></form></details>`:''}</article>`;
+}
+export function assessmentCards(data,subjects,html){return (data.assessments||[]).map(a=>sharedCard(a,subjects,html)).join('')||'<p class="muted">Пока нет общих работ.</p>';}
 
 export function worksPanel(state, scope, subjects, html) {
   if (!state.data) return '<section class="panel">Загружаем работы…</section>';
   const {works,students,mode,assessments=[]} = state.data;
   const teacher = scope.role === 'teacher';
-  const shared=teacher?assessments.find(a=>String(a.id)===String(state.assessmentId)):null;
+  const shared=assessments.find(a=>String(a.id)===String(state.assessmentId)&&(teacher||!a.submitted_count));
   if (!state.work) return `<div class="works-layout ${teacher?'teacher-works':'student-works'}">${teacher?`<section class="panel shared-works-panel">
-    <div><p class="pupil-kicker">ОДНИ УСЛОВИЯ НА ВЕСЬ КЛАСС</p><h2>Общие контрольные</h2><p class="muted">Создайте контрольную один раз, затем прикрепите работы учеников.</p></div>
-    ${assessments.map(a=>`<button class="secondary shared-assessment-card" type="button" data-assessment-pick="${a.id}"><span><strong>${html(a.title)}</strong><small>${html(subjects.find(s=>s.id===a.subject_id)?.name||'')} · ${a.has_task_photo||a.task_photo?'Фото условий':'Текст условий'}</small></span><span class="work-status ${a.published_count===a.student_count?'published':'submitted'}">${teacher?`${a.submitted_count}/${a.student_count} сдано · ${a.published_count} проверено`:a.submitted_count?'Сдано':'Можно сдать'}</span></button>`).join('')||'<p class="muted">Общих контрольных пока нет.</p>'}
-    ${teacher?`<details class="create-assessment" ${assessments.length?'':'open'}><summary>＋ Создать общую контрольную</summary><form data-action="assessment" class="work-upload"><label>Название контрольной<input name="title" maxlength="100" required placeholder="Например, линейные уравнения"></label>${taskFields(true)}<label>Критерии и ключ ответов (видит только учитель)<textarea name="criteria" maxlength="1600" rows="3" placeholder="Например, по 2 балла за каждый верный ответ"></textarea></label><button>Создать для всего класса</button><p class="feedback" aria-live="polite"></p></form></details>`:''}
+    <div><p class="pupil-kicker">ОДНА КАРТОЧКА НА ВЕСЬ КЛАСС</p><h2>Работы класса</h2><p class="muted">Задайте название ДЗ или контрольной. Условия и критерии можно добавить здесь один раз для всех учеников.</p></div>
+    <details class="create-assessment" ${assessments.length?'':'open'}><summary>＋ Создать карточку работы</summary><form data-action="assessment" class="work-upload"><label>Тип работы<select name="work_type"><option value="homework">Домашняя работа</option><option value="control">Контрольная</option></select></label><label>Название работы<input name="title" maxlength="100" required placeholder="Например, ДЗ № 12 · Линейные уравнения"></label>${taskFields()}<label>Критерии и ключ ответов (видит только учитель)<textarea name="criteria" maxlength="1600" rows="2"></textarea></label><button>Создать для всего класса</button><p class="feedback" aria-live="polite"></p></form></details>
+    <div class="shared-assessment-list" data-assessment-cards>${assessmentCards(state.data,subjects,html)}</div>
     </section>`:''}<section class="panel works-queue">
-    <div class="work-queue-head"><div><h2>${teacher?'Работы на проверку':'Мои работы'}</h2><p class="muted">${teacher?'ДЗ, отправленные учениками, появятся здесь автоматически.':'Здесь появятся результаты ДЗ и контрольных от учителя.'}</p></div><button type="button" class="secondary" data-work-refresh>Обновить</button></div>
+    <div class="work-queue-head"><div><h2>${teacher?'Работы на проверку':'Мои работы'}</h2><p class="muted">${teacher?'Решения учеников сгруппированы по карточкам работ.':'Здесь появятся результаты ДЗ и контрольных от учителя.'}</p></div><button type="button" class="secondary" data-work-refresh>Обновить</button></div>
     <p class="muted" data-work-count aria-live="polite">${works.filter(w=>w.status!=='published').length} на проверке</p>
     <div class="works-list" data-works-live>${workListMarkup(state.data,teacher,subjects,html)}</div>
     </section><section class="panel work-submit-panel"><h2>${teacher?'Загрузить работу ученика':'Отправить домашнюю работу'}</h2>
-    <p class="muted">${teacher?'Контрольную или ДЗ можно добавить за ученика.':'Выберите предмет, прикрепите фото ДЗ — оно сразу попадёт учителю.'}</p>
+    <p class="muted">${teacher?'Выберите общую работу или добавьте отдельную.':'Выберите ДЗ, которое создал учитель, и прикрепите только фото своего решения.'}</p>
     <form data-action="works" class="work-upload">
-      ${teacher?`<label>Тип работы<select name="work_type" data-work-type ${shared?'disabled':''}><option value="control">Контрольная</option><option value="homework">Домашняя работа</option></select></label><label>Общая контрольная<select name="assessment_id" data-shared-assessment><option value="">Разовая работа · ввести условия</option>${assessments.map(a=>`<option value="${a.id}" ${shared?.id===a.id?'selected':''}>${html(a.title)}</option>`).join('')}</select></label>`:'<input type="hidden" name="work_type" value="homework">'}
+      <label>${teacher?'Карточка работы':'Какая это работа?'}<select name="assessment_id" data-shared-assessment ${teacher?'':'required'}>${assessmentOptions(state.data,teacher,subjects,html,shared?.id)}</select></label>
       <div data-shared-preview>${sharedPreview(shared,html,subjects)}</div>
-      ${teacher?`<label>Ученик${field('student_id',students,html)}</label>`:''}
-      <fieldset class="work-manual" data-work-manual ${shared?'hidden disabled':''}>
-      ${teacher?'':`<label>Предмет${field('subject_id',subjects,html)}</label>`}
-      <label>Название<input name="title" maxlength="100" placeholder="Например, раскрытие скобок" required></label>
-      ${taskFields()}
-      </fieldset>
-      <label class="photo-upload">Фото решения ученика (отдельно, без имён и личных данных)<input name="photo_file" type="file" accept="image/jpeg,image/png,image/webp" required></label>
-      <button>${teacher?'Загрузить работу':'Отправить учителю'}</button><p class="feedback" aria-live="polite"></p>
+      ${teacher?`<label>Ученик${field('student_id',students,html)}</label><fieldset class="work-manual" data-work-manual ${shared?'hidden disabled':''}><label>Тип работы<select name="work_type"><option value="control">Контрольная</option><option value="homework">Домашняя работа</option></select></label><label>Название<input name="title" maxlength="100" placeholder="Например, раскрытие скобок" required></label>${taskFields(null,false)}</fieldset>`:'<input type="hidden" name="work_type" value="homework">'}
+      <label class="photo-upload">Фото решения (без имён и личных данных)<input name="photo_file" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+      <button data-submit-work ${!teacher&&!shared?'disabled':''}>${teacher?'Загрузить работу':'Отправить учителю'}</button><p class="feedback" aria-live="polite"></p>
     </form>
+    ${!teacher&&!assessments.some(a=>!a.submitted_count)?'<p class="muted">Нет новых ДЗ для сдачи. Учитель создаст карточку, и она появится в списке.</p>':''}
     ${teacher&&mode!=='manual'&&students.length?`<form data-action="works" class="sample-work"><input type="hidden" name="student_id" value="${students[0].id}"><button type="submit" class="secondary" name="example" value="true">Открыть демо-работу</button><p class="feedback" aria-live="polite"></p></form>`:''}</section></div>`;
 
   const row=state.work;
@@ -80,7 +90,7 @@ export function worksPanel(state, scope, subjects, html) {
         ${teacher&&row.criteria? `<details class="task-photo-preview"><summary>Критерии проверки</summary><p>${html(row.criteria)}</p></details>`: ''}
         ${row.task_photo? `<details class="task-photo-preview"><summary>Фото условий заданий</summary><img src="data:image/jpeg;base64,${row.task_photo}" alt="Фотография условий контрольной работы"></details>`:''}</div>
       </div>
-      <div class="review-controls"><h2>${editable?'Разбор работы':'Результат проверки'}</h2>
+      <div class="review-controls">${editable&&row.assessment_id&&!row.task&&!row.task_photo?'<p class="muted">Сначала добавьте условия в карточку общей работы (кнопка «Работы»).</p>':''}<h2>${editable?'Разбор работы':'Результат проверки'}</h2>
       ${row.model==='demo'?'<p class="muted">Учебный пример с готовым разбором.</p>':row.model==='gigachat'?'<p class="muted">Черновик GigaChat. Координаты стоит сверить с фото.</p>':''}
       ${row.findings.length?`<div class="finding-tabs">${row.findings.map((_,i)=>`<button type="button" class="secondary" aria-pressed="${i===index}" data-work-finding="${i}">${i+1}</button>`).join('')}</div>
         <div class="finding-panel"><strong>${html(active.skill||'Замечание')}${active.task?' · № '+html(active.task):''}</strong>
