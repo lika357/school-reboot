@@ -36,3 +36,23 @@ export const sampleGrades = [
   [6,1,2,4,'Словарный диктант','2026-12-04',2],
   [7,2,1,5,'Уравнения и скобки','2026-12-04',3],
 ];
+
+/** Staff overview: only the scope's records, no student names or AI-generated rankings. */
+export function staffInsights(data,accountId,scope,practice={},works=[]){
+  const view=gradebookView(data,accountId,scope),wide=['director','deputy'].includes(scope.role);
+  const roster=new Set(view.students.map(row=>row.id));
+  const allowed=row=>(wide||row.class_id===scope.class_id)&&(scope.role!=='teacher'||row.subject_id===scope.subject_id);
+  const assignments=(practice.assigned||[]).filter(row=>allowed(row)&&roster.has(row.student));
+  const reviews=works.filter(row=>allowed(row)&&roster.has(row.student_id));
+  const stats=(grades,tasks,items)=>({
+    grades:grades.length, average:grades.length?Math.round(grades.reduce((sum,g)=>sum+Number(g.value),0)/grades.length*100)/100:null,
+    assigned:tasks.length,completed:tasks.filter(row=>row.completed_at).length,
+    awaiting:items.filter(row=>row.status!=='published').length,published:items.filter(row=>row.status==='published').length,
+    corrections:tasks.filter(row=>row.sourceWork!=null&&!row.completed_at).length,
+  });
+  const result={students:roster.size,classes:view.classes.length,...stats(view.grades,assignments,reviews),
+    byClass:view.classes.map(c=>({id:c.id,name:c.name,students:view.students.filter(x=>x.class_id===c.id).length,...stats(view.grades.filter(x=>x.class_id===c.id),assignments.filter(x=>x.class_id===c.id),reviews.filter(x=>x.class_id===c.id))})),
+    bySubject:view.subjects.map(c=>({id:c.id,name:c.name,...stats(view.grades.filter(x=>x.subject_id===c.id),assignments.filter(x=>x.subject_id===c.id),reviews.filter(x=>x.subject_id===c.id))})),
+  };
+  return result;
+}

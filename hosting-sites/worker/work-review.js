@@ -56,7 +56,7 @@ export function demoReview() {
 
 export async function workEndpoint({path,method,input,scope,user,works,students,save,env,demo,check}) {
   check(workRoles.includes(scope.role),403,'Роль не открывает этот раздел');
-  const mode = env.GIGACHAT_AUTH_KEY ? 'gigachat' : demo ? 'demo' : 'manual';
+  const mode = env.GIGACHAT_AUTH_KEY?.trim() ? 'gigachat' : demo ? 'demo' : 'manual';
   const visible = works.filter(row=>workAccess(row,scope,user));
   if (method === 'GET') {
     const id = /^\/api\/works\/(\d+)$/.exec(path)?.[1];
@@ -93,6 +93,7 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
   check(row.status!=='published',409,'Работа уже опубликована');
   if (match[2]==='analyze') {
     check(row.example || mode==='gigachat',503,'Для автоматического разбора нужно подключить GigaChat. Доступна ручная проверка.');
+    check(row.example||input.confirmPrivacy===true,400,'Подтвердите, что фото и условие не содержат личных данных перед отправкой в GigaChat');
     let findings;
     try {
       findings = row.example ? demoReview() : workFindings(await gigachatReview(row,env));

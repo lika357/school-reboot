@@ -1,12 +1,12 @@
 const modes=[['history','Ошибки ИИ'],['minute','За минуту'],['tutor','Тьютор'],['algebra','Алгебра'],['homework','Задания']];
 const sources={
- peter:'https://www.encspb.ru/object/2806261999?lc=ru',
- lomonosov:'https://rsh.inion.ru/persons/details/53/',
- minute:'https://ru.wikisource.org/wiki/Капитанская_дочка_(Пушкин)/1978_(СО)',
- gagarin:'https://www.gctc.ru/print.php?id=926',
+ peter:'https://www.prlib.ru/history/619267',
+ lomonosov:'https://letopis.msu.ru/node/5555',
+ minute:'https://rvb.ru/pushkin/01text/06prose/01prose/0869-01.htm',
+ gagarin:'https://kns.roscosmos.ru/media/files/posters/viktorina_2.pdf#page=22',
  mumu:'https://ru.wikisource.org/wiki/Муму_(Тургенев)',
  revizor:'https://ru.wikisource.org/wiki/Ревизор_(Гоголь)',
- 'minute-history':'https://www.encspb.ru/object/2806261999?lc=ru',
+ 'minute-history':'https://www.prlib.ru/history/619267',
 };
 export function casesPanel(data,lab,html){
  const tabs=`<div class="game-tabs" aria-label="Режимы практики">${modes.map(([id,label])=>`<button class="secondary" data-lab="${id}" aria-pressed="${lab.mode===id}">${label}</button>`).join('')}</div>`;
@@ -28,7 +28,7 @@ export function casesPanel(data,lab,html){
  return `<section class="panel demo-lab">${tabs}
  ${pending.length?`<p class="muted">Назначено: ${pending.map(a=>html(entries.find(e=>e.id===a.target)?.name)).join(', ')}</p>`:''}
  ${entries.length?`<label>Тема<select id="lab-topic">${entries.map(e=>`<option value="${html(e.id)}" ${e.id===id?'selected':''}>${html(e.name||e.title)}</option>`).join('')}</select></label>`:''}
- ${entry?(tutor&&result?.passed?`${feedback}<button class="secondary" data-case-repeat="${html(id)}">Начать диалог заново</button>`:`<form data-action="practice-case" data-case="${html(entry.id)}" class="${tutor?'lab-chat':''}">
+ ${entry?(result?.passed?`${feedback}<button class="secondary" data-case-repeat="${html(id)}">Повторить без новой награды</button>`:`<form data-action="practice-case" data-case="${html(entry.id)}" class="${tutor?'lab-chat':''}">
  ${tutor?`<p class="muted">Шаг ${entry.step||1} из ${entry.total||1}</p><div class="lab-chat-message"><img src="/assets/pet-${data.pet==='ginger'?'ginger':'gray'}.webp" alt=""><p><strong>Котик</strong><br>${html(entry.prompt)}</p></div>`:`<h2>${html(entry.prompt)}</h2>`}
  ${history?'<p class="muted">Ошибок в тексте: '+entry.count+'. Нажимай на слова и короткие фрагменты.</p>':''}
  <div class="${history?'lab-text':'lab-options'}">${options}</div>

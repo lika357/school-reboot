@@ -82,24 +82,25 @@ const pNormalize=(doc)=>{
       if(past)row.completed_at=past.updated_at||'Ранее';
     }
   }
-  for(const poll of doc.pulse){poll.skill||='minus';poll.question||=pQuestion(pBank(poll.skill)||skillBanks[0]);poll.id||='legacy-poll-'+doc.pulse.indexOf(poll);poll.answers||={};}
+  for(const poll of doc.pulse){if(poll.skill===undefined)poll.skill='minus';poll.question||=pQuestion(pBank(poll.skill)||skillBanks[0]);poll.id||='legacy-poll-'+doc.pulse.indexOf(poll);poll.answers||={};}
   return doc;
 };
 function pAssign(doc,{student,class_id,subject_id,kind='skill',target,sourceWork=null}) {
   const previous=doc.assigned.find(row=>row.student===student&&row.class_id===class_id&&row.subject_id===subject_id&&row.kind===kind&&row.target===target&&((sourceWork!==null&&row.sourceWork===sourceWork)||(sourceWork===null&&!row.completed_at)));
   if(previous)return previous;
-  const row={id:pId(),student,class_id,subject_id,kind,target,sourceWork,created_at:pNow(),completed_at:null};
+  const completedCase=kind==='case'&&doc.profiles[student]?.caseResults?.[target]?.rewarded;
+  const row={id:pId(),student,class_id,subject_id,kind,target,sourceWork,created_at:pNow(),completed_at:completedCase?pNow():null};
   doc.assigned.push(row);return row;
 }
 // Вызов только внутри успешной публикации работы, в одной транзакции с оценкой.
 export function assignWorkSkills(doc,work,subjectName) {
   if(subjectName!=='Алгебра')return;
   pNormalize(doc);
-  const skills=new Set(work.findings.map(row=>row.skill_id===null?null:skillId(row.skill_id||row.skill)).filter(Boolean));
+  const skills=new Set(work.findings.filter(row=>row.kind==='error').map(row=>row.skill_id===null?null:skillId(row.skill_id||row.skill)).filter(Boolean));
   for(const target of skills){
     const row=pAssign(doc,{student:work.student_id,class_id:work.class_id,subject_id:work.subject_id,target,sourceWork:work.id});
     row.sourceTitle=pText(work.title,120)||'Проверенная работа';
-    row.sourceTask=pText(work.findings.find(f=>skillId(f.skill_id||f.skill)===target)?.task,40);
+    row.sourceTask=pText(work.findings.find(f=>f.kind==='error'&&skillId(f.skill_id||f.skill)===target)?.task,40);
   }
 }
 function pValidateHomework(input,check) {
@@ -130,7 +131,6 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
   // Each published finding/real homework error has an independent, stable mission ID.
   // Correct answers stay server-side; never generate infinite rewards by repeating a mistake.
   const laboratoryTasks=()=>{
-    if(!subject)return [];
     const tasks=[];
     for(const a of myRows.filter(r=>r.kind==='skill'&&r.subject_id===subject&&pBank(r.target))){
       if(a.completed_at&&!profile.labResults?.['a-'+a.id]?.rewarded)continue;
@@ -155,20 +155,35 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
         tasks.push({id,skill:bank.id,title:bank.title,question,options,correct,hint:bank.hint,source:'Тренировка · задание '+(i+1),mistakes:1});
       });
     }
-    if(!tasks.length)for(const bank of skillBanks)tasks.push({id:bank.id,skill:bank.id,title:bank.title,...laboratoryBank[bank.id],source:'Пробная тренировка · не ошибка из журнала',hint:bank.hint,demo:true,mistakes:0});
+    if(subject&&!tasks.length)for(const bank of skillBanks)tasks.push({id:bank.id,skill:bank.id,title:bank.title,...laboratoryBank[bank.id],source:'Пробная тренировка · не ошибка из журнала',hint:bank.hint,demo:true,mistakes:0});
     return tasks;
   };
   const laboratoryQuests=()=>laboratoryTasks().map(({correct,hint,assignmentId,...q})=>{
     const result=profile.labResults?.[q.id]||null;
     return {...q,reward:labReward,done:Boolean(result?.rewarded),last:result?.last||null};
   }).sort((a,b)=>Number(a.done)-Number(b.done)||Number(Boolean(b.assigned))-Number(Boolean(a.assigned)));
-  const laboratoryCases=()=>['peter','minute','tutor'].map(id=>{
-    const entry=allCases().find(e=>e.id===id),result=profile.caseResults?.[id],step=profile.tutorProgress?.[id]||0;
+  const laboratoryCases=()=>[...allCases()].sort((a,b)=>{const rank=x=>['peter','minute','tutor'].includes(x.id)?['peter','minute','tutor'].indexOf(x.id):3;return rank(a)-rank(b);}).map(entry=>{
+    const id=entry.id,result=profile.caseResults?.[id],step=profile.tutorProgress?.[id]||0;
     const part=entry.steps?.[Math.min(step,entry.steps.length-1)];
-    return {id,title:({peter:'Найди ошибки ИИ',minute:'Проверка за минуту',tutor:'Тьютор с котиком'})[id],source:entry.name,category:entry.category,question:part?.prompt||entry.prompt,options:part?.lines||entry.lines,count:entry.key.length,step:entry.steps?Math.min(step+1,entry.steps.length):null,total:entry.steps?.length||null,reward:10,done:Boolean(result?.rewarded),last:result?{correct:result.passed||result.stepCorrect,feedback:(result.notes||[]).join(' ')}:null};
+    return {id,title:({peter:'Найди ошибки ИИ',minute:'Проверка за минуту',tutor:'Тьютор с котиком'})[id]||entry.title,source:entry.name,category:entry.category,question:part?.prompt||entry.prompt,options:part?.lines||entry.lines,hint:part?.hint||entry.hint||null,sources:entry.sources||[],count:entry.key.length,step:entry.steps?Math.min(step+1,entry.steps.length):null,total:entry.steps?.length||null,reward:10,done:Boolean(result?.rewarded),last:result?{correct:result.passed||result.stepCorrect,feedback:(result.notes||[]).join(' ')}:null};
   });
 
   const myRows=doc.assigned.filter(own);
+  const ownHomework=()=>doc.homeworks.filter(h=>h.class_id===scope.class_id&&h.status==='published'&&myRows.some(a=>a.kind==='homework'&&a.target===h.id));
+  const laboratoryHomeworks=()=>ownHomework().map(h=>{
+    const result=profile.homeworkResults?.[h.id],draft=profile.homeworkDrafts?.[h.id]||[],index=Math.min(draft.length,h.questions.length-1),q=h.questions[index];
+    return {id:'hw-'+h.id,homeworkId:h.id,category:'homework',title:h.title,source:'Домашнее задание · назначено учителем',question:q.question,options:q.options,step:index+1,total:h.questions.length,reward:30,done:Boolean(result?.passed),last:result?{correct:result.passed,feedback:result.score+' из '+result.total+' верно. '+(result.passed?'Задание зачтено.':'Можно повторить или исправить ошибки.')}:null};
+  });
+  const finishHomework=(row,answers)=>{
+    check(Array.isArray(answers)&&answers.length===row.questions.length&&answers.every(n=>Number.isInteger(n)&&n>=0&&n<3),400,'Ответьте на все вопросы');
+    const score=answers.filter((n,i)=>n===row.questions[i].correct).length;
+    const results=profile.homeworkResults||={},rewarded=Boolean(results[row.id]?.rewarded),passed=score>=Math.ceil(row.questions.length*.8);
+    if(passed&&!rewarded)movePoints(30,'ДЗ: '+row.title);
+    results[row.id]={score,total:row.questions.length,passed:rewarded||passed,rewarded:rewarded||passed,notes:row.questions.map((q,i)=>({correct:answers[i]===q.correct,answer:q.options[q.correct],explanation:q.explanation}))};
+    if(profile.homeworkDrafts)delete profile.homeworkDrafts[row.id];
+    for(const assignment of myRows)if(assignment.kind==='homework'&&assignment.target===row.id)assignment.score=score;
+    if(passed)completed('homework',row.id);
+  };
   const completed=(kind,target)=>{for(const row of myRows)if(row.kind===kind&&row.target===target&&(!['skill'].includes(kind)||row.subject_id===available))row.completed_at||=pNow();};
   const movePoints=(amount,label)=>{profile.balance+=amount;const history=profile.history||=[];history.unshift({amount,label,at:pNow()});history.splice(100);};
   const allIds=(selection)=>{
@@ -182,8 +197,8 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
     const activePolls=doc.pulse.filter(row=>row.class_id===scope.class_id&&row.active&&(!Object.hasOwn(row.answers,user))).map(pollView);
     const skills=catalog.map(bank=>({...bank,attempt:doc.attempts.find(row=>matches(row,user)&&pRowSkill(row)===bank.id)||null,assigned:myRows.filter(row=>row.kind==='skill'&&row.target===bank.id&&row.subject_id===available)}));
     const first=skills[0];
-    const homework=doc.homeworks.filter(row=>row.status==='published'&&myRows.some(a=>a.kind==='homework'&&a.target===row.id)).map(row=>({id:row.id,title:row.title,questions:row.questions.map(({question,options})=>({question,options})),result:profile.homeworkResults?.[row.id]||null}));
-    return {...profile,demoStudent,proposedTopics:doc.proposals.filter(own).map(row=>row.topic),available:Boolean(subject),skills,labQuests:laboratoryQuests(),labCases:laboratoryCases(),assignments:myRows,cases:allCases().map(({key,notes,hintPaid,steps,details,...entry})=>{
+    const homework=ownHomework().map(row=>({id:row.id,title:row.title,questions:row.questions.map(({question,options})=>({question,options})),result:profile.homeworkResults?.[row.id]||null,draft:profile.homeworkDrafts?.[row.id]||[]}));
+    return {...profile,demoStudent,proposedTopics:doc.proposals.filter(own).map(row=>row.topic),available:Boolean(subject),skills,labQuests:laboratoryQuests(),labCases:laboratoryCases(),labHomeworks:laboratoryHomeworks(),assignments:myRows,cases:allCases().map(({key,notes,hintPaid,steps,details,...entry})=>{
       const step=profile.tutorProgress?.[entry.id]||0;
       const current=steps?.[Math.min(step,steps.length-1)];
       return {...entry,...(current?{prompt:current.prompt,lines:current.lines,hint:current.hint,step:Math.min(step+1,steps.length),total:steps.length}:{}),count:key.length,paidHint:Boolean(hintPaid),hintText:profile.caseHints?.[entry.id]?hintPaid:null};
@@ -204,7 +219,7 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
         if(input.question){
           const validated=pValidateHomework({title:'Вопрос',questions:[input.question]},check).questions[0];
           const reasons=validated.options.map((_,i)=>i===validated.correct?'':pText(input.question.reasons?.[i],200)||'Ответ требует дополнительной проверки');
-          question=[validated.question,validated.options,validated.correct,reasons];skill=bank?.id||null;
+          question=[validated.question,validated.options,validated.correct,reasons];skill=subjectName==='Алгебра'?bank?.id||null:null;
         }else{
           check(subjectName==='Алгебра'&&bank,400,'Выберите алгебраический навык или создайте вопрос');
           question=pQuestion(bank);skill=bank.id;
@@ -263,7 +278,7 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
         movePoints(-5,'Подсказка: '+entry.title);hints[entry.id]=true;
       }
     } else if(input.action==='case'||input.action==='lab-case') {
-      if(input.action==='lab-case')check(profile.introDone&&profile.room==='cases'&&['peter','minute','tutor'].includes(input.case),400,'Открой кабинет прокачки');
+      if(input.action==='lab-case')check(profile.introDone&&profile.room==='cases',400,'Открой кабинет прокачки');
       const entry=allCases().find(row=>row.id===input.case);
       check(entry,400,'Кейс не найден');
       const choices=input.choices,results=profile.caseResults||={},rewarded=Boolean(results[entry.id]?.rewarded);
@@ -314,19 +329,22 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
       check(poll?.active&&!Object.hasOwn(poll.answers,user),409,'Вопрос закрыт или ответ уже принят');
       check(Number.isInteger(input.answer)&&input.answer>=0&&input.answer<poll.question[1].length,400,'Выберите вариант');
       poll.answers[user]=input.answer;
-    } else if(input.action==='homework-submit'){
-      const row=doc.homeworks.find(row=>row.id===input.id&&row.status==='published'&&myRows.some(a=>a.kind==='homework'&&a.target===row.id));
+    } else if(input.action==='homework-submit'||input.action==='homework-step'){
+      const row=ownHomework().find(row=>row.id===input.id);
       check(row,404,'Домашнее задание не найдено');
-      const answers=input.answers;
-      check(Array.isArray(answers)&&answers.length===row.questions.length&&answers.every(n=>Number.isInteger(n)&&n>=0&&n<3),400,'Ответьте на все вопросы');
-      const score=answers.filter((n,i)=>n===row.questions[i].correct).length;
-      const results=profile.homeworkResults||={},rewarded=Boolean(results[row.id]?.rewarded),passed=score>=Math.ceil(row.questions.length*.8);
-      if(passed&&!rewarded)movePoints(30,'ДЗ: '+row.title);
-      results[row.id]={score,total:row.questions.length,passed,rewarded:rewarded||passed,notes:row.questions.map((q,i)=>({correct:answers[i]===q.correct,answer:q.options[q.correct],explanation:q.explanation}))};
-      for(const assignment of myRows)if(assignment.kind==='homework'&&assignment.target===row.id)assignment.score=score;
-      if(passed)completed('homework',row.id);
+      if(input.action==='homework-step'){
+        check(profile.introDone&&profile.room==='lab',400,'Открой кабинет работы над ошибками');
+        check(!profile.homeworkResults?.[row.id]?.passed,409,'Домашнее задание уже зачтено');
+        const drafts=profile.homeworkDrafts||={},answers=drafts[row.id]||=[];
+        check(input.step===answers.length+1&&answers.length<row.questions.length&&Number.isInteger(input.answer)&&input.answer>=0&&input.answer<3,409,'Задание изменилось. Открой его заново.');
+        answers.push(input.answer);
+        if(answers.length===row.questions.length)finishHomework(row,answers);
+      }else{
+        check(!profile.homeworkResults?.[row.id]?.passed,409,'Домашнее задание уже зачтено');
+        finishHomework(row,input.answers);
+      }
     } else if(input.action==='lab-answer'){
-      check(profile.introDone&&profile.room==='lab'&&subject,400,'Откройте кабинет работы над ошибками');
+      check((input.mode==='practice'?typeof input.quest==='string':profile.introDone&&profile.room==='lab'),400,'Откройте задание работы над ошибками');
       const tasks=laboratoryTasks();
       const task=tasks.find(q=>q.id===input.quest)||(!input.quest?tasks.find(q=>q.id===input.skill)||tasks.find(q=>q.skill===input.skill&&!profile.labResults?.[q.id]?.rewarded):null);
       check(task&&Number.isInteger(input.answer)&&input.answer>=0&&input.answer<task.options.length,400,'Выберите ответ');

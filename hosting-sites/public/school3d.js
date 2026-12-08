@@ -384,7 +384,7 @@ class Room {
      for(const a of [-1.04,1.04])this.tube([a,.31,-.40],[a,.31,.40],.025,m.metal,g);
      this.chair(0,.82,g);
      const screen=texCanvas(512,280,(c,w,h)=>{
-       c.fillStyle=q.done?'#264f3d':'#163b38';c.fillRect(0,0,w,h);c.fillStyle='#b9e8ab';c.font='bold 26px sans-serif';c.fillText((q.category?'КЕЙС ':'СТАНЦИЯ ')+(i+1),18,37);
+       c.fillStyle=q.done?'#264f3d':'#163b38';c.fillRect(0,0,w,h);c.fillStyle='#b9e8ab';c.font='bold 26px sans-serif';c.fillText((q.category==='homework'?'ДЗ ':q.category?'КЕЙС ':'СТАНЦИЯ ')+(i+1),18,37);
        c.fillStyle='#fff9e4';c.font='bold 29px sans-serif';
        const words=q.title.split(' ');let line='',y=105;for(const word of words){if(c.measureText(line+' '+word).width>460){c.fillText(line,20,y);line=word;y+=36;}else line+=(line?' ':'')+word;}c.fillText(line,20,y);
        c.fillStyle=q.done?'#aaf1a0':'#f6d88c';c.font='bold 27px sans-serif';c.fillText(q.done?'✓ Миссия выполнена':'+'+q.reward+' ★ · Открыть задание',20,244);

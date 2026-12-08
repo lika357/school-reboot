@@ -1,8 +1,8 @@
-import { gigachatHomework,gigachatCase } from './gigachat.js';
+import { gigachatHomework,gigachatCase,gigachatStatus } from './gigachat.js';
 import {emptyPractice,practiceEndpoint,assignWorkSkills,bankHomework,normalizeGeneratedHomework,normalizeGeneratedCase} from './practice.js';
 import { workEndpoint } from './work-review.js';
 import { assets } from './assets.js';
-import { gradebookView, gradeDetails, sampleGrades } from './gradebook.js';
+import { gradebookView, gradeDetails, sampleGrades, staffInsights } from './gradebook.js';
 
 const roles = {director:'Директор',deputy:'Завуч',homeroom:'Классный руководитель',teacher:'Учитель',student:'Ученик'};
 const cookieName = '__Host-school_demo';
@@ -122,7 +122,7 @@ async function api(request, env, userId) {
   const url=new URL(request.url);
   const method=request.method;
   const path=url.pathname;
-  if(method==='GET'&&path==='/api/config')return json({demo:true,smtp:false,hostedDemo:true,roleNames:roles});
+  if(method==='GET'&&path==='/api/config')return json({demo:true,smtp:false,hostedDemo:true,gigaConfigured:Boolean(env.GIGACHAT_AUTH_KEY?.trim()),roleNames:roles});
   const record=await load(env.DB,userId);
   const data=record.data;
   const commit=async (result,status=200,headers={})=>{
@@ -246,9 +246,19 @@ async function api(request, env, userId) {
     const available=data.subjects.find(row=>row.name==='Алгебра'&&data.assignments.some(a=>a.role==='teacher'&&a.class_id===scope.class_id&&a.subject_id===row.id))?.id;
     const students=scope.role==='teacher'?scopeView(data,person,scope).accounts:[];
     const result=practiceEndpoint({input,scope,user:person.id,students,doc:data.practice||=emptyPractice(),check:valid,available,subjectName:scope.subject_name,demoStudent:person.demo&&['student','polina'].includes(person.login)?person.login:null});
+    if(scope.role==='teacher')result.gigaConfigured=Boolean(env.GIGACHAT_AUTH_KEY?.trim());
     return method==='POST'?commit(result):json(result);
   }
   if(path==='/api/overview'&&method==='GET')return json(scopeView(data,person,scope));
+  if(path==='/api/ai-status'&&method==='POST'){
+    valid(['director','deputy','teacher'].includes(scope.role),403,'Проверка подключения доступна сотрудникам');
+    try{return json(await gigachatStatus(env));}catch(error){valid(false,502,error.gigachatHint||'Не удалось проверить подключение');}
+  }
+  if(path==='/api/insights'&&method==='GET'){
+    valid(scope.role!=='student',403,'Аналитика доступна сотрудникам');
+    const students=data.assignments.filter(row=>row.role==='student').map(row=>({id:row.account_id,class_id:row.class_id}));
+    return json(staffInsights({...data,students},person.id,scope,data.practice,data.works||[]));
+  }
   if(path==='/api/grades'&&method==='GET'){
     const students=data.assignments.filter(row=>row.role==='student').map(row=>({
       id:row.account_id,class_id:row.class_id,name:data.accounts.find(account=>account.id===row.account_id).name

@@ -34,6 +34,11 @@ assert.equal(vendor.status,200);assert.ok((await vendor.text()).length>100000);
 console.log('OK: cloud Worker, assignment, isolated demo visitors, 3D assets.');
 
 const endpoint='practice?scope='+studentScope;
+const initial=await student(endpoint);
+const initialQuest=initial.labQuests.find(q=>q.skill==='minus'&&q.assigned);
+const ordinaryWrong=await student(endpoint,{action:'lab-answer',mode:'practice',quest:initialQuest.id,answer:0});
+assert.equal(ordinaryWrong.balance,initial.balance);
+assert.equal(ordinaryWrong.labQuests.find(q=>q.id===initialQuest.id).last.correct,false);
 await student(endpoint,{action:'pet',pet:'ginger'});
 await student(endpoint,{action:'intro'});
 await student(endpoint,{action:'room',room:'library'},400);
@@ -51,7 +56,9 @@ const review2=await teacher('works/'+work2.id+'?scope='+scope);
 await teacher('works/'+work2.id+'/publish?scope='+scope,{value:4,confirm:true,findings:review2.findings});
 const updated=await student(endpoint),nextMission=updated.labQuests.find(q=>q.skill==='minus'&&!q.done);
 assert.ok(nextMission&&nextMission.id!==mission.id,'A new verified work must give a new station');
-const finishedNew=await student(endpoint,{action:'lab-answer',quest:nextMission.id,answer:1});
+const finishedNew=await student(endpoint,{action:'lab-answer',mode:'practice',quest:nextMission.id,answer:1});
+await student(endpoint,{action:'lab-answer',quest:nextMission.id,answer:1},409);
+await student(endpoint,{action:'lab-answer',mode:'practice',quest:mission.id,answer:1},409);
 assert.equal(finishedNew.balance,lab.balance+30);
 assert.ok((await other('practice?scope='+otherScope)).labQuests.every(q=>!q.done));
 const hw={title:'Проверочное ДЗ',questions:[{question:'Сколько будет 3 + 5?',options:['6','8','9'],correct:1,explanation:'Сложи 3 и 5.'}]};
@@ -66,7 +73,7 @@ assert.equal(correctedHomework.balance,incorrectHomework.balance+15);
 assert.ok(correctedHomework.labQuests.find(q=>q.id===hwMission.id).done);
 await student(endpoint,{action:'lab-case',case:'minute',choices:[1]},400);
 const cases=await student(endpoint,{action:'room',room:'cases'});
-assert.equal(cases.room,'cases');assert.equal(cases.labCases.length,3);
+assert.equal(cases.room,'cases');assert.ok(cases.labCases.length>=3);assert.ok(['peter','minute','tutor'].every(id=>cases.labCases.some(x=>x.id===id)));
 assert.ok(cases.labCases.every(q=>!Object.hasOwn(q,'correct')&&!Object.hasOwn(q,'key')));
 const failed=await student(endpoint,{action:'lab-case',case:'minute',choices:[0]});assert.equal(failed.balance,cases.balance);
 const passed=await student(endpoint,{action:'lab-case',case:'minute',choices:[1]});assert.equal(passed.balance,cases.balance+10);assert.ok(passed.labCases.find(q=>q.id==='minute').done);
@@ -74,7 +81,7 @@ const repeated=await student(endpoint,{action:'lab-case',case:'minute',choices:[
 const t1=await student(endpoint,{action:'lab-case',case:'tutor',choices:[0]});assert.equal(t1.labCases.find(q=>q.id==='tutor').step,2);
 const t2=await student(endpoint,{action:'lab-case',case:'tutor',choices:[0]});assert.equal(t2.labCases.find(q=>q.id==='tutor').step,3);
 const t3=await student(endpoint,{action:'lab-case',case:'tutor',choices:[1]});assert.equal(t3.balance,cases.balance+20);assert.ok(t3.labCases.find(q=>q.id==='tutor').done);
-for(const file of ['mascot-gray.glb','mascot-ginger.glb','school-beech.webp','school-parquet.webp']){
+for(const file of ['mascot-gray.glb','mascot-ginger.glb','school-beech.webp','school-parquet.webp','avatar-gray.webp','avatar-ginger.webp','dashboard-gray.webp','dashboard-ginger.webp']){
  const res=await worker.fetch(new Request('https://school.test/assets/'+file,{headers:{'oai-authenticated-user-id':'visitor-1'}}),env);
  assert.equal(res.status,200);const data=Buffer.from(await res.arrayBuffer());
  if(file.endsWith('.glb')){assert.equal(res.headers.get('content-type'),'model/gltf-binary');assert.equal(data.subarray(0,4).toString(),'glTF');}
@@ -87,3 +94,55 @@ for(const pet of ['gray','ginger']){
  for(const name of ['MascotRoot','Head','Torso','ArmL','ArmR','LegL','LegR','EyeL','EyeR','Mouth','Smile','Tail','GearHat','GearGlasses','GearScarf','GearBag','GearSport'])assert.ok(model.scene.getObjectByName(name),pet+': '+name);
 }
 console.log('OK: four rooms, new teacher work creates a new mission, correct/incorrect answers, 3 case types, no replay rewards, valid GLBs.');
+
+// Staff scopes, real homework parity, stale submissions, and safe no-key mode.
+const director=createClient('visitor-1'),deputy=createClient('visitor-1'),maxim=createClient('visitor-1');
+await director('login',{login:'director',password:'SchoolDemo2026!'});
+const d=(await director('me')).roles.find(r=>r.role==='director').id;
+await deputy('login',{login:'deputy',password:'SchoolDemo2026!'});
+const deputyRoles=(await deputy('me')).roles;
+const dep=deputyRoles.find(r=>r.role==='deputy').id,head=deputyRoles.find(r=>r.role==='homeroom').id,russian=deputyRoles.find(r=>r.role==='teacher').id;
+const overview=await director('insights?scope='+d);
+assert.equal(overview.students,3);assert.equal(overview.classes,3);assert.ok(overview.published>=2);
+const d2=await deputy('insights?scope='+dep);assert.equal(d2.students,3);
+const headView=await deputy('insights?scope='+head);assert.equal(headView.students,2);assert.equal(headView.classes,1);
+const ruView=await deputy('insights?scope='+russian);assert.equal(ruView.bySubject.length,1);assert.equal(ruView.published,0);
+await student('insights?scope='+studentScope,undefined,403);
+await student('ai-status?scope='+studentScope,{},403);
+assert.deepEqual(await director('ai-status?scope='+d,{}),{configured:false,reachable:false,modelAvailable:false});
+assert.equal((await student('config')).gigaConfigured,false);
+const two={title:'Пример на два вопроса',questions:[...hw.questions,{question:'2 + 2',options:['3','4','5'],correct:1,explanation:'2 + 2 = 4'}]};
+const newDraft=await teacher('practice?scope='+scope,{action:'homework-save',...two});
+const newId=newDraft.homeworks.find(h=>h.title===two.title).id;
+await teacher('practice?scope='+scope,{action:'homework-publish',id:newId,student:5,...two});
+const inLab=await student(endpoint,{action:'room',room:'lab'});
+assert.equal(inLab.labHomeworks.find(x=>x.homeworkId===newId).step,1);
+const partial=await student(endpoint,{action:'homework-step',id:newId,step:1,answer:1});
+assert.equal(partial.homeworks.find(x=>x.id===newId).draft[0],1);
+assert.equal(partial.labHomeworks.find(x=>x.homeworkId===newId).step,2);
+await student(endpoint,{action:'homework-step',id:newId,step:1,answer:1},409);
+const submitted=await student(endpoint,{action:'homework-submit',id:newId,answers:[1,1]});
+assert.equal(submitted.balance,inLab.balance+30);
+assert.equal(submitted.labHomeworks.find(x=>x.homeworkId===newId).done,true);
+await student(endpoint,{action:'homework-step',id:newId,step:2,answer:1},409);
+await student(endpoint,{action:'homework-submit',id:newId,answers:[1,1]},409);
+// Completing a whole homework in 3D must update the regular interface.
+const newDraft2=await teacher('practice?scope='+scope,{action:'homework-save',...two,title:'Игра → практика'});
+const newId2=newDraft2.homeworks.find(h=>h.title==='Игра → практика').id;
+await teacher('practice?scope='+scope,{action:'homework-publish',id:newId2,student:5,...two,title:'Игра → практика'});
+await student(endpoint,{action:'homework-step',id:newId2,step:1,answer:1});
+const solved=await student(endpoint,{action:'homework-step',id:newId2,step:2,answer:1});
+assert.equal(solved.homeworks.find(x=>x.id===newId2).result.passed,true);
+assert.equal(solved.balance,submitted.balance+30);
+await other('practice?scope='+otherScope,{action:'homework-submit',id:newId2,answers:[1,1]},404);
+// Non-math homework is accessible to another student with no math teacher.
+const {practiceEndpoint,emptyPractice}=await import(new URL('worker/practice.js',cloud));
+const doc=emptyPractice(),check=(ok,status,message)=>{if(!ok)throw Object.assign(Error(message),{status});};
+const teacherScope={role:'teacher',class_id:91,subject_id:99},pupilScope={role:'student',class_id:91};
+const tp=input=>practiceEndpoint({input,scope:teacherScope,user:11,students:[{id:12,name:'Test'}],doc,check,available:null,subjectName:'История'});
+const sp=input=>practiceEndpoint({input,scope:pupilScope,user:12,students:[],doc,check,available:null,subjectName:null});
+const h=tp({action:'homework-save',...hw}).homeworks[0];tp({action:'homework-publish',id:h.id,student:12,...hw});
+sp({action:'homework-submit',id:h.id,answers:[0]});
+const task=sp().labQuests.find(q=>q.id==='h-'+h.id+'-0');assert.ok(task);
+assert.equal(sp({action:'lab-answer',mode:'practice',quest:task.id,answer:1}).balance,15);
+console.log('OK: role-scoped analytics, cross-mode homework and drafts, stale submission rejected, private assignments, non-algebra corrections, honest missing-key status.');

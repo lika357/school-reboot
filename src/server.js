@@ -1,4 +1,4 @@
-import { gigachatHomework,gigachatCase } from './gigachat.js';
+import { gigachatHomework,gigachatCase,gigachatStatus } from './gigachat.js';
 import {emptyPractice,practiceEndpoint,bankHomework,normalizeGeneratedHomework,normalizeGeneratedCase} from './practice.js';
 import { createHash, randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { initDemo, one, passwordHash, passwordMatches, query, run, transaction } from './database.js';
 import { localWorks } from './local-works.js';
-import { gradebookView, gradeDetails } from './gradebook.js';
+import { gradebookView, gradeDetails, staffInsights } from './gradebook.js';
 
 const demo = process.argv.includes('--demo');
 const smtp = !demo && Boolean(process.env.SMTP_USER && process.env.SMTP_PASSWORD && process.env.SCHOOL_PUBLIC_URL);
@@ -30,6 +30,11 @@ const assets = {
   '/app.js': ['app.js','text/javascript'],
   '/school3d.js': ['school3d.js','text/javascript'],
   '/lab-game.js': ['lab-game.js','text/javascript'],
+  '/student-ui.js': ['student-ui.js','text/javascript'],
+  '/assets/avatar-gray.webp': ['assets/avatar-gray.webp','image/webp'],
+  '/assets/avatar-ginger.webp': ['assets/avatar-ginger.webp','image/webp'],
+  '/assets/dashboard-gray.webp': ['assets/dashboard-gray.webp','image/webp'],
+  '/assets/dashboard-ginger.webp': ['assets/dashboard-ginger.webp','image/webp'],
   '/mascots.js': ['mascots.js','text/javascript'],
   '/hero-voice.js': ['hero-voice.js','text/javascript'],
   '/vendor/geometries/RoundedBoxGeometry.js': ['vendor/geometries/RoundedBoxGeometry.js','text/javascript'],
@@ -270,7 +275,7 @@ createServer(async (req,res) => {
         'Content-Security-Policy':"default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"});
       return res.end(bytes);
     }
-    if (req.method === 'GET' && path === '/api/config') return send(res,200,{demo,smtp,testMail:demo,roleNames});
+    if (req.method === 'GET' && path === '/api/config') return send(res,200,{demo,smtp,testMail:demo,gigaConfigured:Boolean(process.env.GIGACHAT_AUTH_KEY?.trim()),roleNames});
     if (req.method === 'POST' && path === '/api/register') {
       return send(res,201,await submitRegistration(await body(req)));
     }
@@ -358,6 +363,7 @@ createServer(async (req,res) => {
           WHERE s.school_id=? AND s.name='Алгебра' AND a.role='teacher' AND a.class_id=? LIMIT 1`,account.school_id,scope.class_id)?.id;
         const students=scope.role==='teacher'?overview(account,scope).accounts:[];
         const result=practiceEndpoint({input,scope,user:account.id,students,doc,check,available,subjectName:scope.subject_name,demoStudent:demo&&['student@example.com','polina@example.com'].includes(account.login)?account.login.split('@')[0]:null});
+        if(scope.role==='teacher')result.gigaConfigured=Boolean(process.env.GIGACHAT_AUTH_KEY?.trim());
         if(input) run('INSERT INTO school_practice VALUES (?,?) ON CONFLICT(school_id) DO UPDATE SET document=excluded.document',
           account.school_id,JSON.stringify(doc));
         return result;
@@ -365,6 +371,22 @@ createServer(async (req,res) => {
       return send(res,200,view);
     }
     if (req.method === 'GET' && path === '/api/overview') return send(res,200,overview(account,scope));
+    if(path==='/api/ai-status'&&req.method==='POST'){
+      check(['director','deputy','teacher'].includes(scope.role),403,'Проверка подключения доступна сотрудникам');
+      await body(req);
+      try{return send(res,200,await gigachatStatus(process.env));}catch(error){check(false,502,error.gigachatHint||'Не удалось проверить подключение');}
+    }
+    if(path==='/api/insights'&&req.method==='GET'){
+      check(scope.role!=='student',403,'Аналитика доступна сотрудникам');
+      const practiceRow=one('SELECT document FROM school_practice WHERE school_id=?',account.school_id);
+      const data={
+        classes:query('SELECT id,name FROM classes WHERE school_id=? ORDER BY name',account.school_id),
+        subjects:query('SELECT id,name FROM subjects WHERE school_id=? ORDER BY name',account.school_id),
+        students:query("SELECT u.id,a.class_id FROM assignments a JOIN accounts u ON u.id=a.account_id WHERE a.role='student' AND u.school_id=?",account.school_id),
+        grades:query('SELECT * FROM grades WHERE school_id=?',account.school_id)
+      };
+      return send(res,200,staffInsights(data,account.id,scope,practiceRow?JSON.parse(practiceRow.document):{},query('SELECT document FROM works WHERE school_id=?',account.school_id).map(row=>JSON.parse(row.document))));
+    }
     if (path === '/api/grades' && req.method === 'GET') {
       return send(res,200,gradebookView({
         classes:query('SELECT id,name FROM classes WHERE school_id=? ORDER BY name',account.school_id),

@@ -1,6 +1,6 @@
 // Shared station pagination, animated learning panel and server-confirmed rewards.
 export const isLearningRoom=room=>room==='lab'||room==='cases';
-export const allStations=(data,room=data.room)=>room==='cases'?data.labCases||[]:data.labQuests||[];
+export const allStations=(data,room=data.room)=>room==='cases'?data.labCases||[]:[...(data.labQuests||[]),...(data.labHomeworks||[])].sort((a,b)=>Number(a.done)-Number(b.done));
 export function stationPage(data,session={},room=data.room){
  const list=allStations(data,room),total=Math.max(1,Math.ceil(list.length/4));
  const page=Math.min(total-1,Math.max(0,Number(session.labPage)||0));
@@ -34,11 +34,14 @@ export function mountStudyDialog(stage,quest,data,handlers,{onClose,onPing}={}){
  close.addEventListener('click',closeDialog);dialog.addEventListener('keydown',onKey);
  function render(){
   panel.replaceChildren();
-  const top=node('div','study-eyebrow',current.category?'КАБИНЕТ ПРОКАЧКИ · 217':'РАБОТА НАД ОШИБКАМИ · 216');panel.append(top);
+  const top=node('div','study-eyebrow',current.category==='homework'?'ДОМАШНЕЕ ЗАДАНИЕ · 216':current.category?'КАБИНЕТ ПРОКАЧКИ · 217':'РАБОТА НАД ОШИБКАМИ · 216');panel.append(top);
   const headline=node('h2','study-title',current.title);panel.append(headline,node('p','study-source',current.source||'Учебная миссия'));
   if(current.total)panel.append(node('p','study-step','Шаг '+current.step+' из '+current.total));
   const prompt=node('div','study-question',current.question);panel.append(prompt);
   if(current.category==='history')panel.append(node('p','study-instruction','Отметь все неверные утверждения. Ошибок: '+current.count+'.'));
+  if(current.hint&&!current.done){const details=node('details','study-hint'),summary=node('summary','', 'Подсказка'),hint=node('p','',current.hint);details.append(summary,hint);panel.append(details);}
+  for(const [i,source] of (current.sources||[]).entries()){let url;try{url=new URL(source);}catch{continue;}if(url.protocol!=='https:')continue;const a=node('a','study-source','Источник '+(i+1));a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';panel.append(a);}
+
   if(current.last){const feedback=node('p','study-feedback',current.last.correct?'✓ '+(current.last.feedback||'Отлично!'):'Попробуй ещё раз. '+(current.last.feedback||'Перечитай задание.'));feedback.dataset.correct=String(Boolean(current.last.correct));panel.append(feedback);}
   if(current.done){const completed=node('div','study-reward-origin study-success','✓ Миссия выполнена');panel.append(completed);const finish=node('button','study-submit','Вернуться в кабинет');finish.onclick=closeDialog;panel.append(finish);return;}
   const form=node('form','study-form'),multi=current.category==='history',choiceBox=node('div','study-options');
@@ -55,7 +58,7 @@ export function mountStudyDialog(stage,quest,data,handlers,{onClose,onPing}={}){
    try{
     const before=latest.balance,result=await handlers.submitQuest(current,choices);
     if(closed||!stage.isConnected)return;
-    latest=result;const next=allStations(result,current.category?'cases':'lab').find(x=>x.id===current.id);if(!next)throw Error('Задание обновилось. Открой его заново.');
+    latest=result;const next=allStations(result,current.category&&current.category!=='homework'?'cases':'lab').find(x=>x.id===current.id);if(!next)throw Error('Задание обновилось. Открой его заново.');
     current=next;const delta=result.balance-before;
     if(delta>0){
      status.textContent='Верно! +'+delta+' очков знаний';button.textContent='Отлично!';

@@ -30,15 +30,17 @@ async function request(stage, url, options) {
 }
 
 async function tokenFor(env) {
-  const key = env.GIGACHAT_AUTH_KEY.trim();
-  if (cachedToken?.key===key && cachedToken.expiry > Date.now()+60000) return cachedToken.value;
+  const key = env.GIGACHAT_AUTH_KEY?.trim(),scope=env.GIGACHAT_SCOPE||'GIGACHAT_API_PERS';
+  if(!key)throw diagnostic('GigaChat не настроен. Нужен серверный ключ авторизации.');
+  if (cachedToken?.key===key && cachedToken.scope===scope && cachedToken.expiry > Date.now()+60000) return cachedToken.value;
   const token = await request('Авторизация',tokenUrl,{
     method:'POST',
     headers:{Authorization:'Basic '+key,RqUID:crypto.randomUUID(),'Content-Type':'application/x-www-form-urlencoded',Accept:'application/json'},
-    body:new URLSearchParams({scope:env.GIGACHAT_SCOPE||'GIGACHAT_API_PERS'}),
+    body:new URLSearchParams({scope}),
   });
   if (typeof token.access_token !== 'string') throw diagnostic('GigaChat · Авторизация — в ответе нет токена.');
-  cachedToken = {key,value:token.access_token,expiry:Number(token.expires_at)};
+  const expiry=Number(token.expires_at);
+  cachedToken = {key,scope,value:token.access_token,expiry:expiry<1e12?expiry*1000:expiry};
   return cachedToken.value;
 }
 
@@ -70,7 +72,7 @@ export async function gigachatReview(work, env) {
 }
 
 export async function gigachatHomework(input,env) {
-  if(!env.GIGACHAT_AUTH_KEY)throw diagnostic('GigaChat не настроен. Для алгебры можно использовать проверенный банк.');
+  if(!env.GIGACHAT_AUTH_KEY?.trim())throw diagnostic('GigaChat не настроен. Для алгебры можно использовать проверенный банк.');
   const result=await request('Генерация ДЗ',apiUrl+'/chat/completions',{
     method:'POST',headers:{Authorization:'Bearer '+await tokenFor(env),Accept:'application/json','Content-Type':'application/json'},
     body:JSON.stringify({model:env.GIGACHAT_MODEL||'GigaChat-2-Max',temperature:.2,max_tokens:4000,messages:[
@@ -84,7 +86,7 @@ export async function gigachatHomework(input,env) {
 }
 
 export async function gigachatCase(input,env) {
-  if(!env.GIGACHAT_AUTH_KEY)throw diagnostic('Для новой темы нужен серверный ключ GigaChat. Готовые темы остаются доступны.');
+  if(!env.GIGACHAT_AUTH_KEY?.trim())throw diagnostic('Для новой темы нужен серверный ключ GigaChat. Готовые темы остаются доступны.');
   const result=await request('Генерация текста',apiUrl+'/chat/completions',{
     method:'POST',headers:{Authorization:'Bearer '+await tokenFor(env),Accept:'application/json','Content-Type':'application/json'},
     body:JSON.stringify({model:env.GIGACHAT_MODEL||'GigaChat-2-Max',temperature:.2,max_tokens:3000,messages:[
@@ -95,4 +97,11 @@ export async function gigachatCase(input,env) {
   const reply=result.choices?.[0]?.message?.content;
   try{return JSON.parse(reply.trim().replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,''));}
   catch{throw diagnostic('GigaChat вернул некорректный черновик.');}
+}
+
+export async function gigachatStatus(env){
+  if(!env.GIGACHAT_AUTH_KEY?.trim())return {configured:false,reachable:false,modelAvailable:false};
+  const result=await request('Список моделей',apiUrl+'/models',{method:'GET',headers:{Authorization:'Bearer '+await tokenFor(env),Accept:'application/json'}});
+  const model=env.GIGACHAT_MODEL||'GigaChat-2-Max';
+  return {configured:true,reachable:true,modelAvailable:Array.isArray(result.data)&&result.data.some(item=>item.id===model),model};
 }
