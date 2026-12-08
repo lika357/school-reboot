@@ -3,8 +3,13 @@ import { workEndpoint } from './work-review.js';
 import { query, one, run, transaction } from './database.js';
 
 export async function localWorks({path, method, input, account, scope, demo, check}) {
-  const subject = scope.role === 'teacher' ? scope.subject_id : Number(input?.subject_id);
+  const assessments=query(`SELECT id,document FROM assessments WHERE school_id=? AND class_id=? AND (?='student' OR subject_id=?)`,account.school_id,scope.class_id,scope.role,scope.subject_id).map(row=>({...JSON.parse(row.document),id:row.id}));
+  const chosen=assessments.find(a=>a.id===Number(input?.assessment_id));
+  const subject = scope.role === 'teacher' ? scope.subject_id : chosen?.subject_id || Number(input?.subject_id);
+  const saveAssessment = row => transaction(()=>Number(run('INSERT INTO assessments (school_id,class_id,subject_id,document) VALUES (?,?,?,?)',account.school_id,row.class_id,row.subject_id,JSON.stringify(row)).lastInsertRowid));
   if (method==='POST' && path==='/api/works' && scope.role==='student') {
+    check(input?.action!=='create-assessment',403,'Общую контрольную создаёт учитель класса');
+    check(!input?.assessment_id&&(!input?.work_type||input.work_type==='homework'),403,'Ученик может загружать только домашние работы. Контрольные загружает учитель.');
     check(one(`SELECT s.id FROM subjects s JOIN assignments a ON a.subject_id=s.id
       JOIN accounts u ON u.id=a.account_id
       WHERE s.school_id=? AND u.school_id=? AND s.id=? AND a.role='teacher' AND a.class_id=?`,
@@ -35,5 +40,5 @@ export async function localWorks({path, method, input, account, scope, demo, che
     }
     return prev.id;
   });
-  return workEndpoint({path,method,input,scope,user:account.id,works,students,save,env:process.env,demo,check});
+  return workEndpoint({path,method,input,scope,user:account.id,works,students,assessments,saveAssessment,save,env:process.env,demo,check});
 }

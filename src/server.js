@@ -333,7 +333,7 @@ createServer(async (req,res) => {
     check(scope,403,'У этого аккаунта нет доступа к выбранной роли');
     if (/^\/api\/works(?:\/\d+(?:\/(?:analyze|publish))?)?$/.test(path) && ['GET','POST'].includes(req.method)) {
       const result = await localWorks({path,method:req.method,
-        input:req.method==='POST'?await body(req,365000):null,account,scope,demo,check});
+        input:req.method==='POST'?await body(req,720000):null,account,scope,demo,check});
       return send(res,result.status||200,result.data);
     }
     if(path==='/api/case-generate'&&req.method==='POST'){

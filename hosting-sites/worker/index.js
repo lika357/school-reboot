@@ -118,6 +118,28 @@ async function maybeToken(rows,raw,message) {
   valid(row,404,message);
   return row;
 }
+// Bound the cost of the public, signed-in demo before any live AI operation.
+function aiDailyLimit(value, fallback, maximum) {
+  const count = Number(value);
+  return value == null || value === '' || !Number.isInteger(count) || count < 0
+    ? fallback : Math.min(count, maximum);
+}
+async function reserveAiOperation(env, userId) {
+  if (!env.GIGACHAT_AUTH_KEY?.trim()) return;
+  const day = new Date().toISOString().slice(0,10);
+  const overall = aiDailyLimit(env.GIGACHAT_DAILY_LIMIT,40,1000);
+  const individual = aiDailyLimit(env.GIGACHAT_VISITOR_LIMIT,12,overall);
+  const keys = [
+    ['__giga_quota__:'+day+':'+await digest(userId),individual,'Лимит GigaChat для вашей демоверсии на сегодня исчерпан. Доступны ручные задания.'],
+    ['__giga_quota__:'+day+':all',overall,'Общий дневной лимит GigaChat исчерпан. Доступны ручные задания.']
+  ];
+  for (const [id, limit, message] of keys) {
+    valid(limit > 0,429,message);
+    await env.DB.prepare('INSERT OR IGNORE INTO demo_journals VALUES (?,0,?)').bind(id,'{}').run();
+    const update=await env.DB.prepare('UPDATE demo_journals SET revision=revision+1 WHERE user_id=? AND revision<?').bind(id,limit).run();
+    valid(update.meta.changes===1,429,message);
+  }
+}
 async function api(request, env, userId) {
   const url=new URL(request.url);
   const method=request.method;
@@ -132,7 +154,7 @@ async function api(request, env, userId) {
   let input;
   if(method==='POST'){
     valid(!request.headers.get('Origin')||request.headers.get('Origin')===url.origin,403,'Недопустимый источник запроса');
-    const limit=path==='/api/works'?365000:32768;
+    const limit=path==='/api/works'?720000:32768;
     valid(Number(request.headers.get('Content-Length'))<=limit,413,'Запрос слишком большой');
     let body;
     try{body=await request.text();valid(body.length<=limit,413,'Запрос слишком большой');input=JSON.parse(body||'{}');}
@@ -198,17 +220,26 @@ async function api(request, env, userId) {
   valid(scope,403,'У этого аккаунта нет доступа к выбранной роли');
   if (/^\/api\/works(?:\/\d+(?:\/(?:analyze|publish))?)?$/.test(path) && ['GET','POST'].includes(method)) {
     const works = data.works ||= [];
+    const assessments = data.assessments ||= [];
+    const usedMedia=()=>works.reduce((size,row)=>size+(row.photo?.length||0)+(row.task_photo?.length||0),0)+assessments.reduce((size,row)=>size+(row.task_photo?.length||0),0);
+    const saveAssessment=async item=>{
+      valid(assessments.length<40&&usedMedia()+(item.task_photo?.length||0)<=700000,413,'Хранилище фото демоверсии заполнено');
+      item.id=next(assessments);assessments.push(item);await save(env.DB,userId,record);return item.id;
+    };
     const students=data.assignments.filter(row=>row.role==='student' && row.class_id===scope.class_id &&
       (scope.role==='teacher'||row.account_id===person.id)).map(row=>({
         id:row.account_id,name:data.accounts.find(account=>account.id===row.account_id).name
       }));
     if(method==='POST' && path==='/api/works' && scope.role==='student') {
+      valid(input.action!=='create-assessment',403,'Общую контрольную создаёт учитель класса');
+      const chosen=assessments.find(a=>a.id===Number(input.assessment_id)&&a.class_id===scope.class_id);
+      valid(!input.assessment_id&&(!input.work_type||input.work_type==='homework'),403,'Ученик может загружать только домашние работы. Контрольные загружает учитель.');
       valid(data.assignments.some(row=>row.role==='teacher' && row.class_id===scope.class_id &&
-        row.subject_id===Number(input.subject_id)),400,'По этому предмету пока нет учителя в вашем классе');
+        row.subject_id===(chosen?.subject_id||Number(input.subject_id))),400,'По этому предмету пока нет учителя в вашем классе');
     }
     const saveWork = async (item, prev) => {
       if (!prev) {
-        valid(works.length<30 && works.reduce((size,row)=>size+(row.photo?.length||0),0)+(item.photo?.length||0)<=700000,
+        valid(works.length<30 && usedMedia()+(item.photo?.length||0)+(item.task_photo?.length||0)<=700000,
           413,'В облачном демо заполнено хранилище фото. Используйте локальную версию для новых загрузок.');
         item.id=next(works);
         works.push(item);
@@ -223,12 +254,13 @@ async function api(request, env, userId) {
       await save(env.DB,userId,record);
       return item.id;
     };
-    const result = await workEndpoint({path,method,input,scope,user:person.id,works,students,save:saveWork,env,demo:true,check:valid});
+    const result = await workEndpoint({path,method,input,scope,user:person.id,works,students,assessments,saveAssessment,save:saveWork,env,demo:true,check:valid,reserveAI:()=>reserveAiOperation(env,userId)});
     return json(result.data,result.status||200);
   }
   if(path==='/api/case-generate'&&method==='POST'){
     valid(scope.role==='teacher',403,'Генерация доступна учителю');
     valid(typeof input.topic==='string'&&input.topic.trim()&&input.topic.length<=120,400,'Введите тему');
+    await reserveAiOperation(env,userId);
     try{return json(normalizeGeneratedCase(await gigachatCase({topic:input.topic,group:scope.class_name},env),valid));}
     catch(error){if(error.status)throw error;valid(false,502,error.gigachatHint||'Не удалось создать черновик');}
   }
@@ -237,6 +269,7 @@ async function api(request, env, userId) {
     const count=Number(input.count);
     valid(Number.isInteger(count)&&count>=1&&count<=10&&typeof input.topic==='string'&&input.topic.trim()&&input.topic.length<=3000&&['basic','medium','advanced'].includes(input.difficulty),400,'Заполните параметры задания');
     if(input.generator!=='gigachat')return json(bankHomework(input,scope,valid));
+    await reserveAiOperation(env,userId);
     try{
       const draft=await gigachatHomework({topic:input.topic,subject:scope.subject_name,group:scope.class_name,count,difficulty:input.difficulty},env);
       return json(normalizeGeneratedHomework(draft,count,valid));
@@ -252,6 +285,7 @@ async function api(request, env, userId) {
   if(path==='/api/overview'&&method==='GET')return json(scopeView(data,person,scope));
   if(path==='/api/ai-status'&&method==='POST'){
     valid(['director','deputy','teacher'].includes(scope.role),403,'Проверка подключения доступна сотрудникам');
+    await reserveAiOperation(env,userId);
     try{return json(await gigachatStatus(env));}catch(error){valid(false,502,error.gigachatHint||'Не удалось проверить подключение');}
   }
   if(path==='/api/insights'&&method==='GET'){

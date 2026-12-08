@@ -2,7 +2,7 @@ import {attachHeroVoice,stopHeroVoice} from './hero-voice.js';
 import {casesPanel} from './cases-ui.js';
 import {gameSchool} from './game-school.js';
 import {practicePanel,practiceStatus,practiceAssignments,practiceHomework} from './practice-ui.js';
-import { worksPanel, encodeNotebook } from './works-ui.js';
+import { worksPanel, encodeNotebook, updateSharedWorkForm, workListMarkup } from './works-ui.js';
 import { gradebookPanel, periodSelect } from './gradebook-ui.js';
 import {todayPanel,practiceHub,errorsPanel,journalSubnav,pupilPortrait,pupilBalance} from './student-ui.js';
 
@@ -11,7 +11,7 @@ const html = (str) => String(str ?? '').replace(/[&<>"']/g,(char) => ({'&':'&amp
 const state = {config:null,user:null,scope:null,data:null,page:'today',menuOpen:false,classId:null,requests:[]};
 let insights=null;
 const journal = {data:null,period:'',pair:null,editing:null};
-const review = {data:null,work:null,index:0,marking:null};
+const review = {data:null,work:null,index:0,marking:null,assessmentId:null};
 const workUrl = (path='works') => path+'?scope='+state.scope;
 const lab={mode:"overview",topic:"",quest:null};
 const practice={manualDraft:null,data:null,answers:[],skill:'minus',homework:null,filter:''};
@@ -204,6 +204,26 @@ function refreshLearningStations(){
     finally{learningRefreshBusy=false;}
   },20000);
 }
+let workRefreshBusy=false;
+async function refreshWorkQueue(){
+  const target=root.querySelector('[data-works-live]'), scopeId=state.scope;
+  if(!target||document.hidden||state.page!=='works'||review.work||workRefreshBusy)return;
+  workRefreshBusy=true;
+  try{
+    const next=await api(workUrl());
+    if(!target.isConnected||state.scope!==scopeId||state.page!=='works'||review.work)return;
+    const role=state.user.roles.find(r=>r.id===scopeId)?.role;
+    const markup=workListMarkup(next,role==='teacher',state.data?.subjects||[],html);
+    if(JSON.stringify(review.data?.works)!==JSON.stringify(next.works)){
+      target.innerHTML=markup;
+      const count=root.querySelector('[data-work-count]');
+      if(count)count.textContent=next.works.filter(w=>w.status!=='published').length+' на проверке';
+    }
+    review.data=next;
+  }catch{/* Retry on next refresh; keep current uploads intact. */}
+  finally{workRefreshBusy=false;}
+}
+setInterval(refreshWorkQueue,10000);
 function staffDashboard(data,scope){
   if(!data)return '<section class="panel">Загрузка показателей…</section>';
   const wide=['director','deputy'].includes(scope.role);
@@ -406,13 +426,19 @@ root.addEventListener('keydown',(event) => {
 
 root.addEventListener('change',async (event) => {
   const el = event.target;
+  if(el.matches('[data-shared-assessment]')){
+    review.assessmentId=el.value?Number(el.value):null;
+    const assessment=review.data?.assessments?.find(a=>a.id===review.assessmentId);
+    updateSharedWorkForm(el.form,assessment,state.data?.subjects||[],html);
+    return;
+  }
   if(el.id==='practice-skill'){practice.skill=el.value;practice.answers=[];showDashboard();return;}
   if(el.id==='diagnosis-student'){practice.filter=el.value;showDashboard();return;}
   if(el.id==='lab-topic'){lab.topic=el.value;showDashboard();root.querySelector('#lab-topic')?.focus();return;}
   if (el.name === 'role') syncFields(el);
   if (el.id === 'grade-period') {journal.period=el.value;showDashboard();root.querySelector('#grade-period')?.focus();}
   if (el.id === 'scope') {
-    Object.assign(review,{data:null,work:null,index:0,marking:null});
+    Object.assign(review,{data:null,work:null,index:0,marking:null,assessmentId:null});
     state.menuOpen = false;
     practice.answers=[];practice.data=null;practice.skill='minus';practice.homework=null;practice.filter='';
     game.world={};game.shop=false;game.profile=false;
@@ -426,6 +452,13 @@ root.addEventListener('change',async (event) => {
 root.addEventListener('click',async (event) => {
   const button = event.target.closest('button');
   if (!button) return;
+  if(button.hasAttribute('data-work-refresh')){await refreshWorkQueue();return;}
+  if(button.dataset.assessmentPick){
+    review.assessmentId=Number(button.dataset.assessmentPick);
+    const select=root.querySelector('[data-shared-assessment]');
+    if(select){select.value=String(review.assessmentId);select.dispatchEvent(new Event('change',{bubbles:true}));select.scrollIntoView({block:'center',behavior:'smooth'});select.focus({preventScroll:true});}
+    return;
+  }
   if(button.dataset.labPage){
     state.page='practice';state.menuOpen=false;lab.mode=button.dataset.labPage;lab.topic='';lab.quest=null;
     try{await loadDashboard();revealPracticeTop();}catch(error){window.alert(error.message);}return;
@@ -568,7 +601,7 @@ root.addEventListener('click',async (event) => {
   }
   if (button.id === 'logout') {
     stopHeroVoice();disposeWorld?.();disposeWorld=null;
-    try { await api('logout',{}); state.scope=null; Object.assign(game,{intro:0,room:'classroom',shop:false,profile:false,effect:false,target:null,preview:null,replay:false,world:{}}); practice.answers=[]; practice.manualDraft=null; practice.data=null;practice.skill='minus';practice.homework=null;practice.filter='';lab.mode='overview';lab.topic='';lab.quest=null; state.menuOpen=false; state.page='grades'; Object.assign(review,{data:null,work:null,index:0,marking:null}); Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
+    try { await api('logout',{}); state.scope=null; Object.assign(game,{intro:0,room:'classroom',shop:false,profile:false,effect:false,target:null,preview:null,replay:false,world:{}}); practice.answers=[]; practice.manualDraft=null; practice.data=null;practice.skill='minus';practice.homework=null;practice.filter='';lab.mode='overview';lab.topic='';lab.quest=null; state.menuOpen=false; state.page='grades'; Object.assign(review,{data:null,work:null,index:0,marking:null,assessmentId:null}); Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
     catch(error) { window.alert(error.message); }
   }
   if(button.dataset.switchDemo && state.config.demo) {
@@ -700,10 +733,26 @@ root.addEventListener('submit',async (event) => {
       const id=review.work.id;
       await api(workUrl('works/'+id+'/publish'),{value:data.value,confirm:data.confirm==='on',findings:review.work.findings});
       await openWork(id);
+    } else if (form.dataset.action==='assessment') {
+      const hasPhoto=Boolean(data.task_photo_file?.size);
+      if(!String(data.task||'').trim()&&!hasPhoto)throw new Error('Введите условия или приложите фото.');
+      const input={action:'create-assessment',title:data.title,task:data.task,criteria:data.criteria};
+      if(hasPhoto)input.task_photo=await encodeNotebook(data.task_photo_file);
+      const result=await api(workUrl(),input);
+      review.assessmentId=result.assessment_id;
+      review.data=await api(workUrl());
+      showDashboard();
+      root.querySelector('[data-shared-assessment]')?.scrollIntoView({block:'center'});
     } else if (form.dataset.action==='works') {
-      const input = data.example==='true' ? {example:true,student_id:data.student_id}
-        : {...data,photo:await encodeNotebook(data.photo_file)};
+      const input = data.example==='true' ? {example:true,student_id:data.student_id} : {...data};
+      if (!input.example) {
+        const hasTaskPhoto = Boolean(data.task_photo_file?.size);
+        if (data.work_type!=='homework' && !data.assessment_id && !String(data.task||'').trim() && !hasTaskPhoto) throw new Error('Введите условия заданий или прикрепите их фото.');
+        input.photo=await encodeNotebook(data.photo_file);
+        if (hasTaskPhoto) input.task_photo=await encodeNotebook(data.task_photo_file);
+      }
       delete input.photo_file;
+      delete input.task_photo_file;
       const result = await api(workUrl(),input);
       await openWork(result.id);
     } else {
@@ -755,7 +804,7 @@ async function reviewClick(button,event) {
   const match = (key) => button.hasAttribute('data-work-'+key);
   if (match('analyze')) {
     const status=root.querySelector('[data-work-status]');
-    if(!review.work.example&&!window.confirm('Фото и условие будут переданы GigaChat для анализа. Убедитесь, что имя, школа, класс и другие личные данные скрыты. Продолжить?'))return;
+    if(!review.work.example&&!window.confirm('Фото решения, фото условий и введённый текст (если есть) будут переданы GigaChat для анализа. Убедитесь, что имя, школа, класс и другие личные данные скрыты. Продолжить?'))return;
     button.disabled=true;
     status.textContent=review.work.example?'Готовим учебный пример…':'GigaChat готовит разбор…';
     const id=review.work.id;
