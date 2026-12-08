@@ -110,20 +110,21 @@ export function worksPanel(state, scope, subjects, html, roles=[scope]) {
         <div class="finding-actions"><button type="button" class="secondary" data-work-mark>${state.marking?'Отменить выделение':'Выделить на фото'}</button>
         ${active.box?'<button type="button" class="secondary" data-work-clear>Убрать рамку</button>':''}
         <button type="button" class="secondary" data-work-remove>Удалить замечание</button></div>`:`<p>${html(active.comment)}</p>${!teacher&&row.status==='published'&&active.kind==='error'&&active.skill_id?`<button type="button" class="mock-primary" data-work-skill="${html(active.skill_id)}" data-source-work="${html(row.id)}">Работа над этой ошибкой</button>`: ''}`}</div>`
-        :'<p class="muted">Замечаний пока нет.</p>'}
+        :row.model==='gigachat'?'<div class="catalog-review-note"><strong>GigaChat завершил анализ, но не нашёл замечаний.</strong><small>Это не гарантирует, что ошибок нет. Сверьте каждое решение с условиями, повторите анализ или добавьте замечание вручную.</small></div>':'<p class="muted">Замечаний пока нет.</p>'}
       ${state.marking?'<p class="mark-hint" role="status">Зажмите мышь или приложите палец к одному углу ошибки и протяните рамку до противоположного угла.</p>':''}
       ${editable?`<div class="finding-actions review-primary-actions">
-        ${!row.example&&(row.photo||row.catalog_id)?'<button type="button" data-work-local-ai>Разобрать фото с ИИ</button><button type="button" class="secondary" data-local-ai-cancel hidden>Отменить</button>':''}
-        ${row.key_available?'<button type="button" class="secondary" data-work-analyze>Сверить по ключу</button>':mode==='gigachat'&&!row.example?'<button type="button" class="secondary" data-work-analyze>Разобрать с GigaChat</button>':''}
+        ${row.key_available?'<button type="button" data-work-analyze>Сверить по ключу</button>':mode==='gigachat'&&!row.example?'<button type="button" data-work-analyze>Разобрать с GigaChat</button>':''}
         <button type="button" class="secondary" data-work-add ${row.findings.length>=12?'disabled':''}>Добавить замечание</button>
         </div>
+      <p class="feedback review-live-status" data-work-status role="status" aria-live="polite"></p>
+      ${!row.example&&(row.photo||row.catalog_id)?`<details class="ai-review-info"><summary>Другие способы проверки</summary><p class="muted">ИИ на устройстве требует загрузки модели (до 2,7 ГБ). Это запасной вариант.</p><div class="finding-actions"><button type="button" class="secondary" data-work-local-ai>Разобрать на устройстве (Qwen)</button><button type="button" class="secondary" data-local-ai-cancel hidden>Отменить</button></div></details>`:''}
       <details class="ai-review-info"><summary>Как работает проверка</summary><p>ИИ предлагает замечания по распознанному тексту или изображению. Учитель сверяет их с работой, отмечает ошибки на фото и выставляет итоговую отметку. При необходимости можно проверить работу вручную.</p></details>
       <form data-work-publish class="work-publish">
         <label>Итоговая отметка<select name="value" required><option value="">Выбрать</option>${[5,4,3,2,1].map(n=>`<option value="${n}" ${row.suggested_value===n?'selected':''}>${n}</option>`).join('')}</select></label>
         <label class="work-confirm"><input type="checkbox" name="confirm" required>Я проверил(а) комментарии и рамки</label>
         <button>Опубликовать</button><p class="feedback" aria-live="polite"></p>
       </form>`:row.status==='published'?`<p class="work-value">Отметка <strong>${row.value}</strong></p>${teacher&&row.recommendations?.length?`<section class="work-recommendations"><h3>Следующий шаг · индивидуальная практика</h3><p class="muted">Рекомендации по подтверждённым ошибкам в последних работах ученика. GigaChat составит вопросы; решение о назначении остаётся за учителем.</p>${row.recommendations.map((r,i)=>`<article><strong>${html(r.topic)}</strong><small>${r.repeated} из ${r.reviewed} проверенных работ с этой ошибкой · ${r.difficulty==='basic'?'Базовый':'Средний'} уровень</small><button type="button" class="secondary" data-work-recommend="${i}" ${r.assigned?'disabled':''}>${r.completed?'Исправлено':r.assigned?'Тест уже назначен':'Подготовить тест с GigaChat'}</button></article>`).join('')}</section>`:''}`:'<p class="muted">Учитель ещё проверяет работу.</p>'}
-      <p class="feedback" data-work-status aria-live="polite"></p></div>
+      </div>
     </div></section>`;
 }
 

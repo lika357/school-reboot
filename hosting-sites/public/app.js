@@ -1036,14 +1036,16 @@ async function reviewClick(button,event) {
     const status=root.querySelector('[data-work-status]');
     if(review.work.key_available&&review.work.findings.length&&!window.confirm('Заменить текущие замечания результатом сверки с ключом?'))return;
     if(!review.work.example&&!review.work.key_available&&!window.confirm('Фото решения, фото условий и введённый текст (если есть) будут переданы GigaChat для анализа. Убедитесь, что имя, школа, класс и другие личные данные скрыты. Продолжить?'))return;
-    button.disabled=true;
-    status.textContent=review.work.example||review.work.key_available?'Сверяем с ключом…':'GigaChat готовит разбор…';
+    const controls=[...root.querySelectorAll('.review-shell [data-work-analyze],.review-shell [data-work-local-ai],.review-shell [data-work-publish] button')];controls.forEach(b=>b.disabled=true);
+    cancelLocalAI();
+    const originalLabel=button.textContent;button.textContent='Проверяем…';
+    status.textContent=review.work.example||review.work.key_available?'Сверяем с ключом…':'GigaChat проверяет фото. Это может занять до минуты. При пустом результате проводится повторная сверка.';
     const id=review.work.id;
     const scope=state.scope;
     try {
       await api(workUrl('works/'+id+'/analyze'),{confirmPrivacy:true});
-      if (state.scope===scope && review.work?.id===id) await openWork(id);
-    } catch (error) {status.textContent=error.message;} finally {button.disabled=false;}
+      if (state.scope===scope && review.work?.id===id){await openWork(id);const feedback=root.querySelector('[data-work-status]');if(feedback)feedback.textContent=review.work.findings.length?'Проверка завершена · замечаний: '+review.work.findings.length+'. Проверьте их перед публикацией.':'Проверка завершена. Замечаний нет в ответе ИИ; необходима сверка учителем.';}
+    } catch (error) {status.textContent=error.message;} finally {controls.forEach(b=>b.disabled=false);button.textContent=originalLabel;}
     return;
   }
   if (match('back')) {cancelLocalAI();review.work=null;}

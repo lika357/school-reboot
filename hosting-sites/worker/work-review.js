@@ -203,7 +203,20 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
     if (reserveAI) await reserveAI();
     let findings;
     try {
-      findings = workFindings(await gigachatReview({...full,photo:image},env));
+      // Ask the model to solve each task independently, transcribe and compare
+      // the student's actual answer, including signs, before reporting findings.
+      const audit='Проверь ВСЕ номера по порядку, не только первые строки. Для каждого номера сначала самостоятельно реши данное условие, затем внимательно прочитай фактический итог ученика на фото и сравни. Особое внимание знакам + и −, свободным членам, коэффициентам и промежуточным равенствам. Не считай ответ верным только потому, что ход решения похож. Если невозможно прочитать ответ, верни manual с номером. В список findings включай только реальные несоответствия и нечитаемые фрагменты.';
+      const criteria=(extra)=>[workText(full.criteria,Math.max(0,1599-extra.length)),extra].filter(Boolean).join('\n');
+      findings=workFindings(await gigachatReview({...full,photo:image,criteria:criteria(audit)},env));
+      if(!findings.length){
+        // A successful yet empty vision result can be a false negative.
+        // Spend a separately metered request and never fabricate a finding.
+        try{
+          if(reserveAI)await reserveAI();
+          const retry='Повторная независимая сверка с нуля. Сопоставь КАЖДЫЙ ответ на фото с самостоятельно вычисленным ответом по условию. Перечитай все символы в конце строк, в том числе знак перед константой. Отметь конкретные расхождения, укажи что написано и что должно быть; не заявляй ошибку без видимого доказательства. Если хотя бы один ответ невозможно разобрать, добавь manual. Если всё верно, верни пустой findings.';
+          findings=workFindings(await gigachatReview({...full,photo:image,criteria:criteria(retry)},env));
+        }catch(error){/* Keep the first honest result; UI explicitly warns about missed errors. */}
+      }
     } catch (error) {
       check(false,502,error.gigachatHint || 'GigaChat не вернул разбор. Можно повторить запрос или проверить вручную.');
     }
