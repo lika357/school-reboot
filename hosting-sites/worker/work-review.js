@@ -44,6 +44,22 @@ export function workFindings(value) {
 }
 
 
+export function workRecommendations(work,works,assignments=[]){
+  if(work.status!=='published')return [];
+  const topicKey=f=>(workText(f.skill,100)||'').toLocaleLowerCase('ru-RU');
+  const history=works.filter(w=>w.status==='published'&&w.student_id===work.student_id&&w.class_id===work.class_id&&w.subject_id===work.subject_id)
+    .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))||b.id-a.id).slice(0,5);
+  if(!history.some(w=>w.id===work.id))history.splice(4,1,work);
+  const topics=new Map();
+  for(const finding of work.findings||[]){
+    const key=topicKey(finding);if(finding.kind!=='error'||!key||topics.has(key))continue;
+    const repeated=history.filter(w=>(w.findings||[]).some(f=>f.kind==='error'&&topicKey(f)===key)).length;
+    const assigned=assignments.filter(a=>a.student===work.student_id&&a.sourceWork===work.id&&a.sourceTopic===key&&a.kind==='homework');
+    topics.set(key,{topic:finding.skill,student:work.student_id,sourceWork:work.id,difficulty:repeated>=3?'basic':'medium',repeated,reviewed:history.length,assigned:assigned.length>0,completed:assigned.some(a=>a.completed_at)});
+  }
+  return [...topics.values()];
+}
+
 export function classErrorTopics(works,assignments=[]) {
   const groups=new Map();
   for(const work of works.filter(w=>w.status==='published')){
@@ -53,7 +69,7 @@ export function classErrorTopics(works,assignments=[]) {
       if(!groups.has(key))groups.set(key,{title,count:0,fixed:0,students:new Set()});
       const g=groups.get(key);g.count++;g.students.add(work.student_id);
       const skill=f.skill_id===null?null:skillId(f.skill_id||f.skill);
-      if(skill&&assignments.some(a=>a.sourceWork===work.id&&a.student===work.student_id&&a.kind==='skill'&&a.target===skill&&a.completed_at))g.fixed++;
+      if(assignments.some(a=>a.sourceWork===work.id&&a.student===work.student_id&&a.completed_at&&((skill&&a.kind==='skill'&&a.target===skill)||(a.kind==='homework'&&a.sourceTopic===key))))g.fixed++;
     }
   }
   return [...groups.values()].map(g=>({title:g.title,count:g.count,fixed:g.fixed,studentIds:[...g.students]}))
@@ -78,7 +94,7 @@ export function demoReview() {
     box:[.13,.36,.61,.16]}];
 }
 
-export async function workEndpoint({path,method,input,scope,user,works,students,assessments=[],saveAssessment,save,env,demo,aiEnabled=Boolean(env.GIGACHAT_AUTH_KEY?.trim()),catalogAssets={},check,reserveAI}) {
+export async function workEndpoint({path,method,input,scope,user,works,students,assessments=[],practiceAssignments=[],saveAssessment,save,env,demo,aiEnabled=Boolean(env.GIGACHAT_AUTH_KEY?.trim()),catalogAssets={},check,reserveAI}) {
   check(workRoles.includes(scope.role),403,'Роль не открывает этот раздел');
   const mode = aiEnabled ? 'gigachat' : 'local';
   const visible = works.filter(row=>workAccess(row,scope,user));
@@ -93,7 +109,7 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
   const expanded = work => {
     const a=assessmentFor(work), typed={...work,work_type:workType(work)};
     const full=a?{...typed,task:a.task,task_photo:a.task_photo,...(scope.role==='teacher'?{criteria:a.criteria}: {})}:typed;
-    return scope.role==='teacher'?{...full,key_available:keyAvailable(full)}:full;
+    return scope.role==='teacher'?{...full,key_available:keyAvailable(full),recommendations:workRecommendations(full,visible,practiceAssignments)}:full;
   };
   const sharedViews = shared.map(a=>{
     const submissions=visible.filter(w=>w.assessment_id===a.id);

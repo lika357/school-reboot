@@ -1,10 +1,10 @@
 import {runLocalAI,cancelLocalAI,reviewImages} from './local-ai.js';
 import {attachHeroVoice,stopHeroVoice} from './hero-voice.js';
-import {gameSchool} from './game-school.js?v=51';
+import {gameSchool} from './game-school.js?v=57';
 import {practicePanel,practiceStatus,practiceAssignments,practiceHomework} from './practice-ui.js';
 import { worksPanel, encodeNotebook, updateSharedWorkForm, workListMarkup, assessmentOptions, assessmentCards, teacherDestinations, destinationSubjects } from './works-ui.js';
 import { gradebookPanel, periodSelect } from './gradebook-ui.js';
-import {todayPanel,practiceHub,errorsPanel,journalSubnav,pupilPortrait,pupilBalance} from './student-ui.js?v=51';
+import {todayPanel,practiceHub,errorsPanel,journalSubnav,pupilPortrait,pupilBalance} from './student-ui.js?v=57';
 
 const root = document.querySelector('#app');
 const html = (str) => String(str ?? '').replace(/[&<>"']/g,(char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -14,7 +14,7 @@ const journal = {data:null,period:'',pair:null,editing:null};
 const review = {data:null,work:null,index:0,marking:null,assessmentId:null};
 const workUrl = (path='works', scopeId=state.scope) => path+'?scope='+scopeId;
 const lab={mode:"overview",topic:"",quest:null};
-const practice={manualDraft:null,data:null,answers:[],skill:'minus',homework:null,filter:''};
+const practice={recommendation:null,manualDraft:null,data:null,answers:[],skill:'minus',homework:null,filter:''};
 const game={voice:{},intro:0,room:'classroom',shop:false,profile:false,effect:false,target:null,preview:null,replay:false,world:{}};
 let disposeWorld=null;
 const navIcons = {
@@ -319,7 +319,7 @@ function showDashboard() {
     const world=root.querySelector('[data-world-stage]');
     if(world){
       if(['lab','cases','library'].includes(practice.data.room))refreshLearningStations();
-      import('./school3d.js?v=52').then(async module=>{
+      import('./school3d.js?v=57').then(async module=>{
         await module.prepareMascot(practice.data.pet,practice.data.equipped);
         if(!world.isConnected)return;
         disposeWorld=module.mountSchool3D(world,practice.data,{
@@ -341,7 +341,7 @@ function showDashboard() {
     }
     else {
       const hero=root.querySelector('[data-hero-scene]');
-      if(hero)import('./school3d.js?v=52').then(async module=>{
+      if(hero)import('./school3d.js?v=57').then(async module=>{
         await module.prepareMascot(practice.data.pet,hero.dataset.heroGear||null);
         if(hero.isConnected)disposeWorld=module.mountHeroScene(hero,practice.data);
       }).catch(()=>{/* Animated portrait remains available without WebGL. */});
@@ -350,7 +350,7 @@ function showDashboard() {
   }
   clearSchoolFullscreen();
 
-  if(current==='diagnosis')content=practicePanel(current,practice.data,practice.answers,html,practice);
+  if(current==='diagnosis')content=practicePanel(current,practice.data,practice.answers,html,{...practice,recommendation:practice.recommendation?.scope===state.scope?practice.recommendation:null});
   if(current==='practice'&&practice.data){
     const overview=practiceHub(practice.data,lab.mode,html);
     if(lab.mode==='overview')content=overview;
@@ -401,6 +401,7 @@ function showDashboard() {
         <label class="scope-control">Роль и назначение<select id="scope" aria-label="Роль и назначение">${roleOptions}</select></label>
         ${student?'':period}
         ${demoRoomPanel(true)}
+        ${state.config.demo&&practice.data?.demoStudent&&student?'<button type="button" class="secondary account-reset-button" data-reset-demo>Сбросить весь прогресс</button>':''}
         ${state.config.demo&&Object.hasOwn(demos,account.login)?`<details class="sidebar-demo-switch"><summary>Сменить аккаунт</summary><div class="sidebar-demo-roles">${Object.entries(demos).filter(([id])=>id!==account.login).map(([id,label])=>`<button type="button" class="secondary" data-switch-demo="${id}">${label}</button>`).join('')}</div><p class="feedback" data-demo-feedback aria-live="polite"></p></details>`:''}
       </div>
       <div class="workspace-mascots">${student?`<div class="pupil-sidebar-progress"><div class="pupil-sidebar-identity"><img src="${pupilPortrait(practice.data)}" alt=""><div><p>Твой герой</p><strong>${practice.data?.petChosen?(practice.data.pet==='ginger'?'СберКошка':'СберКот'):'Выбери персонажа'}</strong></div></div><button class="secondary" data-page="school">Открыть игру →</button>${practice.data?.petChosen?'<button type="button" class="pupil-restart-link" data-game-restart>Начать игру заново</button>':''}</div>`:''}</div>
@@ -454,7 +455,7 @@ async function switchDemoRole(id,page='today',mode='overview',guide=false){
 async function loadDashboard() {
   state.user = await api('me');
   const role = state.user.roles.find((value) => value.id === state.scope) || state.user.roles[0];
-  if(state.scope!==role.id)practice.manualDraft=null;
+  if(state.scope!==role.id){practice.manualDraft=null;practice.recommendation=null;}
   state.scope = role.id;
   state.data = await api('overview?scope='+state.scope);
   if (role.role==='student'||state.page==='diagnosis') practice.data=await api('practice?scope='+state.scope);
@@ -544,7 +545,16 @@ root.addEventListener('click',async (event) => {
     if(select){select.value=String(review.assessmentId);select.dispatchEvent(new Event('change',{bubbles:true}));select.scrollIntoView({block:'center',behavior:'smooth'});select.focus({preventScroll:true});}
     return;
   }
+  if(button.dataset.workRecommend!==undefined){
+    const r=review.work?.recommendations?.[Number(button.dataset.workRecommend)];if(!r||r.assigned)return;
+    const name=review.data?.students?.find(s=>s.id===r.student)?.name||'Ученик';
+    const scope=state.scope;state.page='diagnosis';review.work=null;
+    try{await loadDashboard();if(state.scope!==scope)return;practice.recommendation={...r,name,scope};showDashboard();root.querySelector('.simple-test-generator')?.scrollIntoView({block:'start'});}catch(e){window.alert(e.message);}
+    return;
+  }
+  if(button.dataset.clearRecommendation!==undefined){practice.recommendation=null;showDashboard();return;}
   if(button.dataset.testTopic!==undefined){
+    if(practice.recommendation){practice.recommendation=null;showDashboard();}
     const topic=root.querySelector('form[data-action="homework-generate"] [name="topic"]');
     if(topic){topic.value=button.dataset.testTopic;const skill=topic.form.querySelector('[data-bank-topic]');if(skill&&button.dataset.testSkill)skill.value=button.dataset.testSkill;topic.scrollIntoView({block:'center',behavior:'smooth'});topic.focus({preventScroll:true});}return;
   }
@@ -706,7 +716,7 @@ root.addEventListener('click',async (event) => {
   if (button.id === 'logout') {
     cancelLocalAI();
     stopHeroVoice();disposeWorld?.();disposeWorld=null;
-    try { await api('logout',{}); state.scope=null; Object.assign(game,{intro:0,room:'classroom',shop:false,profile:false,effect:false,target:null,preview:null,replay:false,world:{}}); practice.answers=[]; practice.manualDraft=null; practice.data=null;practice.skill='minus';practice.homework=null;practice.filter='';lab.mode='overview';lab.topic='';lab.quest=null; state.menuOpen=false; state.page='grades'; Object.assign(review,{data:null,work:null,index:0,marking:null,assessmentId:null}); Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
+    try { await api('logout',{}); state.scope=null; Object.assign(game,{intro:0,room:'classroom',shop:false,profile:false,effect:false,target:null,preview:null,replay:false,world:{}}); practice.answers=[]; practice.manualDraft=null;practice.recommendation=null; practice.data=null;practice.skill='minus';practice.homework=null;practice.filter='';lab.mode='overview';lab.topic='';lab.quest=null; state.menuOpen=false; state.page='grades'; Object.assign(review,{data:null,work:null,index:0,marking:null,assessmentId:null}); Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
     catch(error) { window.alert(error.message); }
   }
   if(button.dataset.switchDemo && state.config.demo) {
@@ -722,13 +732,14 @@ root.addEventListener('click',async (event) => {
     return;
   }
   if(button.hasAttribute('data-reset-demo')) {
-    if(!window.confirm('Сбросить очки, покупки, героя и результаты практики этого тестового ученика?')) return;
+    if(!window.confirm('Сбросить весь прогресс этого демонстрационного ученика: работы, оценки, ответы, очки, покупки и героя? Другие аккаунты и карточки заданий сохранятся. Отменить нельзя.')) return;
     try {
       practice.answers=[];
       Object.assign(game,{intro:0,room:'classroom',shop:false,profile:false,effect:false,target:null,preview:null,replay:false,world:{}});
-      await updatePractice({action:'reset'});
-      root.querySelector('[data-demo-feedback]').textContent='Прогресс сброшен.';
-    } catch(error) {root.querySelector('[data-demo-feedback]').textContent=error.message;}
+      await updatePractice({action:'reset',confirm:true});
+      Object.assign(review,{work:null,data:null,index:0,marking:null});practice.homework=null;lab.mode='overview';state.page='today';state.menuOpen=false;await loadDashboard();
+      window.alert('Прогресс сброшен.');
+    } catch(error) {window.alert(error.message);}
     return;
   }
   if (button.dataset.demo) {
@@ -828,7 +839,7 @@ root.addEventListener('submit',async (event) => {
         data.skill=skill.id;
       }
       if(data.generator==='manual'){
-        practice.manualDraft={id:null,title:data.topic.trim().slice(0,120),questions:Array.from({length:Number(data.count)},()=>({question:'',options:['','',''],correct:0,explanation:''}))};
+        practice.manualDraft={id:null,sourceWork:Number(data.sourceWork)||null,sourceTopic:data.sourceTopic||null,recommendedStudent:Number(data.recommendedStudent)||null,title:data.topic.trim().slice(0,120),questions:Array.from({length:Number(data.count)},()=>({question:'',options:['','',''],correct:0,explanation:''}))};
         showDashboard();root.querySelector('[data-action="homework-edit"][data-homework=""]')?.scrollIntoView({block:'start'});
       }else if(data.generator==='local-ai'){
         if(![1,3].includes(Number(data.count)))throw Error('Выберите 1 или 3 вопроса для ИИ на устройстве.');
@@ -841,13 +852,15 @@ root.addEventListener('submit',async (event) => {
           const draft=await runLocalAI('homework',{topic:data.topic,count:Number(data.count),difficulty:data.difficulty,subject:practice.data.subject},msg=>{status.textContent=msg;});
           if(state.scope!==scope||!form.isConnected)return;
           if(!window.confirm('Модель подготовила черновик. Сохранить его для проверки и редактирования?')){status.textContent='Черновик не сохранён.';return;}
-          await updatePractice({action:'homework-save',...draft});
+          await updatePractice({action:'homework-save',...draft,sourceWork:Number(data.sourceWork)||null,sourceTopic:data.sourceTopic,recommendedStudent:Number(data.recommendedStudent)||null});
+          practice.recommendation=null;showDashboard();
           root.querySelector('[data-action="homework-edit"]')?.scrollIntoView({block:'start',behavior:'smooth'});
         }finally{cancel.hidden=true;}
       }else{
         if(data.generator==='gigachat'&&!window.confirm('Тема или конспект будут переданы GigaChat. Убедитесь, что там нет личных данных. Продолжить?'))return;
         const draft=await api('homework-generate?scope='+state.scope,data);
-        await updatePractice({action:'homework-save',...draft});
+        await updatePractice({action:'homework-save',...draft,sourceWork:Number(data.sourceWork)||null,sourceTopic:data.sourceTopic,recommendedStudent:Number(data.recommendedStudent)||null});
+          practice.recommendation=null;showDashboard();
         root.querySelector('[data-action="homework-edit"]')?.scrollIntoView({block:'start',behavior:'smooth'});
       }
     } else if(form.dataset.action==='homework-edit'){
@@ -855,10 +868,12 @@ root.addEventListener('submit',async (event) => {
       const questions=Object.keys(data).filter(key=>/^q-\d+$/.test(key)).map(key=>key.slice(2)).filter(i=>!data['remove-'+i]).map(i=>({question:data['q-'+i],options:[0,1,2].map(j=>data['o-'+i+'-'+j]),correct:Number(data['c-'+i]),explanation:data['e-'+i]}));
       let id=form.dataset.homework||null;
       if(!id){
-        const result=await api('practice?scope='+state.scope,{action:'homework-save',title:data.title,questions});
+        const result=await api('practice?scope='+state.scope,{action:'homework-save',title:data.title,questions,sourceWork:practice.manualDraft?.sourceWork,sourceTopic:practice.manualDraft?.sourceTopic,recommendedStudent:practice.manualDraft?.recommendedStudent});
         id=result.homeworks.filter(h=>h.status==='draft').at(-1).id;practice.manualDraft=null;
       }
       await updatePractice({action:data.mode==='publish'?'homework-publish':'homework-save',id,title:data.title,questions,student:data.student,confirm:data.confirm==='on'});
+    } else if(form.dataset.action==='homework-step'){
+      await updatePractice({action:'homework-step',mode:'practice',id:form.dataset.homework,step:Number(form.dataset.step),answer:Number(data.answer)});revealPracticeTop();
     } else if(form.dataset.action==='homework-submit'){
       const row=practice.data.homeworks.find(h=>h.id===form.dataset.homework);
       await updatePractice({action:'homework-submit',id:row.id,answers:row.questions.map((_,i)=>Number(data['answer-'+i]))});
@@ -963,12 +978,39 @@ function rememberComment() {
   const comment = root.querySelector('[data-finding-comment]');
   const finding=review.work?.findings[review.index];
   if (comment && finding) finding.comment=comment.value;
+  const topic=root.querySelector('[data-finding-topic]');if(topic&&finding)finding.skill=topic.value;
   const kind=root.querySelector('[data-finding-kind]');
   if(kind&&finding)finding.kind=kind.value;
   const skill=root.querySelector('[data-finding-skill]');
   if(skill&&finding){finding.skill_id=skill.value||null;if(skill.value)finding.skill=skill.selectedOptions[0].textContent;}
 }
 
+let rectangleGesture=null;
+const markPoint=(e,el)=>{
+  const b=el.getBoundingClientRect(), clamp=n=>Math.min(1,Math.max(0,n));
+  return [clamp((e.clientX-b.left)/b.width),clamp((e.clientY-b.top)/b.height)];
+};
+const markBox=(a,b)=>[Math.min(a[0],b[0]),Math.min(a[1],b[1]),Math.abs(a[0]-b[0]),Math.abs(a[1]-b[1])];
+root.addEventListener('pointerdown',e=>{
+  const el=e.target.closest('[data-work-mark-layer]');
+  if(!el||!review.marking||!e.isPrimary||e.button!==0)return;
+  e.preventDefault();rememberComment();
+  rectangleGesture={el,id:e.pointerId,start:markPoint(e,el),work:review.work?.id,index:review.index};
+  el.setPointerCapture(e.pointerId);
+});
+root.addEventListener('pointermove',e=>{
+  const g=rectangleGesture;if(!g||g.id!==e.pointerId||!g.el.isConnected)return;
+  const [x,y,w,h]=markBox(g.start,markPoint(e,g.el)),band=g.el.querySelector('.mark-rubberband');
+  band.hidden=false;Object.assign(band.style,{left:x*100+'%',top:y*100+'%',width:w*100+'%',height:h*100+'%'});
+});
+root.addEventListener('pointerup',e=>{
+  const g=rectangleGesture;if(!g||g.id!==e.pointerId)return;rectangleGesture=null;
+  if(!g.el.isConnected||review.work?.id!==g.work||review.index!==g.index)return;
+  const b=markBox(g.start,markPoint(e,g.el));g.el.querySelector('.mark-rubberband').hidden=true;
+  if(b[2]<.01||b[3]<.01)return;
+  review.work.findings[g.index].box=b;review.marking=null;showDashboard();
+});
+root.addEventListener('pointercancel',e=>{if(rectangleGesture?.id===e.pointerId){rectangleGesture.el.querySelector('.mark-rubberband').hidden=true;rectangleGesture=null;}});
 async function reviewClick(button,event) {
   rememberComment();
   const findings = review.work.findings;
@@ -1012,20 +1054,6 @@ async function reviewClick(button,event) {
     review.index=Math.max(0,Math.min(review.index,findings.length-1));
   }
   if (match('clear')) findings[review.index].box=null;
-  if (match('mark-layer')) {
-    const bounds=button.getBoundingClientRect();
-    const point=[(event.clientX-bounds.left)/bounds.width,(event.clientY-bounds.top)/bounds.height];
-    if (point.some(n=>n<0||n>1)) return;
-    if (!review.marking.length) {
-      review.marking=point;
-      root.querySelector('.mark-hint').textContent='Теперь нажмите на противоположный угол.';
-      return;
-    }
-    const [x,y]=review.marking;
-    const box=[Math.min(x,point[0]),Math.min(y,point[1]),Math.abs(x-point[0]),Math.abs(y-point[1])];
-    if (box[2]<.01 || box[3]<.01) return;
-    findings[review.index].box=box;
-  }
   review.marking=match('mark')&&!review.marking?[]:null;
   showDashboard();
   if (match('add')) root.querySelector('[data-finding-comment]')?.focus();

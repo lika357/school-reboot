@@ -312,7 +312,7 @@ async function api(request, env, userId, guest=false, demoRoom=null) {
       await save(env.DB,userId,record);
       return item.id;
     };
-    const result = await workEndpoint({path,method,input,scope,user:person.id,works,students,assessments,saveAssessment,save:saveWork,env,demo:true,aiEnabled:aiEnabled(env),catalogAssets:assets,check:valid,reserveAI:()=>reserveAiOperation(env,userId)});
+    const result = await workEndpoint({path,method,input,scope,user:person.id,works,students,assessments,practiceAssignments:data.practice?.assigned||[],saveAssessment,save:saveWork,env,demo:true,aiEnabled:aiEnabled(env),catalogAssets:assets,check:valid,reserveAI:()=>reserveAiOperation(env,userId)});
     return json(result.data,result.status||200);
   }
   if(path==='/api/case-generate'&&method==='POST'){
@@ -338,7 +338,12 @@ async function api(request, env, userId, guest=false, demoRoom=null) {
   if(path==='/api/practice'&&['GET','POST'].includes(method)) {
     const available=data.subjects.find(row=>row.name==='Алгебра'&&data.assignments.some(a=>a.role==='teacher'&&a.class_id===scope.class_id&&a.subject_id===row.id))?.id;
     const students=scope.role==='teacher'?scopeView(data,person,scope).accounts:[];
-    const result=practiceEndpoint({input,scope,user:person.id,students,doc:data.practice||=emptyPractice(),check:valid,available,subjectName:scope.subject_name,demoStudent:person.demo&&['student','polina'].includes(person.login)?person.login:null});
+    if(method==='POST'&&input.action==='reset'&&input.confirm===true){
+      valid(scope.role==='student'&&person.demo&&['student','polina'].includes(person.login),403,'Полный сброс доступен только демонстрационному ученику');
+      data.works=(data.works||[]).filter(w=>w.student_id!==person.id);
+      data.grades=data.grades.filter(g=>g.student_id!==person.id);
+    }
+    const result=practiceEndpoint({input,scope,user:person.id,students,doc:data.practice||=emptyPractice(),check:valid,available,subjectName:scope.subject_name,works:data.works||[],demoStudent:person.demo&&['student','polina'].includes(person.login)?person.login:null});
     if(scope.role==='teacher'){
       result.gigaConfigured=aiEnabled(env);
       result.className=scope.class_name;

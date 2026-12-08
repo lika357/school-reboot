@@ -1629,3 +1629,12 @@ html.school-play,html.school-play body{overflow:hidden;overscroll-behavior:none;
  .workspace.day2-design .pupil-header-actions{flex:0 0 auto;min-width:0}
  .profile-restart button{width:100%}
 }
+
+/* V57: direct touch/mouse annotation and compact personalised workflow. */
+.mark-layer{position:absolute;inset:0;cursor:crosshair;touch-action:none;user-select:none;z-index:5}
+.mark-rubberband{position:absolute;border:2px solid #f59e0b;background:#ffb70d30;box-shadow:0 0 0 1px #fff;pointer-events:none;border-radius:4px}
+.work-recommendations{display:grid;gap:.65rem;margin-top:1rem}
+.work-recommendations article,.recommendation-banner{display:grid;gap:.55rem;border:1px solid #cce8d8;border-radius:14px;padding:.9rem;background:#f2fbf6;color:#184b36}
+.work-recommendations small{color:#405c50}
+.account-reset-button{width:100%;margin-top:.65rem;color:#a2382d!important}
+@media(max-width:600px){.work-recommendations article button{width:100%}}

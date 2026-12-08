@@ -66,7 +66,7 @@ for(const [url,file,mime,base64] of [
   assets[url]={body,mime,base64};
 }
 // Update and practice-file ZIPs are optional; the source archive never includes itself.
-for(const file of ['updates/school-reboot-v44-hosting.zip','updates/school-reboot-final.zip','updates/school-reboot-works.zip','updates/school-gigachat-bridge.zip','updates/school-reboot-v53.zip','updates/school-reboot-v56.zip']){
+for(const file of ['updates/school-reboot-v44-hosting.zip','updates/school-reboot-final.zip','updates/school-reboot-works.zip','updates/school-gigachat-bridge.zip','updates/school-reboot-v53.zip','updates/school-reboot-v56.zip','updates/school-reboot-v57.zip']){
   try{assets['/'+file]={body:await readFile(publicDirectory+'/'+file,'base64'),mime:'application/zip',base64:true};}
   catch(error){if(error.code!=='ENOENT')throw error;}
 }

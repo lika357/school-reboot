@@ -114,7 +114,7 @@ function pValidateHomework(input,check) {
   });
   return {title,questions};
 }
-export function practiceEndpoint({input,scope,user,students,doc,check,available,subjectName,demoStudent=null}) {
+export function practiceEndpoint({input,scope,user,students,doc,check,available,subjectName,demoStudent=null,works=[]}) {
   check(['student','teacher'].includes(scope.role),403,'Практика доступна ученику и учителю');
   pNormalize(doc);
   const teacher=scope.role==='teacher';
@@ -248,12 +248,23 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
       check(!input.id||row,404,'Черновик не найден');
       if(!row){check(doc.homeworks.filter(allowed).length<100,400,'Хранилище наборов заполнено');row={id:pId(),class_id:scope.class_id,subject_id:subject,status:'draft',created_at:pNow()};doc.homeworks.push(row);}
       Object.assign(row,validated);
+      if(input.sourceWork){
+        const source=works.find(w=>w.id===Number(input.sourceWork)&&w.status==='published'&&w.class_id===scope.class_id&&w.subject_id===scope.subject_id&&w.student_id===Number(input.recommendedStudent));
+        const topic=pText(input.sourceTopic,100).toLocaleLowerCase('ru-RU');
+        check(source&&topic&&students.some(s=>s.id===source.student_id)&&source.findings.some(f=>f.kind==='error'&&pText(f.skill,100).toLocaleLowerCase('ru-RU')===topic),400,'Рекомендация больше недоступна');
+        Object.assign(row,{sourceWork:source.id,sourceTopic:topic,recommendedStudent:source.student_id});
+      }
     } else if(input.action==='homework-publish'){
       check(input.confirm===true,400,'Подтвердите проверку вопросов и правильных ответов');
       const row=doc.homeworks.find(row=>allowed(row)&&row.id===input.id&&row.status==='draft');
       check(row,404,'Черновик не найден');
       Object.assign(row,pValidateHomework(input,check));
-      for(const student of allIds(input.student))pAssign(doc,{student,class_id:scope.class_id,subject_id:subject,kind:'homework',target:row.id});
+      const recipients=allIds(input.student);
+      check(!row.recommendedStudent||(recipients.length===1&&recipients[0]===row.recommendedStudent),400,'Персональный тест предназначен только этому ученику');
+      for(const student of recipients){
+        const assignment=pAssign(doc,{student,class_id:scope.class_id,subject_id:subject,kind:'homework',target:row.id,sourceWork:row.sourceWork||null});
+        if(row.sourceTopic)assignment.sourceTopic=row.sourceTopic;
+      }
       row.status='published';row.published_at=pNow();
     } else check(false,400,'Неизвестное действие');
   } else {
@@ -270,7 +281,12 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
       check(demoStudent,403,'Сброс доступен только тестовым ученикам');
       doc.profiles[user]=newProfile();
       doc.attempts=doc.attempts.filter(row=>row.student!==user);
-      for(const row of myRows)row.completed_at=null;
+      doc.proposals=doc.proposals.filter(row=>row.student!==user);
+      for(const row of doc.assigned.filter(row=>row.student===user)){row.completed_at=null;delete row.score;}
+      if(input.confirm===true){
+        doc.assigned=doc.assigned.filter(row=>row.student!==user||!row.sourceWork);
+        doc.homeworks=doc.homeworks.filter(row=>row.recommendedStudent!==user);
+      }
       for(const poll of doc.pulse)delete poll.answers[user];
       return practiceEndpoint({input:null,scope,user,students,doc,check,available,subjectName,demoStudent});
     } else if(input.action==='propose-topic'){
@@ -342,7 +358,7 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
       const row=ownHomework().find(row=>row.id===input.id);
       check(row,404,'Домашнее задание не найдено');
       if(input.action==='homework-step'){
-        check(profile.introDone&&['lab','cases','library'].includes(profile.room),400,'Открой кабинет назначенных тестов');
+        check(input.mode==='practice'||profile.introDone&&['lab','cases','library'].includes(profile.room),400,'Открой кабинет назначенных тестов');
         check(!profile.homeworkResults?.[row.id]?.passed,409,'Домашнее задание уже зачтено');
         const drafts=profile.homeworkDrafts||={},answers=drafts[row.id]||=[];
         check(input.step===answers.length+1&&answers.length<row.questions.length&&Number.isInteger(input.answer)&&input.answer>=0&&input.answer<3,409,'Задание изменилось. Открой его заново.');

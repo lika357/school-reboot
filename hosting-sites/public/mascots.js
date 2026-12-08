@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {DRACOLoader} from './vendor/loaders/DRACOLoader.js';
-import {mascotKey,mascotPortrait} from './mascot-assets.js?v=50';
+import {mascotKey,mascotPortrait} from './mascot-assets.js?v=57';
 
 const cache=new Map(),pending=new Map();
 let loader;
@@ -64,7 +64,10 @@ export function createRiggedMascot(source,pose=controls(),g=new T.Group(),option
  mesh.bind(new T.Skeleton(boneRefs,original.skeleton.boneInverses.map(m=>m.clone())),original.bindMatrix.clone());
  mesh.normalizeSkinWeights();
  mesh.geometry=mesh.geometry.clone();mesh.geometry.computeBoundingBox();
- const silhouetteWidth=mesh.geometry.boundingBox.max.x-mesh.geometry.boundingBox.min.x;
+ const dimensions=mesh.geometry.boundingBox.getSize(new T.Vector3());
+ const silhouetteWidth=dimensions.x;
+ // Restore depth of the supplied thin scans without touching frontal proportions.
+ if(!options.preserveShape)root.scale.z*=T.MathUtils.clamp(dimensions.x*.78/Math.max(.001,dimensions.z),1,2.4);
  const textures=new Map();
  const copyMaterial=m=>{
    const copy=m.clone();

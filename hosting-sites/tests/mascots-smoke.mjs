@@ -58,6 +58,9 @@ for(const key of mascotKeys){
  assert.equal(skinIndex.count,position.count);assert.equal(skinWeight.count,position.count);
  for(let i=0;i<position.count;i++){let sum=0;for(let j=0;j<4;j++){const v=skinIndex.array[i*4+j],w=skinWeight.array[i*4+j];assert.ok(v>=0&&v<8&&Number.isFinite(w)&&w>=0);sum+=w;}assert.ok(Math.abs(sum-1)<.0001);}
  const a=createRiggedMascot({root,restPose:doc.extras.restPose}),b=createRiggedMascot({root,restPose:doc.extras.restPose});
+ const worldRoot=a.g.getObjectByName('MascotRoot');
+ assert.equal(worldRoot.scale.x,root.scale.x);assert.equal(worldRoot.scale.y,root.scale.y);assert.ok(worldRoot.scale.z>=root.scale.z);
+ assert.ok(dims.z*worldRoot.scale.z>=dims.x*.77*root.scale.z);
  const aMesh=a.g.getObjectByName('ImportedMesh'),bMesh=b.g.getObjectByName('ImportedMesh');
  assert.notEqual(aMesh.skeleton.bones[2],bMesh.skeleton.bones[2]);assert.notEqual(aMesh.skeleton.bones[2],mesh.skeleton.bones[2]);
  a.head.rotation.y=.15;a.legs[0].rotation.x=.45;a.arms[1].rotation.x=-1.2;a.applyPose();
