@@ -82,4 +82,19 @@ const topics=(await teacher('practice?scope='+scope)).errorTopics;assert.ok(topi
 const teacherHw=await teacher('works?scope='+scope,{work_type:'homework',student_id:5,title:'ДЗ от учителя',photo:jpeg},201);
 assert.equal((await student('works?scope='+studentScope)).works.find(w=>w.id===teacherHw.id).source_role,'teacher');
 await other('works/'+hw.id+'?scope='+otherScope,undefined,404);
+
+const maxim=createClient('visitor-1');
+await maxim('login',{login:'maxim',password:'SchoolDemo2026!'});
+const maxScope=(await maxim('me')).roles.find(r=>r.role==='student').id;
+const otherClass=(await teacher('me')).roles.find(r=>r.role==='teacher'&&r.class_id===2);
+assert.ok(otherClass);
+const classCard=await teacher('works?scope='+otherClass.id,{action:'create-assessment',work_type:'homework',title:'ДЗ только для 7Б',task:'Реши задачу'},201);
+assert.ok((await maxim('works?scope='+maxScope)).assessments.some(a=>a.id===classCard.assessment_id));
+assert.ok(!(await student('works?scope='+studentScope)).assessments.some(a=>a.id===classCard.assessment_id));
+assert.ok(!(await teacher('works?scope='+scope)).assessments.some(a=>a.id===classCard.assessment_id));
+await student('works?scope='+studentScope,{assessment_id:classCard.assessment_id,photo:jpeg},403);
+await teacher('works?scope='+maxScope,{action:'create-assessment',work_type:'homework',title:'Чужая роль'},403);
+const classSubmission=await maxim('works?scope='+maxScope,{assessment_id:classCard.assessment_id,photo:jpeg},201);
+assert.ok((await teacher('works?scope='+otherClass.id)).works.some(w=>w.id===classSubmission.id&&w.subject_id===otherClass.subject_id));
+await teacher('works/'+classSubmission.id+'?scope='+scope,undefined,404);
 console.log('OK: cloud Worker, assignment, isolated demo visitors, 3D assets.');

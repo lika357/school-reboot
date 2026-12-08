@@ -129,6 +129,21 @@ const topics=(await teacher('practice?scope='+t)).errorTopics;assert.ok(topics.s
 const teacherHw=await teacher('works?scope='+t,{work_type:'homework',student_id:5,title:'ДЗ от учителя',photo:jpeg},201);
 assert.equal((await student('works?scope='+s)).works.find(w=>w.id===teacherHw.id).source_role,'teacher');
 await other('works/'+hw.id+'?scope='+o,undefined,404);
+
+const maxim=client();
+await maxim('login',{login:'vera@example.com',password:'SchoolDemo2026!'});
+const maxScope=(await maxim('me')).roles.find(r=>r.role==='student').id;
+const otherClass=(await teacher('me')).roles.find(r=>r.role==='teacher'&&r.class_id===2);
+assert.ok(otherClass);
+const classCard=await teacher('works?scope='+otherClass.id,{action:'create-assessment',work_type:'homework',title:'ДЗ только для 7Б',task:'Реши задачу'},201);
+assert.ok((await maxim('works?scope='+maxScope)).assessments.some(a=>a.id===classCard.assessment_id));
+assert.ok(!(await student('works?scope='+s)).assessments.some(a=>a.id===classCard.assessment_id));
+assert.ok(!(await teacher('works?scope='+t)).assessments.some(a=>a.id===classCard.assessment_id));
+await student('works?scope='+s,{assessment_id:classCard.assessment_id,photo:jpeg},403);
+await teacher('works?scope='+maxScope,{action:'create-assessment',work_type:'homework',title:'Чужая роль'},403);
+const classSubmission=await maxim('works?scope='+maxScope,{assessment_id:classCard.assessment_id,photo:jpeg},201);
+assert.ok((await teacher('works?scope='+otherClass.id)).works.some(w=>w.id===classSubmission.id&&w.subject_id===otherClass.subject_id));
+await teacher('works/'+classSubmission.id+'?scope='+t,undefined,404);
  console.log('OK: '+count+' API-запросов; оценки, назначения, тренировки, опрос, ДЗ, тьютор, покупки, двери, изоляция.');
 }finally{
  server.kill();await once(server,'exit').catch(()=>{});await rm(directory,{force:true,recursive:true});

@@ -1,7 +1,7 @@
 import {attachHeroVoice,stopHeroVoice} from './hero-voice.js';
 import {gameSchool} from './game-school.js';
 import {practicePanel,practiceStatus,practiceAssignments,practiceHomework} from './practice-ui.js';
-import { worksPanel, encodeNotebook, updateSharedWorkForm, workListMarkup, assessmentOptions, assessmentCards } from './works-ui.js';
+import { worksPanel, encodeNotebook, updateSharedWorkForm, workListMarkup, assessmentOptions, assessmentCards, teacherDestinations, destinationSubjects } from './works-ui.js';
 import { gradebookPanel, periodSelect } from './gradebook-ui.js';
 import {todayPanel,practiceHub,errorsPanel,journalSubnav,pupilPortrait,pupilBalance} from './student-ui.js';
 
@@ -11,7 +11,7 @@ const state = {config:null,user:null,scope:null,data:null,page:'today',menuOpen:
 let insights=null;
 const journal = {data:null,period:'',pair:null,editing:null};
 const review = {data:null,work:null,index:0,marking:null,assessmentId:null};
-const workUrl = (path='works') => path+'?scope='+state.scope;
+const workUrl = (path='works', scopeId=state.scope) => path+'?scope='+scopeId;
 const lab={mode:"overview",topic:"",quest:null};
 const practice={manualDraft:null,data:null,answers:[],skill:'minus',homework:null,filter:''};
 const game={voice:{},intro:0,room:'classroom',shop:false,profile:false,effect:false,target:null,preview:null,replay:false,world:{}};
@@ -270,7 +270,7 @@ function showDashboard() {
   const accountsPanel = box(tabs.accounts,'Роли и учебные назначения',`<div class="scroll"><table><thead><tr><th>Имя</th><th>Логин</th><th>Роли</th></tr></thead><tbody>${accountRows || '<tr><td colspan="3">Записей пока нет</td></tr>'}</tbody></table></div>`);
   let content = current === 'grades' ? gradebookPanel(journal.data,scope,journal,html) : '';
   if (current === 'grades' && student) content += practiceStatus(practice.data,html);
-  if (current === 'works') content = worksPanel(review,scope,subjects,html);
+  if (current === 'works') content = worksPanel(review,scope,subjects,html,roles);
 
   if(current==='today'&&student){
     content=todayPanel(practice.data,account,scope,html,journal.data);
@@ -436,6 +436,12 @@ root.addEventListener('keydown',(event) => {
 
 root.addEventListener('change',async (event) => {
   const el = event.target;
+  if(el.matches('[data-destination-class]')){
+    const subject=el.form.querySelector('[data-destination-scope]');
+    const roles=teacherDestinations(state.user.roles,state.data.scope);
+    subject.innerHTML=destinationSubjects(roles,el.value,html,null);
+    return;
+  }
   if(el.matches('[data-shared-assessment]')){
     review.assessmentId=el.value?Number(el.value):null;
     const assessment=review.data?.assessments?.find(a=>a.id===review.assessmentId);
@@ -755,11 +761,25 @@ root.addEventListener('submit',async (event) => {
       if ((data.work_type==='control'||original?.work_type==='control')&&!String(data.task||'').trim()&&!hasPhoto&&!original?.task_photo)throw new Error('Введите условия или приложите фото контрольной.');
       const input={action:updating?'update-assessment':'create-assessment',assessment_id:data.assessment_id,work_type:data.work_type,title:data.title,task:data.task,criteria:data.criteria};
       if(hasPhoto)input.task_photo=await encodeNotebook(data.task_photo_file);
-      const result=await api(workUrl(),input);
+      const destination=updating?state.user.roles.find(r=>r.id===state.scope):state.user.roles.find(r=>r.role==='teacher'&&r.id===Number(data.destination_scope)&&r.class_id===Number(data.destination_class));
+      if(!destination||destination.role!=='teacher')throw Error('Выберите свой класс и предмет.');
+      const initialScope=state.scope;
+      const result=await api(workUrl('works',destination.id),input);
+      if(state.scope!==initialScope||state.page!=='works')return;
       review.assessmentId=result.assessment_id;
-      review.data=await api(workUrl());
-      showDashboard();
-      root.querySelector('[data-shared-assessment]')?.scrollIntoView({block:'center'});
+      review.work=null;
+      if(destination.id!==initialScope){
+        state.scope=destination.id;
+        practice.data=null;practice.manualDraft=null;state.classId=null;
+        Object.assign(journal,{data:null,period:'',pair:null,editing:null});
+        await loadDashboard();
+      }else{
+        review.data=await api(workUrl());
+        showDashboard();
+      }
+      const message=root.querySelector('[data-assessment-feedback]');
+      if(message)message.textContent=updating?'Условия сохранены.':'Работа отправлена: '+destination.class_name+' · '+destination.subject_name;
+      message?.scrollIntoView({block:'center',behavior:'smooth'});
     } else if (form.dataset.action==='works') {
       const input = data.example==='true' ? {example:true,student_id:data.student_id} : {...data};
       if (!input.example) {

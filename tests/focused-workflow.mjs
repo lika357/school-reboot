@@ -16,3 +16,16 @@ assert.deepEqual(allStations(sample,'lab'),[q]);assert.deepEqual(allStations(sam
 assert.doesNotMatch(errorsPanel(sample,html,null),/Пробные задания|Тренировать навыки/);
 assert.deepEqual(classErrorTopics([{status:'published',student_id:5,findings:[{kind:'error',skill:'Орфография'}]},{status:'draft',student_id:4,findings:[{kind:'error',skill:'Орфография'}]}]),[{title:'Орфография',count:1,studentIds:[5]}]);
 console.log('OK: focused roles, confirmed errors across subjects, assigned tests in 217, no legacy clutter');
+
+import {worksPanel,teacherDestinations,destinationSubjects} from '../public/works-ui.js';
+const r1={id:5,role:'teacher',class_id:1,class_name:'7А',subject_id:1,subject_name:'Алгебра'};
+const r2={id:6,role:'teacher',class_id:2,class_name:'7Б',subject_id:1,subject_name:'Алгебра'};
+const r3={id:9,role:'teacher',class_id:2,class_name:'7Б',subject_id:3,subject_name:'История'};
+const all=[r1,r2,r3,{id:20,role:'director'}];
+const scopeOptions=teacherDestinations(all,r1);
+assert.equal(scopeOptions.length,3);
+assert.match(destinationSubjects(scopeOptions,2,html),/История/);
+assert.doesNotMatch(destinationSubjects(scopeOptions,1,html),/История/);
+const form=worksPanel({data:{works:[],students:[],assessments:[],mode:'manual'}},r1,[],html,all);
+assert.match(form,/Отправить выбранному классу/);assert.match(form,/7Б/);assert.match(form,/name="destination_scope"/);
+console.log('OK: separate class and subject choice, only authorized teacher scopes');

@@ -1510,3 +1510,6 @@ html.school-play,html.school-play body{overflow:hidden;overscroll-behavior:none;
 
 /* Teacher-defined work cards and grouped submission queue */
 .shared-assessment-list{display:grid;gap:12px}.shared-card{padding:10px;border:1px solid #d5e0d0;border-radius:14px;background:#fafbf4}.assessment-edit{margin:8px 4px 2px;color:#246947}.assessment-edit summary{cursor:pointer;font-size:.86rem;font-weight:650}.assessment-edit form{margin-top:10px}.work-group{display:grid;gap:8px;padding:10px;border:1px solid #dbe3d3;border-radius:14px;background:#fafbf5}.work-group header{display:grid;gap:3px;padding:2px 3px 6px}.work-group header small{font-size:.77rem;color:#59745c}.work-group+.work-group{margin-top:12px}
+
+/* Target class and subject for homework assignment */
+.work-destination{border:1px solid #c8dcca;background:#f2f7ec;border-radius:12px;padding:12px;min-width:0;margin:0}.work-destination legend{font-weight:700;color:#285d3b;padding:0 6px}.work-destination-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.work-destination p{font-size:.83rem;margin:10px 0 0}.work-destination select{width:100%;min-width:0}.work-destination-fields label{min-width:0}@media(max-width:420px){.work-destination-fields{grid-template-columns:minmax(0,1fr)}}

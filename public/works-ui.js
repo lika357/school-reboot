@@ -45,15 +45,26 @@ function sharedCard(a,subjects,html){
 }
 export function assessmentCards(data,subjects,html){return (data.assessments||[]).map(a=>sharedCard(a,subjects,html)).join('')||'<p class="muted">Пока нет общих работ.</p>';}
 
-export function worksPanel(state, scope, subjects, html) {
+export function teacherDestinations(roles,scope){
+ return (roles||[scope]).filter(r=>r.role==='teacher'&&r.class_id&&r.subject_id);
+}
+export function destinationSubjects(roles,classId,html,selected){
+ return roles.filter(r=>String(r.class_id)===String(classId)).map(r=>`<option value="${r.id}" ${String(r.id)===String(selected)?'selected':''}>${html(r.subject_name||'Предмет')}</option>`).join('');
+}
+function destinationFields(roles,scope,html){
+ const destinations=teacherDestinations(roles,scope);
+ const classes=[...new Map(destinations.map(r=>[r.class_id,r.class_name])).entries()];
+ return `<fieldset class="work-destination"><legend>Кому отправить работу</legend><div class="work-destination-fields"><label>Класс<select name="destination_class" data-destination-class required>${classes.map(([id,name])=>`<option value="${id}" ${id===scope.class_id?'selected':''}>${html(name||'Класс')}</option>`).join('')}</select></label><label>Предмет<select name="destination_scope" data-destination-scope required>${destinationSubjects(destinations,scope.class_id,html,scope.id)}</select></label></div><p class="muted">Форму увидят только ученики выбранного класса.</p></fieldset>`;
+}
+export function worksPanel(state, scope, subjects, html, roles=[scope]) {
   if (!state.data) return '<section class="panel">Загружаем работы…</section>';
   const {works,students,mode,assessments=[]} = state.data;
   const teacher = scope.role === 'teacher';
   const shared=assessments.find(a=>String(a.id)===String(state.assessmentId)&&(teacher||!a.submitted_count));
   if (!state.work) return `<div class="works-layout ${teacher?'teacher-works':'student-works'}">${teacher?`<section class="panel shared-works-panel">
-    <div><p class="pupil-kicker">ОДНА КАРТОЧКА НА ВЕСЬ КЛАСС</p><h2>Работы класса</h2><p class="muted">Задайте название ДЗ или контрольной. Условия и критерии можно добавить здесь один раз для всех учеников.</p></div>
-    <details class="create-assessment" ${assessments.length?'':'open'}><summary>＋ Создать карточку работы</summary><form data-action="assessment" class="work-upload"><label>Тип работы<select name="work_type"><option value="homework">Домашняя работа</option><option value="control">Контрольная</option></select></label><label>Название работы<input name="title" maxlength="100" required placeholder="Например, ДЗ № 12 · Линейные уравнения"></label>${taskFields()}<label>Критерии и ключ ответов (видит только учитель)<textarea name="criteria" maxlength="1600" rows="2"></textarea></label><button>Создать для всего класса</button><p class="feedback" aria-live="polite"></p></form></details>
-    <div class="shared-assessment-list" data-assessment-cards>${assessmentCards(state.data,subjects,html)}</div>
+    <div><p class="pupil-kicker">ОДНА КАРТОЧКА НА ВЕСЬ КЛАСС</p><h2>Работы класса · ${html(scope.class_name||'Класс')}</h2><p class="muted">Задайте название ДЗ или контрольной. Условия и критерии можно добавить здесь один раз для всех учеников.</p></div>
+    <details class="create-assessment" ${assessments.length?'':'open'}><summary>＋ Создать карточку работы</summary><form data-action="assessment" class="work-upload">${destinationFields(roles,scope,html)}<label>Тип работы<select name="work_type"><option value="homework">Домашняя работа</option><option value="control">Контрольная</option></select></label><label>Название работы<input name="title" maxlength="100" required placeholder="Например, ДЗ № 12 · Линейные уравнения"></label>${taskFields()}<label>Критерии и ключ ответов (видит только учитель)<textarea name="criteria" maxlength="1600" rows="2"></textarea></label><button>Отправить выбранному классу</button><p class="feedback" aria-live="polite"></p></form></details>
+    <p class="feedback" data-assessment-feedback aria-live="polite"></p><div class="shared-assessment-list" data-assessment-cards>${assessmentCards(state.data,subjects,html)}</div>
     </section>`:''}<section class="panel works-queue">
     <div class="work-queue-head"><div><h2>${teacher?'Работы на проверку':'Мои работы'}</h2><p class="muted">${teacher?'Решения учеников сгруппированы по карточкам работ.':'Здесь появятся результаты ДЗ и контрольных от учителя.'}</p></div><button type="button" class="secondary" data-work-refresh>Обновить</button></div>
     <p class="muted" data-work-count aria-live="polite">${works.filter(w=>w.status!=='published').length} на проверке</p>
