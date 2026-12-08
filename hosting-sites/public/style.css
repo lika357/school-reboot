@@ -1475,3 +1475,23 @@ html.school-play,html.school-play body{overflow:hidden;overscroll-behavior:none;
 @media(max-width:520px){.staff-metrics{gap:.5rem}.staff-metric{padding:.75rem}.staff-ai,.staff-next{align-items:flex-start;flex-direction:column}.staff-ai button,.staff-next button{width:100%}.staff-table-head,.staff-table-row{padding:.5rem .15rem;gap:.35rem;font-size:.74rem;grid-template-columns:minmax(0,1fr) minmax(0,.55fr) minmax(0,.9fr) minmax(0,.65fr)}}
 
 .study-hint{margin:.45rem 0;color:#315b4a;font-size:.92rem}.study-hint summary{cursor:pointer;font-weight:650}.study-hint p{margin:.25rem 0}.study-source[href]{display:block;color:#126447;font-size:.87rem;text-decoration:underline;margin:.3rem 0}
+
+/* V30: approved portraits are intrinsically centered; never squeeze the artwork. */
+.pupil-hero .pupil-hero-art{aspect-ratio:auto;max-height:clamp(280px,33vw,392px);max-width:100%;height:auto;width:auto;object-fit:contain;object-position:center}
+.pupil-hero-visual{place-items:center;min-width:0;overflow:hidden}
+.workspace.day2-design .pupil-avatar-button img,.workspace.day2-design .pupil-sidebar-progress img,.pupil-practice-head img{object-fit:cover;object-position:50% 50%;display:block}
+.pupil-practice-screen{display:grid;gap:.9rem;min-width:0;max-width:900px;width:100%;margin-inline:auto}
+.workspace.day2-design .pupil-practice-back{justify-self:start;min-height:44px;padding:.55rem .85rem;background:#fffdf6;border:1px solid #dce5d2;border-radius:12px}
+.pupil-practice-screen .pupil-missions{min-width:0}
+.pupil-practice-screen .pupil-quest-detail{max-width:100%}
+.workspace.day2-design .pupil-header-title{min-width:0}
+@media(max-width:600px){
+ .pupil-hero{grid-template-columns:minmax(0,1fr);min-height:0}
+ .pupil-hero-copy{padding:1.05rem;gap:.6rem}
+ .pupil-hero h2{font-size:clamp(1.65rem,6.4vw,2.1rem);max-width:22ch}
+ .pupil-hero p{max-width:38ch}
+ .pupil-hero-visual{padding:.75rem;order:1}
+ .pupil-hero .pupil-hero-art{max-height:245px;max-width:100%;border-radius:12px}
+ .workspace.day2-design .pupil-header-title h1{font-size:clamp(1.15rem,4.7vw,1.5rem);line-height:1.15;overflow-wrap:normal}
+ .pupil-practice-screen{gap:.65rem}
+}

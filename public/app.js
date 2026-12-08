@@ -290,12 +290,12 @@ function showDashboard() {
   if(current==='diagnosis')content=practicePanel(current,practice.data,practice.answers,html,practice);
   if(current==='practice'&&practice.data){
     const overview=practiceHub(practice.data,lab.mode,html);
-    if(lab.mode==='overview')content=overview+practiceAssignments(practice.data,html)+errorsPanel(practice.data,html,lab.quest);
-    else if(lab.mode==='errors')content=overview+errorsPanel(practice.data,html,lab.quest)+practiceAssignments(practice.data,html);
+    if(lab.mode==='overview')content=overview+practiceAssignments(practice.data,html);
+    else if(lab.mode==='errors')content=errorsPanel(practice.data,html,lab.quest);
     else if(lab.mode==='homework')content=overview+practiceHomework(practice.data,practice,html);
     else if(lab.mode==='algebra')content=overview+practicePanel(current,practice.data,practice.answers,html,practice);
     else content=overview+casesPanel(practice.data,lab,html);
-    if(practice.data.polls?.length&&lab.mode!=='algebra')content='<section class="panel pupil-notice"><strong>Учитель запустил быстрый вопрос</strong><button class="secondary" data-lab="algebra">Ответить</button></section>'+content;
+    if(practice.data.polls?.length&&!['algebra','errors'].includes(lab.mode))content='<section class="panel pupil-notice"><strong>Учитель запустил быстрый вопрос</strong><button class="secondary" data-lab="algebra">Ответить</button></section>'+content;
   }
   if (current === 'classes') {
     content = box(student?'Мой класс':'Классы школы',html(scope.subject_name ? 'Предмет: '+scope.subject_name : account.school),
@@ -345,7 +345,7 @@ function showDashboard() {
       </div>
     </aside>
     ${state.menuOpen?'<button type="button" class="menu-backdrop secondary" aria-label="Закрыть меню"></button>':''}
-    <div class="workbody"><header><div class="pupil-header-title"><span class="pupil-header-overline">ШКОЛА: ПЕРЕЗАГРУЗКА</span><h1>${student&&journalActive?'Журнал':tabs[current]}</h1></div>${student?`<div class="pupil-header-actions"><button type="button" class="secondary pupil-wallet" data-page="school" title="Очки знаний"><span>★</span><strong>${pupilBalance(practice.data)}</strong><small>очки знаний</small></button><button type="button" class="sidebar-toggle mock-profile secondary pupil-avatar-button" aria-label="Профиль и настройки" aria-expanded="${state.menuOpen}"><img src="${pupilPortrait(practice.data)}" alt=""></button></div>`:'<div class="staff-header-tag">Рабочее пространство</div>'}</header>
+    <div class="workbody"><header><div class="pupil-header-title"><span class="pupil-header-overline">ШКОЛА: ПЕРЕЗАГРУЗКА</span><h1 tabindex="-1">${student&&journalActive?'Журнал':current==='practice'&&lab.mode==='errors'?'Работа над ошибками':tabs[current]}</h1></div>${student?`<div class="pupil-header-actions"><button type="button" class="secondary pupil-wallet" data-page="school" title="Очки знаний"><span>★</span><strong>${pupilBalance(practice.data)}</strong><small>очки знаний</small></button><button type="button" class="sidebar-toggle mock-profile secondary pupil-avatar-button" aria-label="Профиль и настройки" aria-expanded="${state.menuOpen}"><img src="${pupilPortrait(practice.data)}" alt=""></button></div>`:'<div class="staff-header-tag">Рабочее пространство</div>'}</header>
     <div class="content" id="journal-content">${content}</div></div>
     <nav class="mobile-journal-nav" aria-label="Основные разделы">
       ${(student?studentMain:[['today','Сегодня'],[tabs.works?'works':'grades',tabs.works?'Работы':'Журнал'],[tabs.diagnosis?'diagnosis':'classes','Класс']]).map(([key,label])=>
@@ -354,6 +354,12 @@ function showDashboard() {
     </nav></div>`;
   root.querySelectorAll('select[name="role"]').forEach(syncFields);
 
+}
+
+function revealPracticeTop(){
+  const heading=root.querySelector('.workbody h1');
+  heading?.focus({preventScroll:true});
+  window.scrollTo({top:0,left:0,behavior:'instant'});
 }
 
 function syncFields(selectBox) {
@@ -422,7 +428,7 @@ root.addEventListener('click',async (event) => {
   if (!button) return;
   if(button.dataset.labPage){
     state.page='practice';state.menuOpen=false;lab.mode=button.dataset.labPage;lab.topic='';lab.quest=null;
-    try{await loadDashboard();}catch(error){window.alert(error.message);}return;
+    try{await loadDashboard();revealPracticeTop();}catch(error){window.alert(error.message);}return;
   }
   if(button.dataset.schoolRoom){
     const room=button.dataset.schoolRoom;
@@ -442,13 +448,13 @@ root.addEventListener('click',async (event) => {
     const row=practice.data?.assignments?.find(a=>String(a.sourceWork)===button.dataset.sourceWork&&a.target===button.dataset.workSkill);
     if(row&&practice.data?.labQuests?.some(q=>q.id==='a-'+row.id)){
       state.page='practice';state.menuOpen=false;lab.mode='errors';lab.quest='a-'+row.id;
-      try{await loadDashboard();root.querySelector('.pupil-quest-detail')?.scrollIntoView({block:'nearest'});}catch(error){window.alert(error.message);}return;
+      try{await loadDashboard();revealPracticeTop();}catch(error){window.alert(error.message);}return;
     }
     button.dataset.openSkill=button.dataset.workSkill;
   }
   if(button.dataset.openQuest){
     state.page='practice';state.menuOpen=false;lab.mode='errors';lab.quest=button.dataset.openQuest;
-    try{await loadDashboard();root.querySelector('.pupil-quest-detail')?.scrollIntoView({block:'nearest'});}catch(error){window.alert(error.message);}return;
+    try{await loadDashboard();revealPracticeTop();}catch(error){window.alert(error.message);}return;
   }
   if(button.matches('[data-open-skill],[data-open-case],[data-open-homework]')){
     const {openSkill,openCase,openHomework}=button.dataset;
@@ -473,7 +479,8 @@ root.addEventListener('click',async (event) => {
   if(button.dataset.lab){
     lab.mode=button.dataset.lab;lab.topic='';lab.quest=null;
     showDashboard();
-    root.querySelector('[data-lab='+lab.mode+']')?.focus();
+    if(['errors','overview'].includes(lab.mode))revealPracticeTop();
+    else root.querySelector('[data-lab='+lab.mode+']')?.focus();
     return;
   }
   if(button.matches('[data-world-page]')){game.world.labPage=Number(button.dataset.worldPage);game.world.labSelected=null;showDashboard();return;}
@@ -531,8 +538,9 @@ root.addEventListener('click',async (event) => {
     if(button.dataset.page==='school'&&state.page!=='school'){game.shop=false;game.profile=false;game.preview=null;}
     state.menuOpen = false;
     state.page = button.dataset.page;
+    if(state.page==='practice'){lab.mode='overview';lab.quest=null;lab.topic='';}
     Object.assign(review,{work:null,index:0,marking:null});
-    try { await loadDashboard(); } catch(error) { window.alert(error.message); }
+    try { await loadDashboard(); if(state.page==='practice')revealPracticeTop(); } catch(error) { window.alert(error.message); }
   }
   if (button.id === 'show-registration' && button.getAttribute('aria-current') !== 'page') {
     showRegistration();
