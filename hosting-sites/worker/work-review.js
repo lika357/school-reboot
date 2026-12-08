@@ -60,6 +60,58 @@ export function workRecommendations(work,works,assignments=[]){
   return [...topics.values()];
 }
 
+// The model's findings are advisory. A simple, disclosed classroom scale
+// is used only when numbered tasks can be matched; a teacher can override it.
+export function reviewGrade(work,findings){
+  const taskIds=[...new Set([...String(work.task||'').matchAll(/(?:^|\n)\s*(?:№\s*)?(\d{1,2})[.)]\s*/g)].map(m=>String(Number(m[1]))))];
+  const errors=findings.filter(f=>f.kind==='error');
+  const uncertain=findings.filter(f=>f.kind==='manual');
+  const errorIds=[...new Set(errors.map(f=>String(Number(String(f.task||'').trim().match(/^\d+$/)?.[0]||NaN))))];
+  const total=taskIds.length;
+  const rubric=String(work.criteria||'');
+  if(!total||errorIds.some(id=>!taskIds.includes(id))||uncertain.length){
+    return {value:null,reason:uncertain.length?'Есть неопределённые или нечитаемые фрагменты. Сначала проверьте их.':'Не удалось сопоставить все замечания с пронумерованными условиями. Оцените работу по своим критериям.',total:total||null,wrong:errorIds.length,uncertain:uncertain.length,basis:'manual'};
+  }
+  if(!errors.length)return {value:null,reason:'GigaChat не нашёл ошибок, но это не подтверждает правильность всех заданий. Проверьте ответы самостоятельно.',total,wrong:0,uncertain:0,basis:'manual'};
+  const wrong=errorIds.length,correct=total-wrong;
+  const custom=/5\s*[−–-]\s*число ошибок/i.test(rubric);
+  const ratio=correct/total;
+  const value=custom?Math.max(1,5-wrong):ratio===1?5:ratio>=.75?4:ratio>=.5?3:2;
+  return {value,reason:(custom?'По критерию учителя: 5 минус число заданий с ошибками.':'Предварительная шкала: 100% — 5, от 75% — 4, от 50% — 3, ниже — 2.')+' GigaChat отметил ошибки в '+wrong+' из '+total+' заданий. Остальные считаются верными предварительно, после сверки учителем.',total,wrong,uncertain:0,basis:custom?'teacher-rule':'draft-scale'};
+}
+
+// New relays provide evidence for every task; old running relays return arrays.
+export function reviewEvidence(result,work){
+  if(Array.isArray(result))return {findings:workFindings(result),advice:null,checks:[]};
+  const findings=workFindings(result?.findings);
+  const checks=Array.isArray(result?.checks)?result.checks.slice(0,40).map(c=>({
+    task:workText(c?.task,20),actual:workText(c?.actual,300),expected:workText(c?.expected,300),
+    status:['correct','error','manual'].includes(c?.status)?c.status:'manual'
+  })).filter(c=>c.task):[];
+  // A pair of plainly numeric, unequal answers cannot support a correct mark.
+  const numeric=/^[+-]?\d+(?:[.,]\d+)?$/;
+  for(const c of checks)if(c.status==='correct'&&numeric.test(c.actual)&&numeric.test(c.expected)&&Number(c.actual.replace(',','.'))!==Number(c.expected.replace(',','.')))c.status='manual';
+  // Missing or unreadable answers must be surfaced, not silently counted as correct.
+  const numbers=[...new Set([...String(work.task||'').matchAll(/(?:^|\n)\s*(?:№\s*)?(\d{1,2})[.)]\s*/g)].map(m=>String(Number(m[1]))))];
+  const matched=new Set(checks.map(c=>c.task));
+  const complete=checks.length>0&&matched.size===checks.length&&(!numbers.length||numbers.length===checks.length&&numbers.every(n=>matched.has(n)))&&checks.every(c=>c.status!=='manual'&&c.actual&&c.expected);
+  for(const c of checks.filter(c=>c.status!=='correct'))if(!findings.some(f=>f.task===c.task)&&findings.length<12) findings.push({task:c.task,kind:c.status==='error'?'error':'manual',skill:'Проверка ответа',skill_id:null,comment:c.actual&&c.expected?'Записано: '+c.actual+'. Ожидается: '+c.expected+'. Сверьте с фото.':'Не удалось надёжно прочитать ответ.',box:null});
+  const proposed=Number(result?.suggested_value),wrong=checks.filter(c=>c.status==='error').length;
+  const consistent=checks.every(c=>c.status!=='correct'||!findings.some(f=>f.task===c.task&&f.kind==='error'))&&findings.every(f=>f.kind!=='manual'&&(f.kind!=='error'||checks.some(c=>c.task===f.task&&c.status==='error')));
+  const custom=workText(work.criteria,1600);
+  const valid=complete&&consistent&&Number.isInteger(proposed)&&proposed>=1&&proposed<=5&&workText(result?.grade_reason,700);
+  let advice=null;
+  if(valid){
+    const ratio=(checks.length-wrong)/checks.length, standard=ratio===1?5:ratio>=.75?4:ratio>=.5?3:2;
+    const explicitRule=/5\s*[−–-]\s*число ошибок/i.test(custom);
+    const value=explicitRule?Math.max(1,5-wrong):custom?proposed:standard;
+    advice={value,reason:(explicitRule?'По критерию учителя: 5 минус число заданий с ошибками.':custom?'По критериям учителя: '+workText(result.grade_reason,700):'Шкала: 100% — 5, от 75% — 4, от 50% — 3, ниже — 2.')+' Проверено '+checks.length+' заданий, с ошибками '+wrong+'. Сверьте записанные ответы с фото.',total:checks.length,wrong,uncertain:0,basis:'gigachat-evidence'};
+  }else{
+    advice={value:null,reason:'Не все ответы надёжно сверены или выводы GigaChat противоречат друг другу. Требуется проверка учителем.',total:numbers.length||checks.length,wrong,uncertain:checks.filter(c=>c.status==='manual').length,basis:'manual'};
+  }
+  return {findings,advice,checks};
+}
+
 export function classErrorTopics(works,assignments=[]) {
   const groups=new Map();
   for(const work of works.filter(w=>w.status==='published')){
@@ -77,15 +129,18 @@ export function classErrorTopics(works,assignments=[]) {
 }
 
 export function workSummary(work) {
-  const {photo,task_photo,findings,error,suggested_value,...summary} = work;
+  const {photo,task_photo,findings,error,suggested_value,grade_advice,review_checks,...summary} = work;
   summary.has_task_photo=Boolean(task_photo);
   summary.work_type=workType(work);
   return summary;
 }
 
 export function workPublic(work, scope) {
-  return scope.role === 'student' && work.status !== 'published'
-    ? {...workSummary(work), findings: []} : work;
+  if(scope.role==='student'){
+    if(work.status!=='published')return {...workSummary(work),findings:[]};
+    const {grade_advice,suggested_value,review_checks,...published}=work;return published;
+  }
+  return work;
 }
 
 export function demoReview() {
@@ -109,7 +164,7 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
   const expanded = work => {
     const a=assessmentFor(work), typed={...work,work_type:workType(work)};
     const full=a?{...typed,task:a.task,task_photo:a.task_photo,...(scope.role==='teacher'?{criteria:a.criteria}: {})}:typed;
-    return scope.role==='teacher'?{...full,key_available:keyAvailable(full),recommendations:workRecommendations(full,visible,practiceAssignments)}:full;
+    return scope.role==='teacher'?{...full,...(full.model==='gigachat'&&full.status!=='published'&&!full.grade_advice?{grade_advice:reviewGrade(full,full.findings||[]),suggested_value:reviewGrade(full,full.findings||[]).value}:{}),key_available:keyAvailable(full),recommendations:workRecommendations(full,visible,practiceAssignments)}:full;
   };
   const sharedViews = shared.map(a=>{
     const submissions=visible.filter(w=>w.assessment_id===a.id);
@@ -174,53 +229,47 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
     return {status:201,data:{id:await save(row)}};
   }
 
-  const match = /^\/api\/works\/(\d+)\/(analyze|publish|local-draft)$/.exec(path);
+  const match = /^\/api\/works\/(\d+)\/(analyze|publish)$/.exec(path);
   check(match && scope.role==='teacher',403,'Проверку выполняет учитель предмета');
   const row = visible.find(item=>item.id===Number(match[1]));
   check(row,404,'Работа не найдена');
   check(row.status!=='published',409,'Работа уже опубликована');
   const linked=assessmentFor(row);
   check(!linked||linked.task||linked.task_photo,400,'Сначала добавьте условия в карточку общей работы');
-  if(match[2]==='local-draft'){
-    check(Array.isArray(input.findings)&&input.findings.length>0&&input.findings.length<=12,400,'Нужен непустой черновик замечаний');
-    const findings=workFindings(input.findings).map(f=>({...f,box:null}));
-    check(findings.length===input.findings.length,400,'Проверьте формат замечаний');
-    await save({...row,status:'draft',findings,model:'local-qwen',suggested_value:null},row);
-    return {data:{id:row.id}};
-  }
   if (match[2]==='analyze') {
     const full=expanded(row);
     const entry=keyAvailable(full)?keyEntry:null;
     if(entry){
-      await save({...row,status:'draft',findings:structuredClone(entry.findings),model:'catalog',suggested_value:entry.value},row);
+      await save({...row,status:'draft',findings:structuredClone(entry.findings),model:'catalog',suggested_value:entry.value,grade_advice:null,review_checks:[]},row);
       return {data:{id:row.id}};
     }
     // The seeded fictional worksheets retain an asset reference rather than storing JPEG bytes in D1.
     const referenced=demo&&demoWorkEntries.some(e=>e.id===row.catalog_id)?catalogAssets[catalogUrl(row.catalog_id)]:null;
     const image=full.photo||(referenced?.mime==='image/jpeg'&&referenced.base64?referenced.body:null);
-    check(!row.example&&mode==='gigachat'&&image,503,'Используйте ИИ на устройстве или ручную проверку.');
+    check(!row.example&&mode==='gigachat'&&image,503,'GigaChat недоступен. Проверьте соединение или разберите работу вручную.');
     check(input.confirmPrivacy===true,400,'Подтвердите, что фото и условие не содержат личных данных перед отправкой в GigaChat');
     if (reserveAI) await reserveAI();
-    let findings;
+    let findings,analysis;
     try {
       // Ask the model to solve each task independently, transcribe and compare
       // the student's actual answer, including signs, before reporting findings.
       const audit='Проверь ВСЕ номера по порядку, не только первые строки. Для каждого номера сначала самостоятельно реши данное условие, затем внимательно прочитай фактический итог ученика на фото и сравни. Особое внимание знакам + и −, свободным членам, коэффициентам и промежуточным равенствам. Не считай ответ верным только потому, что ход решения похож. Если невозможно прочитать ответ, верни manual с номером. В список findings включай только реальные несоответствия и нечитаемые фрагменты.';
       const criteria=(extra)=>[workText(full.criteria,Math.max(0,1599-extra.length)),extra].filter(Boolean).join('\n');
-      findings=workFindings(await gigachatReview({...full,photo:image,criteria:criteria(audit)},env));
-      if(!findings.length){
+      analysis=reviewEvidence(await gigachatReview({...full,photo:image,criteria:criteria(audit),reviewVersion:2},env),full);findings=analysis.findings;
+      if(!findings.length&&!analysis.advice?.value){
         // A successful yet empty vision result can be a false negative.
         // Spend a separately metered request and never fabricate a finding.
         try{
           if(reserveAI)await reserveAI();
           const retry='Повторная независимая сверка с нуля. Сопоставь КАЖДЫЙ ответ на фото с самостоятельно вычисленным ответом по условию. Перечитай все символы в конце строк, в том числе знак перед константой. Отметь конкретные расхождения, укажи что написано и что должно быть; не заявляй ошибку без видимого доказательства. Если хотя бы один ответ невозможно разобрать, добавь manual. Если всё верно, верни пустой findings.';
-          findings=workFindings(await gigachatReview({...full,photo:image,criteria:criteria(retry)},env));
+          analysis=reviewEvidence(await gigachatReview({...full,photo:image,criteria:criteria(retry),reviewVersion:2},env),full);findings=analysis.findings;
         }catch(error){/* Keep the first honest result; UI explicitly warns about missed errors. */}
       }
     } catch (error) {
       check(false,502,error.gigachatHint || 'GigaChat не вернул разбор. Можно повторить запрос или проверить вручную.');
     }
-    await save({...row,status:'draft',findings,model:'gigachat'},row);
+    const grade_advice=analysis.advice||reviewGrade(full,findings);
+    await save({...row,status:'draft',findings,model:'gigachat',suggested_value:grade_advice.value,grade_advice,review_checks:analysis.checks},row);
     return {data:{id:row.id}};
   }
   const value = Number(input.value);

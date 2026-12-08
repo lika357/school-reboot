@@ -12,7 +12,6 @@ for(const [url,file,mime,base64] of [
   ['/updates/school-reboot-v36-from-v35.patch','updates/school-reboot-v36-from-v35.patch','application/octet-stream',false],
   ['/updates/school-reboot-v37-from-v36.patch','updates/school-reboot-v37-from-v36.patch','application/octet-stream',false],
   ['/','index.html','text/html; charset=utf-8',false],
-  ...['local-ai','local-ai-core','local-ai-worker'].map(name=>['/'+name+'.js',name+'.js','text/javascript; charset=utf-8',false]),
   ['/app.js','app.js','text/javascript; charset=utf-8',false],
   ['/gradebook-ui.js','gradebook-ui.js','text/javascript; charset=utf-8',false],
   ['/lab-game.js','lab-game.js','text/javascript; charset=utf-8',false],
@@ -66,7 +65,7 @@ for(const [url,file,mime,base64] of [
   assets[url]={body,mime,base64};
 }
 // Update and practice-file ZIPs are optional; the source archive never includes itself.
-for(const file of ['updates/school-reboot-v44-hosting.zip','updates/school-reboot-final.zip','updates/school-reboot-works.zip','updates/school-gigachat-bridge.zip','updates/school-reboot-v53.zip','updates/school-reboot-v56.zip','updates/school-reboot-v57.zip','updates/school-reboot-v58.zip']){
+for(const file of ['updates/school-reboot-v44-hosting.zip','updates/school-reboot-final.zip','updates/school-reboot-works.zip','updates/school-gigachat-bridge.zip','updates/school-reboot-v53.zip','updates/school-reboot-v56.zip','updates/school-reboot-v57.zip','updates/school-reboot-v58.zip','updates/school-reboot-v59.zip']){
   try{assets['/'+file]={body:await readFile(publicDirectory+'/'+file,'base64'),mime:'application/zip',base64:true};}
   catch(error){if(error.code!=='ENOENT')throw error;}
 }

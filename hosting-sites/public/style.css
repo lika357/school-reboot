@@ -1638,3 +1638,14 @@ html.school-play,html.school-play body{overflow:hidden;overscroll-behavior:none;
 .work-recommendations small{color:#405c50}
 .account-reset-button{width:100%;margin-top:.65rem;color:#a2382d!important}
 @media(max-width:600px){.work-recommendations article button{width:100%}}
+
+/* V59: recommendation separate from official assessment */
+.grade-advice{display:grid;gap:.55rem;border:1px solid #b8dfc9;padding:1rem;border-radius:16px;background:#edf8ef;color:#194934}
+.grade-advice-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.grade-advice-heading span{font-size:.77rem;letter-spacing:.045em;font-weight:800}
+.grade-advice-heading strong{min-width:52px;height:52px;display:grid;place-items:center;background:#12663f;color:white;font-size:2rem;border-radius:14px}
+.grade-advice p{margin:0;line-height:1.55}.grade-advice small{color:#3f6654}
+.review-primary-actions{align-items:stretch}
+@media(max-width:600px){.review-primary-actions{display:grid;grid-template-columns:1fr}.grade-advice{padding:.8rem}}
+
+.grade-evidence article{border-top:1px solid #c7e2cf;padding:.6rem 0}.grade-evidence summary{cursor:pointer;font-weight:650}.grade-evidence article p{margin:.2rem 0;font-size:.92rem;overflow-wrap:anywhere}

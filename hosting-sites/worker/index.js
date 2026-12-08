@@ -327,7 +327,7 @@ async function api(request, env, userId, guest=false, demoRoom=null) {
     valid(scope.role==='teacher',403,'Генерация доступна учителю');
     const count=Number(input.count);
     valid(Number.isInteger(count)&&count>=1&&count<=10&&typeof input.topic==='string'&&input.topic.trim()&&input.topic.length<=3000&&['basic','medium','advanced'].includes(input.difficulty),400,'Заполните параметры задания');
-    if(input.generator!=='gigachat')return json(bankHomework(input,scope,valid));
+    if(input.generator!=='gigachat'){valid(input.generator==='bank',400,'Выберите GigaChat или готовый банк');return json(bankHomework(input,scope,valid));}
     valid(aiEnabled(env),503,'GigaChat пока выключен. Используйте готовые задания.');
     await reserveAiOperation(env,userId);
     try{
@@ -463,7 +463,6 @@ export default {
     const headers={'Content-Type':asset.mime,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'no-cache, must-revalidate'};
     if(path.startsWith('/updates/'))headers['Content-Disposition']='attachment; filename="'+path.split('/').pop()+'"';
     if(path==='/setup-gigachat')headers['Content-Security-Policy']="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
-    if(path==='/local-ai-worker.js')headers['Content-Security-Policy']="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval'; connect-src https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; img-src blob: data:";
     if(path==='/')headers['Content-Security-Policy']="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' data: blob:; connect-src 'self' blob:; base-uri 'self'; form-action 'self'";
     return new Response(asset.base64?Uint8Array.from(atob(asset.body),c=>c.charCodeAt(0)):asset.body,{headers});
   }

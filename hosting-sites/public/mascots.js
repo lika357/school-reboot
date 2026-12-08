@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {DRACOLoader} from './vendor/loaders/DRACOLoader.js';
-import {mascotKey,mascotPortrait} from './mascot-assets.js?v=57';
+import {mascotKey,mascotPortrait} from './mascot-assets.js?v=59';
 
 const cache=new Map(),pending=new Map();
 let loader;

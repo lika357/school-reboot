@@ -1,10 +1,9 @@
-import {runLocalAI,cancelLocalAI,reviewImages} from './local-ai.js';
 import {attachHeroVoice,stopHeroVoice} from './hero-voice.js';
-import {gameSchool} from './game-school.js?v=57';
+import {gameSchool} from './game-school.js?v=59';
 import {practicePanel,practiceStatus,practiceAssignments,practiceHomework} from './practice-ui.js';
 import { worksPanel, encodeNotebook, updateSharedWorkForm, workListMarkup, assessmentOptions, assessmentCards, teacherDestinations, destinationSubjects } from './works-ui.js';
 import { gradebookPanel, periodSelect } from './gradebook-ui.js';
-import {todayPanel,practiceHub,errorsPanel,journalSubnav,pupilPortrait,pupilBalance} from './student-ui.js?v=57';
+import {todayPanel,practiceHub,errorsPanel,journalSubnav,pupilPortrait,pupilBalance} from './student-ui.js?v=59';
 
 const root = document.querySelector('#app');
 const html = (str) => String(str ?? '').replace(/[&<>"']/g,(char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -319,7 +318,7 @@ function showDashboard() {
     const world=root.querySelector('[data-world-stage]');
     if(world){
       if(['lab','cases','library'].includes(practice.data.room))refreshLearningStations();
-      import('./school3d.js?v=57').then(async module=>{
+      import('./school3d.js?v=59').then(async module=>{
         await module.prepareMascot(practice.data.pet,practice.data.equipped);
         if(!world.isConnected)return;
         disposeWorld=module.mountSchool3D(world,practice.data,{
@@ -341,7 +340,7 @@ function showDashboard() {
     }
     else {
       const hero=root.querySelector('[data-hero-scene]');
-      if(hero)import('./school3d.js?v=57').then(async module=>{
+      if(hero)import('./school3d.js?v=59').then(async module=>{
         await module.prepareMascot(practice.data.pet,hero.dataset.heroGear||null);
         if(hero.isConnected)disposeWorld=module.mountHeroScene(hero,practice.data);
       }).catch(()=>{/* Animated portrait remains available without WebGL. */});
@@ -438,7 +437,7 @@ function syncFields(selectBox) {
   }
 }
 async function switchDemoRole(id,page='today',mode='overview',guide=false){
-  cancelLocalAI();
+
   if(!Object.hasOwn(demos,id))throw Error('Выберите аккаунт');
   if(state.user?.account.login!==id)await api('login',{login:id+(state.config.hostedDemo?'':'@example.com'),password:'SchoolDemo2026!'});
   state.user=await api('me');
@@ -512,7 +511,7 @@ root.addEventListener('change',async (event) => {
   if (el.name === 'role') syncFields(el);
   if (el.id === 'grade-period') {journal.period=el.value;showDashboard();root.querySelector('#grade-period')?.focus();}
   if (el.id === 'scope') {
-    cancelLocalAI();
+
     Object.assign(review,{data:null,work:null,index:0,marking:null,assessmentId:null});
     state.menuOpen = false;
     practice.answers=[];practice.data=null;practice.skill='minus';practice.homework=null;practice.filter='';
@@ -545,6 +544,12 @@ root.addEventListener('click',async (event) => {
     if(select){select.value=String(review.assessmentId);select.dispatchEvent(new Event('change',{bubbles:true}));select.scrollIntoView({block:'center',behavior:'smooth'});select.focus({preventScroll:true});}
     return;
   }
+  if(button.dataset.useSuggestedGrade!==undefined){
+    rememberComment();if(!review.work?.grade_advice?.value){showDashboard();return;}
+    const select=root.querySelector('[data-work-publish] select[name="value"]');
+    if(select)select.value=button.dataset.useSuggestedGrade;
+    return;
+  }
   if(button.dataset.workRecommend!==undefined){
     const r=review.work?.recommendations?.[Number(button.dataset.workRecommend)];if(!r||r.assigned)return;
     const name=review.data?.students?.find(s=>s.id===r.student)?.name||'Ученик';
@@ -559,7 +564,7 @@ root.addEventListener('click',async (event) => {
     if(topic){topic.value=button.dataset.testTopic;const skill=topic.form.querySelector('[data-bank-topic]');if(skill&&button.dataset.testSkill)skill.value=button.dataset.testSkill;topic.scrollIntoView({block:'center',behavior:'smooth'});topic.focus({preventScroll:true});}return;
   }
   if(button.dataset.labPage){
-    cancelLocalAI();
+
     state.page='practice';state.menuOpen=false;lab.mode=button.dataset.labPage;lab.topic='';lab.quest=null;practice.homework=null;
     try{await loadDashboard();revealPracticeTop();}catch(error){window.alert(error.message);}return;
   }
@@ -672,7 +677,7 @@ root.addEventListener('click',async (event) => {
     try{await loadDashboard();}catch(error){window.alert(error.message);}return;
   }
   if (button.matches('.sidebar-toggle,.menu-backdrop')) { toggleJournalMenu(); return; }
-  if (button.closest('.review-shell') && button.matches('[data-work-back],[data-work-finding],[data-work-add],[data-work-remove],[data-work-clear],[data-work-mark],[data-work-mark-layer],[data-work-analyze],[data-work-local-ai]')) {
+  if (button.closest('.review-shell') && button.matches('[data-work-back],[data-work-finding],[data-work-add],[data-work-remove],[data-work-clear],[data-work-mark],[data-work-mark-layer],[data-work-analyze]')) {
     await reviewClick(button,event);
     return;
   }
@@ -681,7 +686,7 @@ root.addEventListener('click',async (event) => {
     return;
   }
   if (button.dataset.page) {
-    cancelLocalAI();
+
     if(button.dataset.page==='school'&&state.page!=='school'){game.shop=false;game.profile=false;game.preview=null;}
     state.menuOpen = false;
     state.page = button.dataset.page;
@@ -714,7 +719,7 @@ root.addEventListener('click',async (event) => {
     journal.editing=Number(button.dataset.editGrade)||null;showDashboard();root.querySelector('.grade-entry input[name="title"]')?.focus();
   }
   if (button.id === 'logout') {
-    cancelLocalAI();
+
     stopHeroVoice();disposeWorld?.();disposeWorld=null;
     try { await api('logout',{}); state.scope=null; Object.assign(game,{intro:0,room:'classroom',shop:false,profile:false,effect:false,target:null,preview:null,replay:false,world:{}}); practice.answers=[]; practice.manualDraft=null;practice.recommendation=null; practice.data=null;practice.skill='minus';practice.homework=null;practice.filter='';lab.mode='overview';lab.topic='';lab.quest=null; state.menuOpen=false; state.page='grades'; Object.assign(review,{data:null,work:null,index:0,marking:null,assessmentId:null}); Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
     catch(error) { window.alert(error.message); }
@@ -753,7 +758,6 @@ root.addEventListener('click',async (event) => {
     finally { controls.forEach(b=>b.disabled=false); }
   }
 });
-root.addEventListener('click',event=>{if(event.target.closest('[data-local-ai-cancel]'))cancelLocalAI();},true);
 async function updatePractice(input) {
   const scope=state.scope;
   let result=await api('practice?scope='+scope,input);
@@ -841,21 +845,6 @@ root.addEventListener('submit',async (event) => {
       if(data.generator==='manual'){
         practice.manualDraft={id:null,sourceWork:Number(data.sourceWork)||null,sourceTopic:data.sourceTopic||null,recommendedStudent:Number(data.recommendedStudent)||null,title:data.topic.trim().slice(0,120),questions:Array.from({length:Number(data.count)},()=>({question:'',options:['','',''],correct:0,explanation:''}))};
         showDashboard();root.querySelector('[data-action="homework-edit"][data-homework=""]')?.scrollIntoView({block:'start'});
-      }else if(data.generator==='local-ai'){
-        if(![1,3].includes(Number(data.count)))throw Error('Выберите 1 или 3 вопроса для ИИ на устройстве.');
-        if(!window.confirm('Запустить настоящую модель Qwen на устройстве? При первом запуске потребуется загрузка нескольких сотен МБ. Работа может занять несколько минут. Результат нужно проверить.'))return;
-        const scope=state.scope;
-        const cancel=form.querySelector('[data-local-ai-cancel]');
-        cancel.hidden=false;
-        try{
-          status.textContent='Подготовка модели…';
-          const draft=await runLocalAI('homework',{topic:data.topic,count:Number(data.count),difficulty:data.difficulty,subject:practice.data.subject},msg=>{status.textContent=msg;});
-          if(state.scope!==scope||!form.isConnected)return;
-          if(!window.confirm('Модель подготовила черновик. Сохранить его для проверки и редактирования?')){status.textContent='Черновик не сохранён.';return;}
-          await updatePractice({action:'homework-save',...draft,sourceWork:Number(data.sourceWork)||null,sourceTopic:data.sourceTopic,recommendedStudent:Number(data.recommendedStudent)||null});
-          practice.recommendation=null;showDashboard();
-          root.querySelector('[data-action="homework-edit"]')?.scrollIntoView({block:'start',behavior:'smooth'});
-        }finally{cancel.hidden=true;}
       }else{
         if(data.generator==='gigachat'&&!window.confirm('Тема или конспект будут переданы GigaChat. Убедитесь, что там нет личных данных. Продолжить?'))return;
         const draft=await api('homework-generate?scope='+state.scope,data);
@@ -974,13 +963,17 @@ async function openWork(id) {
   showDashboard();
 }
 
+function invalidateGrade(){
+  if(review.work?.grade_advice){review.work.grade_advice={value:null,reason:'Список ошибок изменён учителем. Выберите итоговую отметку по обновлённым замечаниям.'};review.work.review_checks=[];review.work.suggested_value=null;}
+}
 function rememberComment() {
   const comment = root.querySelector('[data-finding-comment]');
   const finding=review.work?.findings[review.index];
-  if (comment && finding) finding.comment=comment.value;
+  if(comment&&finding)finding.comment=comment.value;
   const topic=root.querySelector('[data-finding-topic]');if(topic&&finding)finding.skill=topic.value;
+  const task=root.querySelector('[data-finding-task]');if(task&&finding&&finding.task!==task.value){finding.task=task.value;invalidateGrade();}
   const kind=root.querySelector('[data-finding-kind]');
-  if(kind&&finding)finding.kind=kind.value;
+  if(kind&&finding&&finding.kind!==kind.value){finding.kind=kind.value;invalidateGrade();}
   const skill=root.querySelector('[data-finding-skill]');
   if(skill&&finding){finding.skill_id=skill.value||null;if(skill.value)finding.skill=skill.selectedOptions[0].textContent;}
 }
@@ -1015,29 +1008,12 @@ async function reviewClick(button,event) {
   rememberComment();
   const findings = review.work.findings;
   const match = (key) => button.hasAttribute('data-work-'+key);
-  if(match('local-ai')){
-    const status=root.querySelector('[data-work-status]'),cancel=root.querySelector('[data-local-ai-cancel]');
-    const row=review.work,id=row.id,scope=state.scope;
-    if(!window.confirm('Запустить ИИ для фото? На обычном компьютере используется распознавание текста (первая загрузка около 300 МБ), на совместимой видеокарте доступен расширенный анализ (около 2,7 ГБ). Результат нужно проверить. Черновик будет заменён только после подтверждения.'))return;
-    status.textContent='Подготовка фотографий…';cancel.hidden=false;button.disabled=true;
-    try{
-      const images=await reviewImages(row);
-      if(state.scope!==scope||review.work?.id!==id||!button.isConnected)return;
-      const subject=state.user.roles.find(r=>r.id===scope)?.subject_name;
-      const result=await runLocalAI('review',{images,task:row.task,criteria:row.criteria,subject},msg=>status.textContent=msg);
-      if(state.scope!==scope||review.work?.id!==id||!button.isConnected)return;
-      if(!window.confirm('Черновик готов. Заменить им текущие замечания? Оценку и выделения на фото нужно проверить вручную.')){status.textContent='Черновик не заменён.';return;}
-      await api(workUrl('works/'+id+'/local-draft',scope),result);
-      if(state.scope===scope&&review.work?.id===id)await openWork(id);
-    }catch(error){status.textContent=error.message;}finally{cancel.hidden=true;button.disabled=false;}
-    return;
-  }
   if (match('analyze')) {
     const status=root.querySelector('[data-work-status]');
     if(review.work.key_available&&review.work.findings.length&&!window.confirm('Заменить текущие замечания результатом сверки с ключом?'))return;
     if(!review.work.example&&!review.work.key_available&&!window.confirm('Фото решения, фото условий и введённый текст (если есть) будут переданы GigaChat для анализа. Убедитесь, что имя, школа, класс и другие личные данные скрыты. Продолжить?'))return;
-    const controls=[...root.querySelectorAll('.review-shell [data-work-analyze],.review-shell [data-work-local-ai],.review-shell [data-work-publish] button')];controls.forEach(b=>b.disabled=true);
-    cancelLocalAI();
+    const controls=[...root.querySelectorAll('.review-shell [data-work-analyze],.review-shell [data-work-publish] button')];controls.forEach(b=>b.disabled=true);
+
     const originalLabel=button.textContent;button.textContent='Проверяем…';
     status.textContent=review.work.example||review.work.key_available?'Сверяем с ключом…':'GigaChat проверяет фото. Это может занять до минуты. При пустом результате проводится повторная сверка.';
     const id=review.work.id;
@@ -1048,8 +1024,9 @@ async function reviewClick(button,event) {
     } catch (error) {status.textContent=error.message;} finally {controls.forEach(b=>b.disabled=false);button.textContent=originalLabel;}
     return;
   }
-  if (match('back')) {cancelLocalAI();review.work=null;}
+  if (match('back')) {review.work=null;}
   if (match('finding')) review.index=Number(button.dataset.workFinding);
+  if (match('add')||match('remove'))invalidateGrade();
   if (match('add')) review.index=findings.push({task:'',skill:'',kind:'manual',comment:'',box:null})-1;
   if (match('remove')) {
     findings.splice(review.index,1);
