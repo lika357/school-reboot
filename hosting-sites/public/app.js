@@ -188,7 +188,22 @@ function registrationPanel() {
     <div class="request-list">${cards || '<p class="muted">Подтверждённых заявок пока нет.</p>'}</div>`);
 }
 
+let learningRefresh=null,learningRefreshBusy=false;
+function refreshLearningStations(){
+  clearInterval(learningRefresh);
+  learningRefresh=setInterval(async ()=>{
+    const stage=root.querySelector('[data-world-stage]'),room=practice.data?.room;
+    if(document.hidden||state.page!=='school'||!['lab','cases'].includes(room)||!stage||stage.dataset.studying==='true'||stage.querySelector('[data-world-interaction]:not([hidden])')||learningRefreshBusy)return;
+    const scope=state.scope,old=practice.data;
+    const signature=d=>JSON.stringify([d.labQuests,d.labCases,d.balance]);
+    learningRefreshBusy=true;
+    try{const next=await api('practice?scope='+scope);if(scope===state.scope&&stage.isConnected&&stage.dataset.studying!=='true'&&old===practice.data&&signature(next)!==signature(old)){practice.data=next;showDashboard();}}
+    catch{/* Temporary offline state: next interval retries. */}
+    finally{learningRefreshBusy=false;}
+  },20000);
+}
 function showDashboard() {
+  clearInterval(learningRefresh);
   stopHeroVoice();
   disposeWorld?.();disposeWorld=null;
   const {account,roles} = state.user;
@@ -227,12 +242,20 @@ function showDashboard() {
     const intro=root.querySelector('.cinematic-intro');if(intro)attachHeroVoice(intro,practice.data.pet,game.voice||(game.voice={}));
     const world=root.querySelector('[data-world-stage]');
     if(world){
+      if(['lab','cases'].includes(practice.data.room))refreshLearningStations();
       import('./school3d.js').then(async module=>{
         await module.prepareMascot(practice.data.pet);
         if(!world.isConnected)return;
         disposeWorld=module.mountSchool3D(world,practice.data,{
           buy:id=>updatePractice({action:'buy',item:id}),
           room:room=>updatePractice({action:'room',room}),
+          submitQuest:async (quest,choices)=>{
+            const scope=state.scope;
+            const result=await api('practice?scope='+scope,quest.category?{action:'lab-case',case:quest.id,choices}:{action:'lab-answer',quest:quest.id,answer:choices[0]});
+            if(scope!==state.scope)throw Error('Смена пользователя');
+            practice.data=result;return result;
+          },
+          refresh:()=>showDashboard(),
           lab:(skill,answer)=>updatePractice({action:'lab-answer',skill,answer}),
         },game.world||(game.world={}));
         world.focus({preventScroll:true});
@@ -394,9 +417,10 @@ root.addEventListener('click',async (event) => {
     root.querySelector('[data-lab='+lab.mode+']')?.focus();
     return;
   }
+  if(button.matches('[data-world-page]')){game.world.labPage=Number(button.dataset.worldPage);game.world.labSelected=null;showDashboard();return;}
   if(button.matches('[data-lab-room]')){
     if(button.disabled)return;button.disabled=true;
-    game.shop=false;game.profile=false;game.preview=null;game.world.labSelected=null;
+    game.shop=false;game.profile=false;game.preview=null;game.world.labSelected=null;game.world.labPage=0;
     try{await updatePractice({action:'room',room:button.dataset.labRoom});}catch(error){const feedback=root.querySelector('[data-practice-feedback]');if(feedback)feedback.textContent=error.message;}finally{button.disabled=false;}
     return;
   }

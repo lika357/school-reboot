@@ -29,6 +29,7 @@ const assets = {
   '/': ['index.html','text/html'],
   '/app.js': ['app.js','text/javascript'],
   '/school3d.js': ['school3d.js','text/javascript'],
+  '/lab-game.js': ['lab-game.js','text/javascript'],
   '/mascots.js': ['mascots.js','text/javascript'],
   '/hero-voice.js': ['hero-voice.js','text/javascript'],
   '/vendor/geometries/RoundedBoxGeometry.js': ['vendor/geometries/RoundedBoxGeometry.js','text/javascript'],

@@ -1129,3 +1129,63 @@ html.school-play,html.school-play body{overflow:hidden;overscroll-behavior:none;
  .workspace .play-room strong{font-size:clamp(.78rem,1.05vw,1.02rem)}
 }
 @media (min-width:1051px) and (max-width:1220px){.workspace .play-navigation .play-icon span,.workspace .play-camera span{display:none}}
+
+/* Learning rooms: readable computer signs, a side-mounted study panel and flying reward. */
+.workspace .play-cases-link{background:#e8f4de17;color:#d9f9ca;border-color:#98d6a858}
+.workspace .play-cases-icon{font-size:1.15rem;line-height:1}
+.workspace .play-marker[data-lab=true]{width:34px;height:34px;font-size:1.12rem}
+.workspace .station-marker-label{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);width:max-content;max-width: min(190px,42vw);white-space:normal;line-height:1.2;font-size:.81rem;font-weight:750;color:#ecffe8;background:#123d32ed;border:1px solid #aee4b5;border-radius:11px;padding:.45rem .62rem;text-align:center;box-shadow:0 3px 12px #163c3850;pointer-events:none}
+.workspace .station-marker-label::after{content:"";position:absolute;top:100%;left:50%;width:7px;height:7px;background:#123d32;transform:translate(-50%,-50%) rotate(45deg);border-right:1px solid #aee4b5;border-bottom:1px solid #aee4b5}
+.workspace .play-marker[data-window=true]{background:#e9f4f2;color:#427b75;border-color:#cfeee9;width:31px;height:31px;font-size:1rem}
+.workspace .play-marker[data-window=true]::after{animation:none;border-color:#cfeee95e}
+.workspace .station-pagination{position:absolute;z-index:5;left:50%;bottom:3.7rem;transform:translateX(-50%);display:flex;align-items:center;gap:.45rem;background:#174437ec;color:#ebf9e9;border:1px solid #b5d7c088;border-radius:14px;padding:.3rem .5rem;font-size:.76rem;font-weight:700;white-space:nowrap}
+.workspace .station-pagination button,.workspace .station-pages button{padding:.35rem .65rem;min-height:34px;min-width:34px;background:#edf8e8;color:#235d43;border-radius:9px}
+.workspace .station-pages{display:flex;flex-wrap:wrap;gap:.35rem;margin:.5rem 0}
+.workspace .station-pages button[aria-pressed=true]{background:#1b6d50;color:white}
+.workspace .study-dialog{position:absolute;inset:0;z-index:18;display:flex;justify-content:flex-end;align-items:center;padding:clamp(.65rem,2vw,2rem);background:linear-gradient(90deg,transparent 15%,#0d2f2730 46%,#0b2f2582 100%)}
+.workspace .study-dialog[hidden]{display:none}
+.workspace .study-sheet{position:relative;width:min(470px,43%);max-height:calc(100% - 1rem);overflow:auto;overscroll-behavior:contain;border:1px solid #d5efdc;border-radius:23px;background:#f8fbf2;color:#164a36;padding:clamp(1rem,2.1vw,1.65rem);box-shadow:0 20px 70px #112e2866;animation:study-sheet-in .45s cubic-bezier(.15,.83,.3,1)}
+@keyframes study-sheet-in{from{opacity:0;transform:translateX(35px) scale(.98)}to{opacity:1;transform:none}}
+.workspace .study-close{position:absolute;right:.7rem;top:.7rem;min-width:38px;min-height:38px;padding:.15rem .65rem;background:#e2eee3;border:1px solid #d6e5d7;color:#235741;border-radius:12px;box-shadow:none;font-size:1.5rem;line-height:1}
+.workspace .study-eyebrow{font-size:.68rem;letter-spacing:.11em;font-weight:800;color:#208661;padding-right:2.4rem;margin-bottom:.6rem}
+.workspace .study-title{font-size:clamp(1.2rem,2.3vw,1.65rem);line-height:1.15;margin:0 2rem .28rem 0;color:#163f31}
+.workspace .study-source,.workspace .study-step,.workspace .study-instruction{font-size:.86rem;color:#587c66;margin:.38rem 0 1rem;line-height:1.35}
+.workspace .study-question{background:#deeedf;border:1px solid #c8e3cc;border-radius:13px;font-size:1.05rem;font-weight:750;line-height:1.45;padding:.9rem;margin:.8rem 0;color:#15462f}
+.workspace .study-form,.workspace .study-options{display:grid;gap:.55rem}
+.workspace .study-option{display:flex;align-items:flex-start;gap:.65rem;min-height:46px;padding:.65rem .78rem;border:1px solid #d6e7d8;border-radius:12px;background:#f1f6ee;color:#274d3c;line-height:1.38;font-size:.94rem;cursor:pointer}
+.workspace .study-option input{flex:0 0 auto;margin:.15rem 0 0;accent-color:#147d54;width:17px;height:17px}
+.workspace .study-option:has(input:checked){background:#d3edda;border-color:#4db782;box-shadow:0 0 0 1px #4db782}
+.workspace .study-submit{width:100%;min-height:48px;border-radius:13px;background:#08744d;color:white;font-size:1rem;font-weight:800;margin-top:.4rem}
+.workspace .study-submit:hover{background:#0b8d5b}
+.workspace .study-feedback,.workspace .study-success{padding:.8rem;background:#fff0d6;border:1px solid #ead4ac;border-radius:11px;line-height:1.35;font-size:.9rem;color:#875719}
+.workspace .study-feedback[data-correct=true],.workspace .study-success{background:#d6eed7;border-color:#a6d9ac;color:#286647}
+.workspace .study-success{font-weight:750;margin:.7rem 0}
+.workspace .study-inline-status{font-size:.88rem;min-height:1rem;color:#28794b}
+.study-reward-fly{position:fixed;z-index:1500;pointer-events:none;font-size:clamp(1.5rem,4vw,2.8rem);font-weight:900;color:#fff4af;text-shadow:0 2px 6px #304722;background:linear-gradient(140deg,#177749,#289459);border:2px solid #e6ef94;border-radius:20px;padding:.7rem 1rem;box-shadow:0 0 35px #c7f082a0;white-space:nowrap}
+.wallet-ping{animation:wallet-ping .45s ease}
+@keyframes wallet-ping{50%{transform:scale(1.2);color:#e0ffa7;text-shadow:0 0 10px #d4ff89}}
+.workspace [data-world-stage][data-studying=true] .play-character,.workspace [data-world-stage][data-studying=true] .play-joystick,.workspace [data-world-stage][data-studying=true] .play-keyboard-help,.workspace [data-world-stage][data-studying=true] .play-toast,.workspace [data-world-stage][data-studying=true] .world-reticle,.workspace [data-world-stage][data-studying=true] .station-pagination{visibility:hidden}
+.workspace .play-transition{background:#07120f;transition:opacity .28s ease,visibility .28s ease}
+.workspace .play-transition-inner{opacity:.83}
+@media(min-width:1051px){.workspace .play-topbar{grid-template-columns:auto minmax(150px,1fr) minmax(95px,125px) auto auto auto;gap:.45rem}.workspace .play-navigation .play-cases-link span:last-child{display:none}.workspace .play-navigation .play-cases-icon{display:inline}}
+@media(max-width:1050px){.workspace .play-navigation .play-icon span:not(.play-cases-icon){display:none}.workspace .play-cases-icon{display:inline}.workspace .play-topbar .play-progress span{font-size:.65rem}.workspace .study-sheet{width:min(420px,48%)}}
+@media(max-width:620px){
+ .workspace .play-topbar,.workspace .play-shop .play-topbar{grid-template-columns:34px minmax(0,1fr) auto;grid-template-rows:auto auto auto;gap:.3rem}
+ .workspace .play-back{grid-column:1;grid-row:1}.workspace .play-room{grid-column:2;grid-row:1}.workspace .play-wallet{grid-column:3;grid-row:1}.workspace .play-progress{grid-column:1/-1;grid-row:3}
+ .workspace .play-navigation{grid-column:1/3;grid-row:2;gap:.2rem}.workspace .play-tools{grid-column:3;grid-row:2;gap:.2rem}
+ .workspace .play-navigation .play-icon,.workspace .play-tools .play-icon,.workspace .play-missions summary{min-width:31px;min-height:31px;width:31px;padding:.25rem}.workspace .play-missions summary{width:auto}.workspace .play-missions summary span{display:none}
+ .workspace .play-navigation .play-icon svg,.workspace .play-tools .play-icon svg,.workspace .play-missions svg{width:17px;height:17px}
+ .workspace .play-room strong{font-size:.88rem;white-space:normal;line-height:1.1}
+ .workspace .station-marker-label{max-width:125px;font-size:.68rem;padding:.3rem .4rem}
+ .workspace .study-dialog{align-items:flex-end;justify-content:center;padding:.5rem;background:linear-gradient(0deg,#0d322a98 0%,transparent 100%)}
+ .workspace .study-sheet{width:100%;max-height:64%;padding:.85rem;border-radius:18px;animation:study-sheet-mobile .35s ease-out}
+ .workspace .study-title{font-size:1.14rem}.workspace .study-question{font-size:.95rem;padding:.65rem}.workspace .study-option{font-size:.88rem;min-height:40px;padding:.5rem}
+ .workspace .study-source,.workspace .study-step,.workspace .study-instruction{font-size:.78rem;margin:.35rem 0 .6rem}
+ .workspace .study-close{min-width:33px;min-height:33px;right:.55rem;top:.55rem}
+ @keyframes study-sheet-mobile{from{opacity:0;transform:translateY(25px)}to{opacity:1;transform:none}}
+}
+@media(prefers-reduced-motion:reduce){.workspace .study-sheet,.wallet-ping{animation:none!important}}
+.workspace .intro-voice-picker{width:auto;max-width:190px;height:33px;padding:.25rem .4rem;border-radius:9px;font-size:.72rem;background:#e7f2e7;border:1px solid #cfe4d2;color:#276747}
+.workspace .intro-voice-picker[hidden]{display:none}
+
+@media(min-width:1350px){.workspace .play-navigation .play-cases-link span:last-child{display:inline}}

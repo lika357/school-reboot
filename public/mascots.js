@@ -39,6 +39,7 @@ export function createMascot(data){
  });
  const get=name=>g.getObjectByName(name);
  for(const [name,value] of [['GearHat','hat'],['GearGlasses','glasses'],['GearScarf','scarf'],['GearBag','bag'],['GearSport','sport']]){const group=get(name);if(group)group.visible=gear===value;}
+ const polo=get('GearPoloDetail');if(polo)polo.visible=!gear;
  const palette=gear==='hat'?{sweater:'#bc3844',bottoms:'#bf3946',trim:'#f9eee2',stitches:'#a53842'}:
   gear==='glasses'?{sweater:'#f1f0e2',bottoms:'#637687',trim:'#d9e3dd',stitches:'#b4c4bf'}:
   gear==='bag'?{sweater:'#e7eddc',bottoms:'#4f7f78',trim:'#bccfbc',stitches:'#abc1a9'}:
@@ -50,5 +51,5 @@ export function createMascot(data){
  const head=get('Head'),torso=get('Torso'),mouth=get('Mouth'),smileMesh=get('Smile');
  mouth.visible=false;smileMesh.visible=true;
  const arms=[get('ArmL'),get('ArmR')];arms[0].rotation.z=-.12;arms[1].rotation.z=.12;
- return {g,head,torso,arms,legs:[get('LegL'),get('LegR')],tailPivot:get('Tail'),eyes:[get('EyeL'),get('EyeR')],mouth,smileMesh,ears:[get('EarL'),get('EarR')].filter(Boolean),eyeRest:.88};
+ return {g,head,torso,arms,legs:[get('LegL'),get('LegR')],tailPivot:get('Tail'),eyes:[get('EyeL'),get('EyeR')],mouth,smileMesh,ears:[get('EarL'),get('EarR')].filter(Boolean),eyeRest:.72};
 }

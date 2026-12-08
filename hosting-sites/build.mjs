@@ -5,6 +5,7 @@ for(const [url,file,mime,base64] of [
   ['/','index.html','text/html; charset=utf-8',false],
   ['/app.js','app.js','text/javascript; charset=utf-8',false],
   ['/gradebook-ui.js','gradebook-ui.js','text/javascript; charset=utf-8',false],
+  ['/lab-game.js','lab-game.js','text/javascript; charset=utf-8',false],
   ['/school3d.js','school3d.js','text/javascript; charset=utf-8',false],
   ['/vendor/three.module.min.js','vendor/three.module.min.js','text/javascript; charset=utf-8',false],
   ['/mascots.js','mascots.js','text/javascript; charset=utf-8',false],
