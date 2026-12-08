@@ -115,7 +115,7 @@ const two={title:'Пример на два вопроса',questions:[...hw.ques
 const newDraft=await teacher('practice?scope='+scope,{action:'homework-save',...two});
 const newId=newDraft.homeworks.find(h=>h.title===two.title).id;
 await teacher('practice?scope='+scope,{action:'homework-publish',id:newId,student:5,...two});
-const inLab=await student(endpoint,{action:'room',room:'lab'});
+const inLab=await student(endpoint,{action:'room',room:'cases'});
 assert.equal(inLab.labHomeworks.find(x=>x.homeworkId===newId).step,1);
 const partial=await student(endpoint,{action:'homework-step',id:newId,step:1,answer:1});
 assert.equal(partial.homeworks.find(x=>x.id===newId).draft[0],1);

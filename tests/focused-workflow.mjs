@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {practicePanel} from '../public/practice-ui.js';
+import {practiceHub,errorsPanel} from '../public/student-ui.js';
+import {allStations,roomTitle} from '../public/lab-game.js';
+import {classErrorTopics} from '../src/work-review.js';
+const html=String;
+const data={subject:'Алгебра',students:[{id:5,name:'Полина'}],skills:[],assigned:[],homeworks:[],gigaConfigured:false,errorTopics:[{title:'Минус перед скобками',count:2,studentIds:[5]}]};
+const teacher=practicePanel('diagnosis',data,[],html);
+assert.match(teacher,/Ошибки класса/);assert.match(teacher,/Создать тест/);assert.match(teacher,/name="generator" value="manual"/);assert.match(teacher,/value="gigachat" disabled/);
+assert.doesNotMatch(teacher,/Быстрый вопрос|Учебная тема|Предложения учеников|Новая тема «Ошибки ИИ»/);
+const student=practiceHub({labQuests:[],homeworks:[]},'overview',html);
+assert.match(student,/data-lab="errors"/);assert.match(student,/data-lab="homework"/);assert.doesNotMatch(student,/data-lab="(history|algebra|tutor|minute)"/);
+const q={id:'a-1',title:'Ошибка',options:['a','b','c'],reward:15},hw={id:'hw-1',category:'homework'};
+const sample={labQuests:[q,{id:'demo',demo:true}],labHomeworks:[hw],labCases:[{id:'peter'}]};
+assert.deepEqual(allStations(sample,'lab'),[q]);assert.deepEqual(allStations(sample,'cases'),[hw]);assert.match(roomTitle('cases'),/Назначенные тесты/);
+assert.doesNotMatch(errorsPanel(sample,html,null),/Пробные задания|Тренировать навыки/);
+assert.deepEqual(classErrorTopics([{status:'published',student_id:5,findings:[{kind:'error',skill:'Орфография'}]},{status:'draft',student_id:4,findings:[{kind:'error',skill:'Орфография'}]}]),[{title:'Орфография',count:1,studentIds:[5]}]);
+console.log('OK: focused roles, confirmed errors across subjects, assigned tests in 217, no legacy clutter');

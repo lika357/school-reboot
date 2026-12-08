@@ -1,5 +1,4 @@
 import {attachHeroVoice,stopHeroVoice} from './hero-voice.js';
-import {casesPanel} from './cases-ui.js';
 import {gameSchool} from './game-school.js';
 import {practicePanel,practiceStatus,practiceAssignments,practiceHomework} from './practice-ui.js';
 import { worksPanel, encodeNotebook, updateSharedWorkForm, workListMarkup } from './works-ui.js';
@@ -262,7 +261,7 @@ function showDashboard() {
   if (current === 'works') content = worksPanel(review,scope,subjects,html);
 
   if(current==='today'&&student){
-    content=todayPanel(practice.data,account,scope,html,journal.data)+practiceAssignments(practice.data,html);
+    content=todayPanel(practice.data,account,scope,html,journal.data);
   } else if(current==='today'){
     content=`<section class="panel staff-welcome"><div><p class="pupil-kicker">РАБОЧЕЕ ПРОСТРАНСТВО</p><h2>Здравствуйте, ${html(account.name)}!</h2><p class="muted">${html(roleLabel(scope))}</p><div class="pupil-practice-actions"><button data-page="${tabs.works?'works':'grades'}">${tabs.works?'Проверить работы':'Открыть журнал'}</button>${tabs.diagnosis?'<button class="secondary" data-page="diagnosis">Анализ класса</button>':''}</div></div><img src="/assets/dashboard-gray.webp" alt=""></section>`;
   }
@@ -310,12 +309,11 @@ function showDashboard() {
   if(current==='diagnosis')content=practicePanel(current,practice.data,practice.answers,html,practice);
   if(current==='practice'&&practice.data){
     const overview=practiceHub(practice.data,lab.mode,html);
-    if(lab.mode==='overview')content=overview+practiceAssignments(practice.data,html);
+    if(lab.mode==='overview')content=overview;
     else if(lab.mode==='errors')content=errorsPanel(practice.data,html,lab.quest);
     else if(lab.mode==='homework')content=overview+practiceHomework(practice.data,practice,html);
     else if(lab.mode==='algebra')content=overview+practicePanel(current,practice.data,practice.answers,html,practice);
-    else content=overview+casesPanel(practice.data,lab,html);
-    if(practice.data.polls?.length&&!['algebra','errors'].includes(lab.mode))content='<section class="panel pupil-notice"><strong>Учитель запустил быстрый вопрос</strong><button class="secondary" data-lab="algebra">Ответить</button></section>'+content;
+    else content=overview;
   }
   if (current === 'classes') {
     content = box(student?'Мой класс':'Классы школы',html(scope.subject_name ? 'Предмет: '+scope.subject_name : account.school),
@@ -459,8 +457,12 @@ root.addEventListener('click',async (event) => {
     if(select){select.value=String(review.assessmentId);select.dispatchEvent(new Event('change',{bubbles:true}));select.scrollIntoView({block:'center',behavior:'smooth'});select.focus({preventScroll:true});}
     return;
   }
+  if(button.dataset.testTopic!==undefined){
+    const topic=root.querySelector('form[data-action="homework-generate"] [name="topic"]');
+    if(topic){topic.value=button.dataset.testTopic;topic.scrollIntoView({block:'center',behavior:'smooth'});topic.focus({preventScroll:true});}return;
+  }
   if(button.dataset.labPage){
-    state.page='practice';state.menuOpen=false;lab.mode=button.dataset.labPage;lab.topic='';lab.quest=null;
+    state.page='practice';state.menuOpen=false;lab.mode=button.dataset.labPage;lab.topic='';lab.quest=null;practice.homework=null;
     try{await loadDashboard();revealPracticeTop();}catch(error){window.alert(error.message);}return;
   }
   if(button.dataset.schoolRoom){
@@ -492,10 +494,10 @@ root.addEventListener('click',async (event) => {
   if(button.matches('[data-open-skill],[data-open-case],[data-open-homework]')){
     const {openSkill,openCase,openHomework}=button.dataset;
     state.page='practice';state.menuOpen=false;practice.answers=[];lab.quest=null;
-    if(openSkill){lab.mode='algebra';practice.skill=openSkill;}
+    if(openSkill){lab.mode='errors';const q=practice.data?.labQuests?.find(x=>x.skill===openSkill&&!x.demo&&!x.done);lab.quest=q?.id||null;}
     if(openCase){const entry=practice.data?.cases.find(row=>row.id===openCase);if(entry){lab.mode=entry.category;lab.topic=openCase;}}
     if(openHomework){lab.mode='homework';practice.homework=openHomework;}
-    try {await loadDashboard();if(openSkill&&practice.data?.available){const bank=practice.data.skills.find(s=>s.id===openSkill);if(bank?.attempt?.status!=='approved'||bank?.assigned.some(a=>!a.completed_at))await updatePractice({action:'start',skill:openSkill});}}
+    try {await loadDashboard();revealPracticeTop();}
     catch(error){window.alert(error.message);}
     return;
   }
@@ -510,7 +512,7 @@ root.addEventListener('click',async (event) => {
     return;
   }
   if(button.dataset.lab){
-    lab.mode=button.dataset.lab;lab.topic='';lab.quest=null;
+    lab.mode=button.dataset.lab;lab.topic='';lab.quest=null;practice.homework=null;
     showDashboard();
     if(['errors','overview'].includes(lab.mode))revealPracticeTop();
     else root.querySelector('[data-lab='+lab.mode+']')?.focus();
@@ -700,6 +702,7 @@ root.addEventListener('submit',async (event) => {
         if(data.generator==='gigachat'&&!window.confirm('Тема или конспект будут переданы GigaChat. Убедитесь, что там нет личных данных. Продолжить?'))return;
         const draft=await api('homework-generate?scope='+state.scope,data);
         await updatePractice({action:'homework-save',...draft});
+        root.querySelector('[data-action="homework-edit"]')?.scrollIntoView({block:'start',behavior:'smooth'});
       }
     } else if(form.dataset.action==='homework-edit'){
       const questions=Object.keys(data).filter(key=>/^q-\d+$/.test(key)).map(key=>key.slice(2)).filter(i=>!data['remove-'+i]).map(i=>({question:data['q-'+i],options:[0,1,2].map(j=>data['o-'+i+'-'+j]),correct:Number(data['c-'+i]),explanation:data['e-'+i]}));

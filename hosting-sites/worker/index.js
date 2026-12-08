@@ -1,6 +1,6 @@
 import { gigachatHomework,gigachatCase,gigachatStatus } from './gigachat.js';
 import {emptyPractice,practiceEndpoint,assignWorkSkills,bankHomework,normalizeGeneratedHomework,normalizeGeneratedCase} from './practice.js';
-import { workEndpoint } from './work-review.js';
+import { workEndpoint,classErrorTopics } from './work-review.js';
 import { assets } from './assets.js';
 import { gradebookView, gradeDetails, sampleGrades, staffInsights } from './gradebook.js';
 
@@ -279,7 +279,10 @@ async function api(request, env, userId) {
     const available=data.subjects.find(row=>row.name==='Алгебра'&&data.assignments.some(a=>a.role==='teacher'&&a.class_id===scope.class_id&&a.subject_id===row.id))?.id;
     const students=scope.role==='teacher'?scopeView(data,person,scope).accounts:[];
     const result=practiceEndpoint({input,scope,user:person.id,students,doc:data.practice||=emptyPractice(),check:valid,available,subjectName:scope.subject_name,demoStudent:person.demo&&['student','polina'].includes(person.login)?person.login:null});
-    if(scope.role==='teacher')result.gigaConfigured=Boolean(env.GIGACHAT_AUTH_KEY?.trim());
+    if(scope.role==='teacher'){
+      result.gigaConfigured=Boolean(env.GIGACHAT_AUTH_KEY?.trim());
+      result.errorTopics=classErrorTopics((data.works||[]).filter(w=>w.class_id===scope.class_id&&w.subject_id===scope.subject_id));
+    }
     return method==='POST'?commit(result):json(result);
   }
   if(path==='/api/overview'&&method==='GET')return json(scopeView(data,person,scope));

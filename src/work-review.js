@@ -41,6 +41,21 @@ export function workFindings(value) {
   })).filter(row => row.comment);
 }
 
+
+export function classErrorTopics(works) {
+  const groups=new Map();
+  for(const work of works.filter(w=>w.status==='published')){
+    for(const f of (work.findings||[]).filter(f=>f.kind==='error')){
+      const title=workText(f.skill,100)||'Тема не указана';
+      const key=title.toLocaleLowerCase('ru-RU');
+      if(!groups.has(key))groups.set(key,{title,count:0,students:new Set()});
+      const g=groups.get(key);g.count++;g.students.add(work.student_id);
+    }
+  }
+  return [...groups.values()].map(g=>({title:g.title,count:g.count,studentIds:[...g.students]}))
+    .sort((a,b)=>b.studentIds.length-a.studentIds.length||b.count-a.count);
+}
+
 export function workSummary(work) {
   const {photo,task_photo,findings,error,...summary} = work;
   summary.has_task_photo=Boolean(task_photo);

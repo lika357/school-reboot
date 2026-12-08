@@ -114,6 +114,7 @@ const hwPhoto=await teacher('works/'+hw.id+'?scope='+t);assert.equal(hwPhoto.pho
 await student('works/'+hw.id+'/publish?scope='+s,{value:5,confirm:true,findings:[]},403);
 await teacher('works/'+hw.id+'/publish?scope='+t,{value:3,confirm:true,findings:[{task:'2',kind:'error',skill:'Знаки при переносе',skill_id:'transfer',comment:'Проверь перенос.'}]});
 const reviewed=await student('works/'+hw.id+'?scope='+s);assert.equal(reviewed.value,3);assert.equal(reviewed.status,'published');assert.equal(reviewed.findings[0].skill_id,'transfer');
+const topics=(await teacher('practice?scope='+t)).errorTopics;assert.ok(topics.some(t=>t.title==='Знаки при переносе'&&t.studentIds.includes(5)));
 const teacherHw=await teacher('works?scope='+t,{work_type:'homework',student_id:5,title:'ДЗ от учителя',photo:jpeg},201);
 assert.equal((await student('works?scope='+s)).works.find(w=>w.id===teacherHw.id).source_role,'teacher');
 await other('works/'+hw.id+'?scope='+o,undefined,404);

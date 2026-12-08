@@ -368,8 +368,8 @@ class Room {
    this.rounded(5.1,1.85,.13,0,2.10,0,m.dark,main,.045);
    const poster=texCanvas(960,410,(c,w,h)=>{
      const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#123b35');g.addColorStop(1,'#245d50');c.fillStyle=g;c.fillRect(0,0,w,h);
-     c.fillStyle='#87db9c';c.font='bold 34px sans-serif';c.fillText(this.room==='cases'?'КАБИНЕТ 217 · ПРОКАЧКА':'КАБИНЕТ 216 · РАБОТА НАД ОШИБКАМИ',42,56);c.fillStyle='#f6ffe9';c.font='bold 60px sans-serif';c.fillText(this.room==='cases'?'ИССЛЕДУЙ И ПОБЕЖДАЙ':'ИСПРАВЛЯЙ И УЧИСЬ',42,153);
-     c.font='31px sans-serif';c.fillText('Выбери станцию. Реши задачу.',42,228);c.fillText(this.room==='cases'?'Три кейса · три способа учиться':'Верный ответ = 15 очков знаний',42,278);
+     c.fillStyle='#87db9c';c.font='bold 34px sans-serif';c.fillText(this.room==='cases'?'КАБИНЕТ 217 · ТЕСТЫ':'КАБИНЕТ 216 · РАБОТА НАД ОШИБКАМИ',42,56);c.fillStyle='#f6ffe9';c.font='bold 60px sans-serif';c.fillText(this.room==='cases'?'РЕШАЙ И УЧИСЬ':'ИСПРАВЛЯЙ И УЧИСЬ',42,153);
+     c.font='31px sans-serif';c.fillText('Выбери станцию. Реши задачу.',42,228);c.fillText(this.room==='cases'?'Тесты, назначенные учителем':'Верный ответ = 15 очков знаний',42,278);
      c.fillStyle='#b7d9c5';c.font='22px sans-serif';c.fillText('Математика · Работа над ошибками · Практика',42,365);
    });
    this.plane(4.91,1.66,0,2.1,.078,poster,main);
@@ -755,7 +755,7 @@ export function mountSchool3D(stage,data,handlers,session={}){
    const choices=$('[data-world-lab-choices]');choices.hidden=true;action.hidden=false;const blind=$('[data-world-blind]');blind.hidden=true;
    if(q){
      panel.hidden=false;panel.dataset.target=id;
-     $('[data-world-label]').textContent=(mode==='cases'?'ПРОКАЧКА':'РАБОТА НАД ОШИБКАМИ')+' · '+(q.done?'ГОТОВО':'+'+q.reward+' ★');
+     $('[data-world-label]').textContent=(mode==='cases'?'ТЕСТ УЧИТЕЛЯ':'РАБОТА НАД ОШИБКАМИ')+' · '+(q.done?'ГОТОВО':'+'+q.reward+' ★');
      $('[data-world-title]').textContent=q.title;
      $('[data-world-description]').textContent=q.source||'Учебная миссия';
      cancelBtn.hidden=true;

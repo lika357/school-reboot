@@ -333,7 +333,7 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
       const row=ownHomework().find(row=>row.id===input.id);
       check(row,404,'Домашнее задание не найдено');
       if(input.action==='homework-step'){
-        check(profile.introDone&&profile.room==='lab',400,'Открой кабинет работы над ошибками');
+        check(profile.introDone&&['lab','cases'].includes(profile.room),400,'Открой кабинет назначенных тестов');
         check(!profile.homeworkResults?.[row.id]?.passed,409,'Домашнее задание уже зачтено');
         const drafts=profile.homeworkDrafts||={},answers=drafts[row.id]||=[];
         check(input.step===answers.length+1&&answers.length<row.questions.length&&Number.isInteger(input.answer)&&input.answer>=0&&input.answer<3,409,'Задание изменилось. Открой его заново.');

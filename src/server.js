@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { initDemo, one, passwordHash, passwordMatches, query, run, transaction } from './database.js';
+import { classErrorTopics } from './work-review.js';
 import { localWorks } from './local-works.js';
 import { gradebookView, gradeDetails, staffInsights } from './gradebook.js';
 
@@ -363,7 +364,10 @@ createServer(async (req,res) => {
           WHERE s.school_id=? AND s.name='Алгебра' AND a.role='teacher' AND a.class_id=? LIMIT 1`,account.school_id,scope.class_id)?.id;
         const students=scope.role==='teacher'?overview(account,scope).accounts:[];
         const result=practiceEndpoint({input,scope,user:account.id,students,doc,check,available,subjectName:scope.subject_name,demoStudent:demo&&['student@example.com','polina@example.com'].includes(account.login)?account.login.split('@')[0]:null});
-        if(scope.role==='teacher')result.gigaConfigured=Boolean(process.env.GIGACHAT_AUTH_KEY?.trim());
+        if(scope.role==='teacher'){
+          result.gigaConfigured=Boolean(process.env.GIGACHAT_AUTH_KEY?.trim());
+          result.errorTopics=classErrorTopics(query('SELECT document FROM works WHERE school_id=? AND class_id=? AND subject_id=?',account.school_id,scope.class_id,scope.subject_id).map(r=>JSON.parse(r.document)));
+        }
         if(input) run('INSERT INTO school_practice VALUES (?,?) ON CONFLICT(school_id) DO UPDATE SET document=excluded.document',
           account.school_id,JSON.stringify(doc));
         return result;
