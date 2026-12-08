@@ -1,3 +1,4 @@
+import {attachHeroVoice,stopHeroVoice} from './hero-voice.js';
 import {casesPanel} from './cases-ui.js';
 import {gameSchool} from './game-school.js';
 import {practicePanel,practiceStatus,practiceAssignments,practiceHomework} from './practice-ui.js';
@@ -12,7 +13,7 @@ const review = {data:null,work:null,index:0,marking:null};
 const workUrl = (path='works') => path+'?scope='+state.scope;
 const lab={mode:"history",topic:""};
 const practice={data:null,answers:[],skill:'minus',homework:null,filter:''};
-const game={intro:0,room:'classroom',shop:false,profile:false,effect:false,target:null,preview:null,replay:false,world:{}};
+const game={voice:{},intro:0,room:'classroom',shop:false,profile:false,effect:false,target:null,preview:null,replay:false,world:{}};
 let disposeWorld=null;
 const navIcons = {
   diagnosis:'M3 19h18M6 15V9m6 6V5m6 10v-4',
@@ -206,6 +207,7 @@ function testMailPanel() {
 }
 
 function showDashboard() {
+  stopHeroVoice();
   disposeWorld?.();disposeWorld=null;
   const {account,roles} = state.user;
   const {classes,subjects,accounts,scope} = state.data;
@@ -241,13 +243,16 @@ function showDashboard() {
     const inWorld=practice.data.petChosen&&practice.data.introDone&&!game.replay;
     if(!inWorld){game.shop=false;game.profile=false;}
     root.innerHTML=`<div class="workspace school-shell ${inWorld?'':'school-onboard'}">${!inWorld?'<header class="school-onboard-bar"><button class="secondary" data-page="today">← Журнал</button><strong>ШКОЛА: ПЕРЕЗАГРУЗКА</strong><span>3D</span></header>':''}${gameSchool(practice.data,html,game)}</div>`;
+    const intro=root.querySelector('.cinematic-intro');if(intro)attachHeroVoice(intro,practice.data.pet,game.voice||(game.voice={}));
     const world=root.querySelector('[data-world-stage]');
     if(world){
-      import('./school3d.js').then(module=>{
+      import('./school3d.js').then(async module=>{
+        await module.prepareMascot(practice.data.pet);
         if(!world.isConnected)return;
         disposeWorld=module.mountSchool3D(world,practice.data,{
           buy:id=>updatePractice({action:'buy',item:id}),
           room:room=>updatePractice({action:'room',room}),
+          lab:(skill,answer)=>updatePractice({action:'lab-answer',skill,answer}),
         },game.world||(game.world={}));
         world.focus({preventScroll:true});
       }).catch(error=>{
@@ -256,7 +261,8 @@ function showDashboard() {
     }
     else {
       const hero=root.querySelector('[data-hero-scene]');
-      if(hero)import('./school3d.js').then(module=>{
+      if(hero)import('./school3d.js').then(async module=>{
+        await module.prepareMascot(practice.data.pet);
         if(hero.isConnected)disposeWorld=module.mountHeroScene(hero,practice.data);
       }).catch(()=>{/* Animated portrait remains available without WebGL. */});
     }
@@ -411,6 +417,12 @@ root.addEventListener('click',async (event) => {
     root.querySelector('[data-lab='+lab.mode+']')?.focus();
     return;
   }
+  if(button.matches('[data-lab-room]')){
+    if(button.disabled)return;button.disabled=true;
+    game.shop=false;game.profile=false;game.preview=null;game.world.labSelected=null;
+    try{await updatePractice({action:'room',room:button.dataset.labRoom});}catch(error){const feedback=root.querySelector('[data-practice-feedback]');if(feedback)feedback.textContent=error.message;}finally{button.disabled=false;}
+    return;
+  }
   if(button.matches('[data-game-profile]')){
     game.profile=button.dataset.gameProfile==='open';game.shop=false;game.preview=null;showDashboard();return;
   }
@@ -483,7 +495,7 @@ root.addEventListener('click',async (event) => {
     journal.editing=Number(button.dataset.editGrade)||null;showDashboard();root.querySelector('.grade-entry input[name="title"]')?.focus();
   }
   if (button.id === 'logout') {
-    disposeWorld?.();disposeWorld=null;
+    stopHeroVoice();disposeWorld?.();disposeWorld=null;
     try { await api('logout',{}); state.scope=null; Object.assign(game,{intro:0,room:'classroom',shop:false,profile:false,effect:false,target:null,preview:null,replay:false,world:{}}); practice.answers=[]; practice.data=null;practice.skill='minus';practice.homework=null;practice.filter='';lab.mode='history';lab.topic=''; state.menuOpen=false; state.page='grades'; Object.assign(review,{data:null,work:null,index:0,marking:null}); Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
     catch(error) { window.alert(error.message); }
   }
