@@ -448,7 +448,9 @@ export function bankHomework(input,scope,check){
   return pValidateHomework({title:topic.toLocaleLowerCase('ru-RU').includes(bank.title.toLocaleLowerCase('ru-RU'))?topic:topic+' · '+bank.title,questions},check);
 }
 export function normalizeGeneratedHomework(value,expected,check){
-  const draft=pValidateHomework(value||{},check);
+  const plain=v=>typeof v==='string'?v.replace(/\$/g,'').replace(/\\(?:times|cdot)/g,'×').replace(/\\div/g,'÷').replace(/(\d)\s+imes\s*(?=[(\d−-])/g,'$1 × ').replace(/\\left|\\right/g,''):v;
+  const cleaned=value&&Array.isArray(value.questions)?{...value,title:plain(value.title),questions:value.questions.map(q=>({...q,question:plain(q.question),options:Array.isArray(q.options)?q.options.map(plain):q.options,explanation:plain(q.explanation)}))}:value;
+  const draft=pValidateHomework(cleaned||{},check);
   check(draft.questions.length===expected,422,'Модель вернула другое число заданий. Повторите генерацию.');
   return draft;
 }

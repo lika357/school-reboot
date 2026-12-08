@@ -55,7 +55,12 @@ export function workRecommendations(work,works,assignments=[]){
     const key=topicKey(finding);if(finding.kind!=='error'||!key||topics.has(key))continue;
     const repeated=history.filter(w=>(w.findings||[]).some(f=>f.kind==='error'&&topicKey(f)===key)).length;
     const assigned=assignments.filter(a=>a.student===work.student_id&&a.sourceWork===work.id&&a.sourceTopic===key&&a.kind==='homework');
-    topics.set(key,{topic:finding.skill,student:work.student_id,sourceWork:work.id,difficulty:repeated>=3?'basic':'medium',repeated,reviewed:history.length,assigned:assigned.length>0,completed:assigned.some(a=>a.completed_at)});
+    const prior=assignments.filter(a=>a.student===work.student_id&&a.class_id===work.class_id&&a.subject_id===work.subject_id&&a.sourceTopic===key&&a.kind==='homework'&&a.sourceWork!==work.id&&Number.isFinite(a.score)).slice(-5);
+    const failed=prior.filter(a=>!a.completed_at).length;
+    const difficulty=repeated>=3||failed?'basic':'medium';
+    const count=repeated>=3||failed>=2?10:repeated===2||failed?7:prior.length&&prior.every(a=>a.completed_at)?3:5;
+    const reason='Ошибка в '+repeated+' из '+history.length+' последних проверенных работ. '+(prior.length?'Предыдущие тесты по теме: '+(prior.length-failed)+' из '+prior.length+' зачтено. ':'')+(difficulty==='basic'?'Повторить правило на простых примерах.':'Закрепить правило на примерах средней сложности.');
+    topics.set(key,{topic:finding.skill,student:work.student_id,sourceWork:work.id,difficulty,count,reason,repeated,reviewed:history.length,assigned:assigned.length>0,completed:assigned.some(a=>a.completed_at)});
   }
   return [...topics.values()];
 }
@@ -180,14 +185,23 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
       return {data:workPublic(expanded(row),scope)};
     }
     const names = new Map(students.map(item=>[item.id,item.name]));
-    return {data:{mode,students,assessments:scope.role==='teacher'?sharedViews:sharedViews.filter(a=>a.work_type==='homework'),works:visible.map(row=>({...workSummary(row),name:names.get(row.student_id)})).reverse()}};
+    return {data:{mode,students,assessments:scope.role==='teacher'?sharedViews:sharedViews.filter(a=>a.work_type==='homework'&&(!a.closed_at||a.submitted_count)),works:visible.map(row=>({...workSummary(row),name:names.get(row.student_id)})).reverse()}};
   }
 
   if (path === '/api/works') {
+    if(['close-assessment','reopen-assessment'].includes(input.action)){
+      check(scope.role==='teacher',403,'Карточки закрывает учитель');
+      const prev=shared.find(a=>a.id===Number(input.assessment_id));
+      check(prev,404,'Карточка работы не найдена');
+      check(typeof saveAssessment==='function',503,'Хранилище недоступно');
+      const item={...prev,closed_at:input.action==='close-assessment'?(prev.closed_at||new Date().toISOString()):null};
+      return {data:{assessment_id:await saveAssessment(item,prev)}};
+    }
     if(input.action==='create-assessment'||input.action==='update-assessment'){
       check(scope.role==='teacher',403,'Карточки работ создаёт учитель');
       const prev=input.action==='update-assessment'?shared.find(a=>a.id===Number(input.assessment_id)):null;
       check(input.action!=='update-assessment'||prev,404,'Карточка работы не найдена');
+      check(!prev||!prev.closed_at,409,'Сначала верните карточку в активные');
       check(!prev||!works.some(w=>w.assessment_id===prev.id&&w.status==='published'),409,'Условия нельзя менять после публикации результатов');
       check(!input.work_type||['homework','control'].includes(input.work_type),400,'Выберите тип работы');
       const work_type=prev?assessmentType(prev):input.work_type||'control';
@@ -202,6 +216,7 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
     check(!input.work_type||['homework','control'].includes(input.work_type),400,'Выберите тип работы');
     const assessmentId=input.assessment_id?Number(input.assessment_id):null;
     const assessment=assessmentId?shared.find(a=>a.id===assessmentId):null;
+    check(!assessment||!assessment.closed_at,409,'Карточка закрыта. Новые решения не принимаются.');
     check(!input.assessment_id||assessment,404,'Контрольная не найдена в вашем классе или предмете');
     check(scope.role==='teacher'||(assessment&&assessmentType(assessment)==='homework'),403,'Выберите домашнюю работу, созданную учителем');
     check(!assessment||!input.work_type||input.work_type===assessmentType(assessment),400,'Тип работы не совпадает с карточкой');

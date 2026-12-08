@@ -57,10 +57,16 @@ for(const key of mascotKeys){
  assert.ok(Math.abs(dims.z/dims.y-sourceRatios[key][1])<.001,'source depth proportion '+key);
  assert.equal(skinIndex.count,position.count);assert.equal(skinWeight.count,position.count);
  for(let i=0;i<position.count;i++){let sum=0;for(let j=0;j<4;j++){const v=skinIndex.array[i*4+j],w=skinWeight.array[i*4+j];assert.ok(v>=0&&v<8&&Number.isFinite(w)&&w>=0);sum+=w;}assert.ok(Math.abs(sum-1)<.0001);}
- const a=createRiggedMascot({root,restPose:doc.extras.restPose}),b=createRiggedMascot({root,restPose:doc.extras.restPose});
+ const a=createRiggedMascot({root,restPose:doc.extras.restPose,sourceModel:doc.extras.sourceModel}),b=createRiggedMascot({root,restPose:doc.extras.restPose,sourceModel:doc.extras.sourceModel});
  const worldRoot=a.g.getObjectByName('MascotRoot');
  assert.equal(worldRoot.scale.x,root.scale.x);assert.equal(worldRoot.scale.y,root.scale.y);assert.ok(worldRoot.scale.z>=root.scale.z);
- assert.ok(dims.z*worldRoot.scale.z>=dims.x*.77*root.scale.z);
+ assert.equal(worldRoot.scale.z,root.scale.z,'no global depth distortion');
+ const reshaped=a.g.getObjectByName('ImportedMesh').geometry;
+ const changed=reshaped.attributes.position;
+ const repaired=['ginger','ginger-hat','ginger-glasses'].includes(key);
+ for(let i=0;i<position.count;i++){assert.ok(Math.abs(changed.getX(i)-position.getX(i))<1e-6&&Math.abs(changed.getY(i)-position.getY(i))<1e-6,'front proportions preserved');}
+ if(repaired){const depth=geometry=>{const p=geometry.attributes.position;let min=Infinity,max=-Infinity;for(let i=0;i<p.count;i++)if(p.getY(i)>1.12&&p.getY(i)<1.40){min=Math.min(min,p.getZ(i));max=Math.max(max,p.getZ(i));}return max-min;};assert.ok(depth(reshaped)>depth(mesh.geometry)*1.5,'locally fuller head '+key);}
+
  const aMesh=a.g.getObjectByName('ImportedMesh'),bMesh=b.g.getObjectByName('ImportedMesh');
  assert.notEqual(aMesh.skeleton.bones[2],bMesh.skeleton.bones[2]);assert.notEqual(aMesh.skeleton.bones[2],mesh.skeleton.bones[2]);
  a.head.rotation.y=.15;a.legs[0].rotation.x=.45;a.arms[1].rotation.x=-1.2;a.applyPose();
@@ -68,11 +74,11 @@ for(const key of mascotKeys){
  a.g.updateMatrixWorld(true);aMesh.skeleton.update();const v=new T.Vector3();for(let i=0;i<position.count;i+=151){aMesh.getVertexPosition(i,v);assert.ok(Number.isFinite(v.x)&&Number.isFinite(v.y)&&Number.isFinite(v.z));assert.ok(v.length()<3);}
  // In an avatar showcase all vertices keep exactly their local coordinates
  // even at the strongest presentation pose; scaling is never applied.
- const show=createRiggedMascot({root,restPose:doc.extras.restPose},undefined,undefined,{preserveShape:true});
+ const show=createRiggedMascot({root,restPose:doc.extras.restPose,sourceModel:doc.extras.sourceModel},undefined,undefined,{preserveShape:true});
  const showMesh=show.g.getObjectByName('ImportedMesh');
  show.head.rotation.set(.7,.5,.5);show.torso.position.y=.12;show.arms[0].rotation.x=-1.5;show.legs[0].rotation.x=-1.4;show.applyPose();show.g.rotation.y=.4;
  show.g.updateMatrixWorld(true);showMesh.skeleton.update();const baseVertex=new T.Vector3(),posedVertex=new T.Vector3();
- for(let i=0;i<position.count;i++){baseVertex.fromBufferAttribute(position,i);showMesh.getVertexPosition(i,posedVertex);assert.ok(baseVertex.distanceTo(posedVertex)<.00001,'showcase deformation '+key);}
+ for(let i=0;i<position.count;i++){baseVertex.fromBufferAttribute(showMesh.geometry.attributes.position,i);showMesh.getVertexPosition(i,posedVertex);assert.ok(baseVertex.distanceTo(posedVertex)<.00001,'showcase deformation '+key);}
  const camera=new T.OrthographicCamera(-1,1,1,-1,.05,30);
  for(const [w,h] of [[320,540],[390,400],[430,260],[800,390],[1280,720]]){
    assert.ok(frameMascotCamera(camera,w,h,'wardrobe',show.silhouetteWidth));
@@ -84,7 +90,7 @@ for(const key of mascotKeys){
    assert.ok(Math.abs(px/py-1)<.000001,'nonuniform projection '+w+'x'+h);
    for(let i=0;i<position.count;i+=29){showMesh.getVertexPosition(i,posedVertex).applyMatrix4(showMesh.matrixWorld).project(camera);assert.ok(Math.abs(posedVertex.x)<1.001&&Math.abs(posedVertex.y)<1.001,'cropped model '+key+' '+w+'x'+h);}
  }
- console.log('OK: exact source ratios and rigid showcase at five screen sizes:',key);
+ console.log('OK: exact supplied asset, local depth correction and rigid showcase at five screen sizes:',key);
  console.log('OK:',key,bytes.length,'bytes,',position.count,'vertices, real skinned mesh and independent pose');
 }
 assert.equal(sha.size,7);assert.equal(mascotKey('ginger','bag'),'ginger-glasses');assert.equal(mascotKey('gray','sport'),'gray-sport');

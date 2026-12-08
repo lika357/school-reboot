@@ -35,7 +35,7 @@ try{
    assert.equal(source.value,5-source.findings.length);
    for(const f of source.findings)assert.ok(f.box[0]+f.box[2]<1&&f.box[1]+f.box[3]<1);
  }
- const markup=worksPanel({data:list,work:null},t,[{id:1,name:'Алгебра'}],String,roles);
+ const markup=worksPanel({data:list,work:null,view:"upload"},t,[{id:1,name:'Алгебра'}],String,roles);
  assert.equal((markup.match(/data-catalog-id=/g)||[]).length,0);
  assert.equal((markup.match(/name="photo_file"/g)||[]).length,1);
  assert.doesNotMatch(markup,/Открыть демо-работу|Выбрать из учебного каталога/);
@@ -43,7 +43,8 @@ try{
  assert.equal(initial.errorTopics.reduce((n,x)=>n+x.count,0),11);
  assert.equal(initial.errorTopics.reduce((n,x)=>n+x.fixed,0),2);
  assert.equal(initial.students.length,10);assert.equal(initial.homeworks.filter(h=>h.status==='published').length,1);
- assert.match(practicePanel('diagnosis',initial,[],String),/Тема теста/);
+ assert.doesNotMatch(practicePanel('diagnosis',initial,[],String),/Тема теста/);
+ assert.match(practicePanel('tests',initial,[],String),/Тема теста/);
  assert.equal((await pupil(pupilPractice)).labQuests.filter(q=>!q.demo&&!q.done).length,2);
  const seededPolina=(await pupil(pupilWorks)).works.find(w=>w.catalog_id==='work-01');
  const seededReview=await pupil('works/'+seededPolina.id+'?scope='+s.id);

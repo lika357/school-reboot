@@ -17,10 +17,10 @@ export async function prepareMascot(pet,gear){
  const id=mascotKey(pet,gear);
  if(cache.has(id))return true;
  if(!pending.has(id)){
-   pending.set(id,modelLoader().loadAsync('/assets/mascot-'+id+'.glb?v=49').then(gltf=>{
+   pending.set(id,modelLoader().loadAsync('/assets/mascot-'+id+'.glb?v=62').then(gltf=>{
      const root=gltf.scene.getObjectByName('MascotRoot'),mesh=root?.getObjectByName('ImportedMesh');
      if(!root||!mesh?.isSkinnedMesh||names.some(name=>!root.getObjectByName(name))||!root.getObjectByName('HandSocket'))throw Error('Missing supplied mascot rig');
-     cache.set(id,{root,restPose:gltf.parser.json.extras?.restPose||'wave'});return true;
+     cache.set(id,{root,restPose:gltf.parser.json.extras?.restPose||'wave',sourceModel:gltf.parser.json.extras?.sourceModel});return true;
    }).catch(error=>{console.warn('Mascot asset unavailable:',error);return false;}).finally(()=>pending.delete(id)));
  }
  return pending.get(id);
@@ -55,6 +55,18 @@ export function createMascot(data,options={}){
  }
  return createRiggedMascot(source,pose,g,options);
 }
+function idFromRoot(source,dimensions){
+ const model=source.sourceModel;
+ if(model===2)return 'base';
+ if(model===5)return 'glasses';
+ if(model===7)return 'hat';
+ // Compatibility for callers that supply a decoded asset without metadata.
+ const ratio=dimensions.z/dimensions.y;
+ if(ratio<.24)return 'hat';
+ if(ratio<.29)return 'base';
+ if(ratio>.36&&ratio<.39)return 'glasses';
+ return null;
+}
 export function createRiggedMascot(source,pose=controls(),g=new T.Group(),options={}){
  const root=source.root.clone(true);g.add(root);
  const original=source.root.getObjectByName('ImportedMesh'),mesh=root.getObjectByName('ImportedMesh');
@@ -66,8 +78,53 @@ export function createRiggedMascot(source,pose=controls(),g=new T.Group(),option
  mesh.geometry=mesh.geometry.clone();mesh.geometry.computeBoundingBox();
  const dimensions=mesh.geometry.boundingBox.getSize(new T.Vector3());
  const silhouetteWidth=dimensions.x;
- // Restore depth of the supplied thin scans without touching frontal proportions.
- if(!options.preserveShape)root.scale.z*=T.MathUtils.clamp(dimensions.x*.78/Math.max(.001,dimensions.z),1,2.4);
+ // The supplied cat scans have a particularly shallow skull, even when
+ // their sweater is volumetric. Reconstruct head depth locally, not by
+ // scaling the entire figure (which also distorts feet and accessories).
+ // X/Y and the original UV coordinates remain unchanged.
+ const position=mesh.geometry.attributes.position;
+ const rearWeights=new Float32Array(position.count);
+ const ginger=idFromRoot(source,dimensions);
+ if(ginger){
+   const kind=ginger;
+   const neck=root.getObjectByName('Head').getWorldPosition(new T.Vector3()).y;
+   const smooth=(a,b,x)=>{const t=T.MathUtils.clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+   const center=kind==='base'?.03:kind==='hat'?-.015:0;
+   for(let i=0;i<position.count;i++){
+     const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
+     const blend=smooth(neck-.02,neck+.22,y);
+     const top=1-smooth(1.47,1.70,y);
+     const bodyDepth=kind==='glasses'?1.04:1.28;
+     const skullDepth=kind==='hat'?2.65:kind==='glasses'?3.0:3.85;
+     const factor=T.MathUtils.lerp(bodyDepth,skullDepth,blend*top);
+     let depth=(z-center)*factor+center-.035*blend*top;
+     // Original ginger scan contains the indentation of an extra face on its
+     // back. Give that rear-only surface a smooth rounded skull.
+     if(kind==='base'){
+       const core=smooth(.99,1.08,y)*(1-smooth(1.40,1.49,y))*(1-smooth(.34,.48,Math.abs(x-.025)));
+       const rear=core*(1-smooth(center+.028,center+.054,z));
+       const ellipse=Math.sqrt(Math.max(.02,1-Math.pow((x-.025)/.55,2)-Math.pow((y-1.245)/.36,2)));
+       const dome=center-.40*ellipse;
+       depth=T.MathUtils.lerp(depth,dome,rear);rearWeights[i]=rear;
+     }
+     position.setXYZ(i,x,y,depth);
+   }
+   position.needsUpdate=true;
+   mesh.geometry.computeVertexNormals();
+   // Analytic normals across the repaired rear skull prevent UV seams and
+   // the original projected eye grooves from reappearing as dark dents.
+   if(kind==='base'){
+     const normals=mesh.geometry.attributes.normal,originalNormal=new T.Vector3(),rounded=new T.Vector3();
+     for(let i=0;i<position.count;i++){
+       const w=rearWeights[i];if(w<.001)continue;
+       originalNormal.fromBufferAttribute(normals,i);
+       rounded.set((position.getX(i)-.025)/(.55*.55),(position.getY(i)-1.245)/(.36*.36),(position.getZ(i)-center)/(.40*.40)).normalize();
+       originalNormal.lerp(rounded,w).normalize();normals.setXYZ(i,originalNormal.x,originalNormal.y,originalNormal.z);
+     }
+     normals.needsUpdate=true;
+   }
+   mesh.geometry.computeBoundingBox();mesh.geometry.computeBoundingSphere();
+ }
  const textures=new Map();
  const copyMaterial=m=>{
    const copy=m.clone();

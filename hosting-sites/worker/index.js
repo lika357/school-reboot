@@ -172,17 +172,35 @@ function aiDailyLimit(value, fallback, maximum) {
   return value == null || value === '' || !Number.isInteger(count) || count < 0
     ? fallback : Math.min(count, maximum);
 }
-async function reserveAiOperation(env, userId) {
-  if (!env.GIGACHAT_AUTH_KEY?.trim()) return;
-  const day = new Date().toISOString().slice(0,10);
-  const overall = aiDailyLimit(env.GIGACHAT_DAILY_LIMIT,40,1000);
-  const individual = aiDailyLimit(env.GIGACHAT_VISITOR_LIMIT,12,overall);
-  const keys = [
-    ['__giga_quota__:'+day+':'+await digest(userId),individual,'Лимит GigaChat для вашей демоверсии на сегодня исчерпан. Доступны ручные задания.'],
-    ['__giga_quota__:'+day+':all',overall,'Общий дневной лимит GigaChat исчерпан. Доступны ручные задания.']
+async function quotaBuckets(env,userId,request){
+  const day=new Date().toISOString().slice(0,10),prefix='__giga_quota__:'+day+':';
+  const overall=aiDailyLimit(env.GIGACHAT_DAILY_LIMIT,40,1000);
+  const individual=aiDailyLimit(env.GIGACHAT_VISITOR_LIMIT,12,overall);
+  const configured=/^[a-f0-9]{64}$/.test(env.GIGACHAT_OWNER_CODE_HASH||'');
+  const presented=request?.headers.get('X-School-AI-Code')||'';
+  const owner=Boolean(configured&&presented.length>=20&&presented.length<=128&&await digest(presented)===env.GIGACHAT_OWNER_CODE_HASH);
+  const ownerLimit=aiDailyLimit(env.GIGACHAT_OWNER_LIMIT,50,overall);
+  const publicLimit=aiDailyLimit(env.GIGACHAT_PUBLIC_LIMIT,20,overall);
+  const buckets=owner?[[prefix+'owner',ownerLimit,'Личный дневной лимит ИИ исчерпан.']]:[
+    [prefix+await digest(userId),individual,'Ваш дневной лимит GigaChat исчерпан. Доступны банк и ручные задания.'],
+    ...(configured?[[prefix+'public',publicLimit,'Общий лимит для посетителей исчерпан. Личный резерв владельца сохранён.']]:[])
   ];
-  for (const [id, limit, message] of keys) {
-    valid(limit > 0,429,message);
+  buckets.push([prefix+'all',overall,'Общий дневной лимит GigaChat исчерпан. Доступны ручные задания.']);
+  return {owner,configured,buckets};
+}
+async function quotaStatus(env,userId,request){
+  const {owner,configured,buckets}=await quotaBuckets(env,userId,request);
+  const remaining=await Promise.all(buckets.map(async([id,limit])=>Math.max(0,limit-Number((await env.DB.prepare('SELECT revision FROM demo_journals WHERE user_id=?').bind(id).first())?.revision||0))));
+  return {owner,configured,remaining:Math.min(...remaining),limit:Math.min(...buckets.map(b=>b[1]))};
+}
+async function reserveAiOperation(env,userId,request) {
+  if(!env.GIGACHAT_AUTH_KEY?.trim())return;
+  const {buckets}=await quotaBuckets(env,userId,request);
+  for(const [id,limit,message] of buckets){
+    const row=await env.DB.prepare('SELECT revision FROM demo_journals WHERE user_id=?').bind(id).first();
+    valid(limit>0&&Number(row?.revision||0)<limit,429,message);
+  }
+  for(const [id,limit,message] of buckets){
     await env.DB.prepare('INSERT OR IGNORE INTO demo_journals VALUES (?,0,?)').bind(id,'{}').run();
     const update=await env.DB.prepare('UPDATE demo_journals SET revision=revision+1 WHERE user_id=? AND revision<?').bind(id,limit).run();
     valid(update.meta.changes===1,429,message);
@@ -277,7 +295,7 @@ async function api(request, env, userId, guest=false, demoRoom=null) {
         assessments[assessments.indexOf(prev)]=item;
         if(prev.task!==item.task||prev.task_photo!==item.task_photo||prev.criteria!==item.criteria){
           for(const w of works.filter(w=>w.assessment_id===prev.id&&w.status==='draft')){
-            Object.assign(w,{status:'submitted',findings:[],model:null,suggested_value:null});
+            Object.assign(w,{status:'submitted',findings:[],model:null,suggested_value:null,grade_advice:null,review_checks:[]});
           }
         }
       }
@@ -289,7 +307,7 @@ async function api(request, env, userId, guest=false, demoRoom=null) {
         id:row.account_id,name:data.accounts.find(account=>account.id===row.account_id).name
       }));
     if(method==='POST' && path==='/api/works' && scope.role==='student') {
-      valid(!['create-assessment','update-assessment'].includes(input.action),403,'Карточки работ создаёт учитель');
+      valid(!['create-assessment','update-assessment','close-assessment','reopen-assessment'].includes(input.action),403,'Карточки работ создаёт учитель');
       const chosen=assessments.find(a=>a.id===Number(input.assessment_id)&&a.class_id===scope.class_id);
       valid(chosen&&assessmentType(chosen)==='homework'&&(!input.work_type||input.work_type==='homework'),403,'Выберите домашнюю работу, созданную учителем');
       valid(data.assignments.some(row=>row.role==='teacher' && row.class_id===scope.class_id &&
@@ -312,14 +330,14 @@ async function api(request, env, userId, guest=false, demoRoom=null) {
       await save(env.DB,userId,record);
       return item.id;
     };
-    const result = await workEndpoint({path,method,input,scope,user:person.id,works,students,assessments,practiceAssignments:data.practice?.assigned||[],saveAssessment,save:saveWork,env,demo:true,aiEnabled:aiEnabled(env),catalogAssets:assets,check:valid,reserveAI:()=>reserveAiOperation(env,userId)});
+    const result = await workEndpoint({path,method,input,scope,user:person.id,works,students,assessments,practiceAssignments:data.practice?.assigned||[],saveAssessment,save:saveWork,env,demo:true,aiEnabled:aiEnabled(env),catalogAssets:assets,check:valid,reserveAI:()=>reserveAiOperation(env,userId,request)});
     return json(result.data,result.status||200);
   }
   if(path==='/api/case-generate'&&method==='POST'){
     valid(scope.role==='teacher',403,'Генерация доступна учителю');
     valid(aiEnabled(env),503,'GigaChat пока выключен. Используйте готовые задания.');
     valid(typeof input.topic==='string'&&input.topic.trim()&&input.topic.length<=120,400,'Введите тему');
-    await reserveAiOperation(env,userId);
+    await reserveAiOperation(env,userId,request);
     try{return json(normalizeGeneratedCase(await gigachatCase({topic:input.topic,group:scope.class_name},env),valid));}
     catch(error){if(error.status)throw error;valid(false,502,error.gigachatHint||'Не удалось создать черновик');}
   }
@@ -329,7 +347,7 @@ async function api(request, env, userId, guest=false, demoRoom=null) {
     valid(Number.isInteger(count)&&count>=1&&count<=10&&typeof input.topic==='string'&&input.topic.trim()&&input.topic.length<=3000&&['basic','medium','advanced'].includes(input.difficulty),400,'Заполните параметры задания');
     if(input.generator!=='gigachat'){valid(input.generator==='bank',400,'Выберите GigaChat или готовый банк');return json(bankHomework(input,scope,valid));}
     valid(aiEnabled(env),503,'GigaChat пока выключен. Используйте готовые задания.');
-    await reserveAiOperation(env,userId);
+    await reserveAiOperation(env,userId,request);
     try{
       const draft=await gigachatHomework({topic:input.topic,subject:scope.subject_name,group:scope.class_name,count,difficulty:input.difficulty},env);
       return json(normalizeGeneratedHomework(draft,count,valid));
@@ -353,10 +371,16 @@ async function api(request, env, userId, guest=false, demoRoom=null) {
     return method==='POST'?commit(result):json(result);
   }
   if(path==='/api/overview'&&method==='GET')return json(scopeView(data,person,scope));
+  if(path==='/api/ai-access'&&method==='POST'){
+    valid(['director','deputy','teacher'].includes(scope.role),403,'Настройки ИИ доступны сотрудникам');
+    const status=await quotaStatus(env,userId,request);
+    if(request.headers.get('X-School-AI-Code'))valid(status.owner,403,'Код личного доступа неверен');
+    return json(status);
+  }
   if(path==='/api/ai-status'&&method==='POST'){
     valid(['director','deputy','teacher'].includes(scope.role),403,'Проверка подключения доступна сотрудникам');
     if(!aiEnabled(env))return json({configured:false,reachable:false,modelAvailable:false});
-    await reserveAiOperation(env,userId);
+    await reserveAiOperation(env,userId,request);
     try{return json(await gigachatStatus(env));}catch(error){valid(false,502,error.gigachatHint||'Не удалось проверить подключение');}
   }
   if(path==='/api/insights'&&method==='GET'){

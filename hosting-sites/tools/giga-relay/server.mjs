@@ -13,7 +13,7 @@ const cleanHomework=p=>isText(p.topic,3000)&&p.topic.trim()&&isText(p.group,120)
 const cleanCase=p=>isText(p.topic,120)&&p.topic.trim()&&isText(p.group,120);
 const cleanStatus=p=>Object.keys(p).length===0;
 
-export function createRelay(env,{operations={status:gigachatStatus,homework:gigachatHomework,review:gigachatReview,case:gigachatCase},now=Date.now,maxPerDay=40}={}){
+export function createRelay(env,{operations={status:gigachatStatus,homework:gigachatHomework,review:gigachatReview,case:gigachatCase},now=Date.now,maxPerDay=70}={}){
   const directEnv={GIGACHAT_AUTH_KEY:env.GIGACHAT_AUTH_KEY?.trim(),GIGACHAT_SCOPE:env.GIGACHAT_SCOPE||'GIGACHAT_API_PERS',GIGACHAT_MODEL:env.GIGACHAT_MODEL||'GigaChat-2-Max'};
   if(!directEnv.GIGACHAT_AUTH_KEY)throw Error('Missing GIGACHAT_AUTH_KEY');
   const used=new Map();let active=0,spent=0,day='';

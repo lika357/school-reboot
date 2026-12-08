@@ -1,7 +1,7 @@
 import {isLearningRoom,hasStations,isTestRoom,stationPage,roomTitle,roomDestination,mountStudyDialog} from './lab-game.js';
 import * as T from './vendor/three.module.min.js';
 import {RoundedBoxGeometry} from './vendor/geometries/RoundedBoxGeometry.js';
-import {createMascot as createCat,hasMascot,prepareMascot,frameMascotCamera} from './mascots.js?v=59';
+import {createMascot as createCat,hasMascot,prepareMascot,frameMascotCamera} from './mascots.js?v=62';
 export {prepareMascot};
 
 const FIRST=['board','desk','window','cabinet','study'];
@@ -901,7 +901,7 @@ export function mountSchool3D(stage,data,handlers,session={}){
       const direction=vec(target.point.x-pos.x,0,target.point.z-pos.z).normalize();if(direction.lengthSq()<.01)direction.set(0,0,-1);
       const side=vec(direction.z,0,-direction.x),look=vec(pos.x+direction.x*.67,1.38,pos.z+direction.z*.67);
       // Find a clear side-on camera inside this very classroom; no mini scene or separate model.
-      const options=[1,-1].map(sign=>vec(pos.x+side.x*sign*3.65-direction.x*.48,2.48,pos.z+side.z*sign*3.65-direction.z*.48));
+      const options=[1,-1].map(sign=>vec(pos.x+side.x*sign*3.65+direction.x*1.45,2.48,pos.z+side.z*sign*3.65+direction.z*1.45));
       const shot=options.find(p=>Math.abs(p.x)<6.12&&Math.abs(p.z)<4.95&&!room.blocked(p.x,p.z,.12))||options.find(p=>Math.abs(p.x)<6.12&&Math.abs(p.z)<4.95)||vec(clamp(pos.x+side.x*2.85-direction.x*.75,-6.1,6.1),2.45,clamp(pos.z+side.z*2.85-direction.z*.75,-4.95,4.95));
       cat.g.rotation.y=Math.atan2(direction.x,direction.z);
       const tool=attachRepairTool(cat,id);
