@@ -1513,3 +1513,119 @@ html.school-play,html.school-play body{overflow:hidden;overscroll-behavior:none;
 
 /* Target class and subject for homework assignment */
 .work-destination{border:1px solid #c8dcca;background:#f2f7ec;border-radius:12px;padding:12px;min-width:0;margin:0}.work-destination legend{font-weight:700;color:#285d3b;padding:0 6px}.work-destination-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.work-destination p{font-size:.83rem;margin:10px 0 0}.work-destination select{width:100%;min-width:0}.work-destination-fields label{min-width:0}@media(max-width:420px){.work-destination-fields{grid-template-columns:minmax(0,1fr)}}
+
+.access-page .demo-explainer{margin-top:.45rem;color:var(--access-muted);font-size:.875rem;line-height:1.45}.access-page .demo-login-feedback{color:#d2fce0;margin-top:.7rem}.access-page .demo-open-tab{display:inline-block;margin-top:.7rem;color:#bcf5dc;font-size:.88rem;text-decoration:underline}
+
+.sidebar-demo-switch{margin-top:.7rem;font-size:.86rem;color:inherit}.sidebar-demo-switch summary{cursor:pointer;font-weight:650}.sidebar-demo-roles{display:grid;gap:.35rem;margin-top:.55rem}.workspace aside .sidebar-demo-roles button{color:inherit;background:#ffffff12;font-size:.84rem;padding:.45rem .6rem;border:1px solid #ffffff20}.workspace aside .sidebar-demo-roles button:hover{background:#ffffff26}.sidebar-demo-switch .feedback{color:inherit;margin-top:.4rem}
+
+.demo-room-panel{margin-top:.8rem;border:1px solid #73ae9745;border-radius:12px;padding:.65rem .7rem;font-size:.85rem;min-width:0}.demo-room-panel summary{display:flex;align-items:center;justify-content:space-between;gap:.45rem;cursor:pointer;font-weight:650}.demo-room-panel summary b{font-size:.72rem;border-radius:20px;padding:.1rem .45rem;background:#79dbba25;color:inherit}.demo-room-content{display:grid;gap:.65rem;padding-top:.7rem;overflow-wrap:anywhere}.demo-room-content p{font-size:.85rem;line-height:1.45}.demo-room-content label{font-size:.83rem}.demo-room-content input{width:100%;font-size:.84rem;min-width:0}.demo-room-content .feedback{margin:0}.demo-room-actions{display:flex;gap:.4rem;flex-wrap:wrap}.demo-room-content button{font-size:.84rem;padding:.5rem .7rem}.demo-room-content form{margin:0;gap:.45rem}.access-page .demo-room-content p{color:var(--access-muted)}.access-page .demo-room-content button{background:#124033;color:#e3fff0}.workspace-sidebar .demo-room-content button.secondary{background:#ffffff14;color:inherit;border:1px solid #ffffff20}.workspace-sidebar .demo-room-content p.feedback{color:inherit}.workspace-sidebar .demo-room-panel{font-size:.8rem}.workspace-sidebar .demo-room-content input{font-size:.77rem}
+
+.media-task-heading{font-size:.85rem;font-weight:700;color:inherit;margin:.5rem .3rem .1rem}
+
+/* V43: the prepared classroom bank and teacher's aligned overview. */
+.diagnosis-hero{display:grid!important;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:22px}
+.diagnosis-hero>div:first-child{min-width:0}.diagnosis-numbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:stretch}
+.diagnosis-number{min-width:0!important;min-height:110px;display:grid;align-content:center;justify-items:center;gap:6px;padding:12px 8px;box-sizing:border-box}
+.diagnosis-number strong{font-variant-numeric:tabular-nums;line-height:1;font-size:clamp(1.7rem,3vw,2.4rem)}
+.diagnosis-number small{font-size:.77rem;line-height:1.28;text-align:center;max-width:100%;overflow-wrap:normal}
+.diagnosis-topic{align-items:center}.diagnosis-topic>div{min-width:0;flex:1}.diagnosis-topic strong{overflow-wrap:anywhere}
+.diagnosis-topic progress{height:6px;max-width:180px;margin:6px 0}.diagnosis-work-button{margin-top:14px;width:100%}
+.catalog-source{min-width:0;display:grid;gap:8px}.catalog-source [hidden]{display:none!important}.demo-work-catalog{border:1px solid #d5e4d7;border-radius:16px;background:#f5faf2;padding:12px;min-width:0}
+.demo-work-catalog summary{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;font-weight:700;color:#24563f;list-style:none}
+.demo-work-catalog summary::before{content:'＋';color:#397f58;font-size:18px}.demo-work-catalog[open] summary::before{content:'−'}.demo-work-catalog summary span{flex:1}.demo-work-catalog summary small{font-size:.75rem;white-space:nowrap;font-weight:600}
+.demo-work-catalog>p{font-size:.85rem;line-height:1.5;margin:12px 0}.catalog-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:10px;max-height:450px;overflow:auto;padding:3px}
+.catalog-card{min-width:0;background:white;border:1px solid #e0e8df;border-radius:12px;overflow:hidden;text-align:center}
+.catalog-card .catalog-pick{display:flex;min-width:0;width:100%;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:6px;background:#fff;border:0;border-radius:0;color:#254639;height:auto}
+.catalog-card img{width:100%;aspect-ratio:78/100;object-fit:contain;display:block;background:#f5f4ec;border-radius:6px}
+.catalog-card .catalog-pick strong{font-size:.82rem}.catalog-card .catalog-pick small,.catalog-card a{font-size:.75rem;color:#387252}
+.catalog-card a{display:block;padding:7px;border-top:1px solid #e3ebe1}.catalog-selected{display:flex;gap:10px;align-items:center;border:1px solid #bddec3;background:#eff8ed;border-radius:12px;padding:8px}
+.catalog-selected img{width:46px;height:60px;object-fit:contain;border-radius:5px}.catalog-selected>div{flex:1;min-width:0;display:grid;gap:3px}
+.catalog-selected small{color:#57725e;font-size:.78rem}.catalog-selected button{width:auto;min-width:38px;flex-shrink:0;padding:6px 10px}
+.catalog-hint{margin:0;color:#895a20;font-size:.83rem}.catalog-hint:empty{display:none}
+.catalog-review-note{background:#edf6ed;border:1px solid #d1e4d0;color:#305c41;display:grid;gap:5px;padding:12px;border-radius:12px;margin:10px 0}
+.catalog-review-note small{font-size:.84rem;line-height:1.4}.work-meta{white-space:pre-line}
+@media(max-width:900px){.diagnosis-hero{grid-template-columns:1fr;gap:15px}.diagnosis-number{min-height:95px}.diagnosis-numbers{width:100%}}
+@media(max-width:480px){.diagnosis-hero{padding:16px!important}.diagnosis-numbers{gap:6px}.diagnosis-number{padding:9px 5px;min-height:86px}.diagnosis-number small{font-size:.72rem}.diagnosis-topic{align-items:flex-start}.diagnosis-topic button{flex:0 0 auto}.catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* V44: repeatable, unobtrusive sandbox guide, responsive on small screens. */
+.demo-flow{margin:0 0 1rem;padding:0!important;overflow:hidden;border:1px solid #cce5d8!important;background:linear-gradient(145deg,#f6fcf8,#fff)!important;color:#173b2d!important}
+.demo-flow summary{display:flex;align-items:center;justify-content:space-between;gap:.7rem;list-style:none;padding:1rem 1.15rem;cursor:pointer}
+.demo-flow summary::-webkit-details-marker{display:none}
+.demo-flow summary>span:first-child{display:grid;gap:.27rem;min-width:0}
+.demo-flow summary strong{font-size:clamp(1rem,2.1vw,1.3rem);line-height:1.28}
+.demo-flow-eyebrow{display:flex;gap:.38rem;align-items:center;font-size:.68rem;letter-spacing:.07em;color:#28804f;font-weight:800}
+.demo-flow-eyebrow i{width:7px;height:7px;border-radius:50%;background:#32b86c;box-shadow:0 0 0 3px #bdeccd}
+.demo-flow-role{font-size:.77rem;white-space:nowrap;color:#20663e;display:flex;align-items:center;gap:.5rem}
+.demo-flow-role:after{content:'＋';font-size:1.1rem;line-height:1}
+.demo-flow[open] .demo-flow-role:after{content:'−'}
+.demo-flow-body{padding:0 1.15rem 1.05rem;display:grid;gap:.75rem}
+.demo-flow-description,.demo-flow-help{font-size:.83rem;color:#537063;line-height:1.5;margin:0}
+.demo-flow-round{display:flex;align-items:center;justify-content:space-between;gap:.65rem;background:#e8f6ed;border:1px solid #d5ebdd;border-radius:14px;padding:.8rem}
+.demo-flow-round>div{display:grid;gap:.25rem;min-width:0;overflow-wrap:anywhere}
+.demo-flow-round small,.demo-flow-round span{font-size:.76rem;color:#4b6f5c}
+.demo-flow-round strong{font-size:.96rem}
+.demo-flow-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.demo-flow .demo-flow-step{display:flex;align-items:center;text-align:left;gap:.6rem;min-width:0;padding:.7rem;border-radius:12px;background:white;color:#1b412e;border:1px solid #d7e8dd}
+.demo-flow-step:hover,.demo-flow-step:focus-visible{border-color:#57ad7b!important;background:#f4fff8!important}
+.demo-flow-num{display:grid;place-items:center;flex:0 0 27px;height:27px;border-radius:50%;background:#e5f4e9;color:#237546;font-weight:800;font-size:.82rem}
+.demo-flow-label{display:grid;gap:.18rem;min-width:0;flex:1}
+.demo-flow-label strong{font-size:.85rem;line-height:1.3;overflow-wrap:anywhere}
+.demo-flow-label small{font-size:.72rem;color:#567062;font-weight:400;line-height:1.3}
+.demo-flow-state{font-size:.68rem;font-weight:700;color:#687b70;white-space:nowrap}
+.demo-flow-state.done{color:#227c47}.demo-flow-state.next{color:#17734a}
+.demo-flow-footer{display:flex;align-items:center;justify-content:space-between;gap:.6rem;font-size:.77rem;color:#506e5d}
+.demo-flow .secondary:not(.demo-flow-step){border:1px solid #c6dfcc;background:white;color:#246842;font-size:.78rem;padding:.58rem .72rem;min-height:38px;flex-shrink:0}
+.demo-flow .feedback:empty{display:none}
+.demo-flow .feedback{margin:0;color:#9a3b2b;font-size:.8rem}
+@media(max-width:600px){.demo-flow summary{padding:.85rem}.demo-flow-body{padding:0 .85rem .85rem}.demo-flow-grid{grid-template-columns:minmax(0,1fr)}.demo-flow-round,.demo-flow-footer{align-items:stretch;flex-direction:column}.demo-flow-role{font-size:.72rem}.demo-flow-round .secondary,.demo-flow-footer .secondary{align-self:flex-start}.demo-flow .demo-flow-step{min-height:54px}.demo-flow-description{font-size:.8rem}}
+
+.demo-flow-next{display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap;border:1px solid #cae5d4;border-radius:14px;background:#edfaf1;color:#17472d;padding:.8rem 1rem;margin-bottom:.8rem}
+.demo-flow-next>div{display:grid;gap:.2rem}.demo-flow-next small{color:#527260;font-size:.78rem}
+.demo-flow-next>.secondary{background:white;color:#216b41;border:1px solid #b5dcc4;font-size:.85rem}
+.demo-flow-next>.feedback:empty{display:none}.demo-flow-next>.feedback{flex-basis:100%}
+@media(max-width:600px){.demo-flow-next>.secondary{width:100%}}
+
+[data-local-ai-cancel][hidden]{display:none!important}
+
+/* Final workflow: one upload, one primary action, optional details. */
+.review-primary-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:8px;margin-top:14px}
+.review-primary-actions [data-work-local-ai]{grid-column:1/-1}
+.review-primary-actions button{white-space:normal;min-height:44px}
+.ai-review-info{margin:12px 0;color:#526358;font-size:.875rem;line-height:1.55}
+.ai-review-info summary{cursor:pointer;font-weight:600}
+.test-generator-buttons [value="local-ai"]{grid-column:1/-1;min-height:44px}
+.test-generator-buttons button{white-space:normal;min-height:42px}
+.work-upload .photo-upload small{display:block;color:#526358;margin:6px 0 0;font-size:.78rem}
+.work-upload .photo-upload input[type=file]{width:100%;max-width:100%;box-sizing:border-box}
+@media(max-width:480px){.review-primary-actions{grid-template-columns:minmax(0,1fr)}.review-primary-actions [data-work-local-ai]{grid-column:1}}
+
+/* Compact, contained pupil account card. The drawer is absent from layout
+   when closed; no portrait, shadow or floating account control can escape it. */
+.workspace.day2-design .workspace-sidebar{box-sizing:border-box;min-width:0;overscroll-behavior:contain}
+.workspace.day2-design .workspace-sidebar>*{min-width:0;flex-shrink:0}
+.workspace.day2-design .workspace-mascots{min-width:0;line-height:1.35;padding-top:.8rem}
+.workspace.day2-design .pupil-sidebar-progress{display:grid;grid-template-columns:minmax(0,1fr);justify-items:stretch;text-align:left;gap:.45rem;padding:.7rem;overflow:hidden}
+.workspace.day2-design .pupil-sidebar-identity{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:.65rem;min-width:0}
+.workspace.day2-design .pupil-sidebar-progress .pupil-sidebar-identity img{display:block;width:52px;height:52px;max-width:100%;margin:0;object-fit:cover;object-position:center;border-radius:50%;border:1px solid #a6c38a;background:#dcebd4;filter:none}
+.workspace.day2-design .pupil-sidebar-identity>div{min-width:0;display:grid;gap:.18rem}
+.workspace.day2-design .pupil-sidebar-progress p{margin:0;font-size:.67rem;line-height:1.25;letter-spacing:.06em}
+.workspace.day2-design .pupil-sidebar-progress strong{display:block;min-width:0;overflow-wrap:anywhere;line-height:1.25}
+.workspace.day2-design .pupil-sidebar-progress button{justify-content:center;white-space:normal;width:100%;min-width:0;line-height:1.25}
+.workspace.day2-design .pupil-sidebar-progress .pupil-restart-link{background:transparent;color:#e4eedb;border:1px solid #ffffff25;font-size:.76rem;min-height:37px;padding:.42rem .45rem}
+.workspace.day2-design .sidebar-profile{min-width:0;flex-shrink:0}
+.profile-restart{display:grid;gap:.65rem}.profile-restart p{margin:0;color:#52675b;line-height:1.45;font-size:.9rem}.profile-restart button{justify-self:start;min-height:44px}
+@media(max-width:780px){
+ .workspace.day2-design:not(.menu-open) .workspace-sidebar{display:none!important}
+ .workspace.day2-design.menu-open .workspace-sidebar{display:flex;position:fixed;inset:0 auto 0 0;width:min(300px,86vw);max-width:100vw;height:100dvh;max-height:100dvh;visibility:visible;overflow-x:hidden;overflow-y:auto;z-index:9;padding:calc(.85rem + env(safe-area-inset-top)) .85rem calc(.8rem + env(safe-area-inset-bottom));gap:.15rem;box-shadow:8px 0 28px #173a3560;margin:0}
+ .workspace.day2-design.menu-open .workspace-sidebar .brand{min-height:44px}
+ .workspace.day2-design.menu-open .workspace-sidebar nav{display:grid;margin-top:.7rem;gap:.25rem}
+ .workspace.day2-design.menu-open .workspace-sidebar nav button{min-height:42px;padding:.45rem .65rem}
+ .workspace.day2-design.menu-open .sidebar-context{margin-top:.65rem;gap:.45rem}
+ .workspace.day2-design.menu-open .workspace-mascots{margin-top:.5rem;padding-top:0}
+ .workspace.day2-design.menu-open .sidebar-profile{margin-top:.35rem;margin-bottom:0;padding:.6rem .1rem 0}
+ .workspace.day2-design .menu-backdrop{z-index:8;inset:0;max-width:none;min-height:100dvh}
+ .workspace.day2-design .pupil-avatar-button{flex:0 0 38px;width:38px;height:38px;min-width:38px;min-height:38px;padding:2px;box-sizing:border-box}
+ .workspace.day2-design .pupil-avatar-button img{width:100%;height:100%;object-fit:cover;object-position:center;display:block;max-width:100%;max-height:100%}
+ .workspace.day2-design .pupil-header-actions{flex:0 0 auto;min-width:0}
+ .profile-restart button{width:100%}
+}

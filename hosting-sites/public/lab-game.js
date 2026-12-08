@@ -1,13 +1,15 @@
 // Shared station pagination, animated learning panel and server-confirmed rewards.
 export const isLearningRoom=room=>room==='lab'||room==='cases';
-export const allStations=(data,room=data.room)=>room==='cases'?(data.labHomeworks||[]).slice().sort((a,b)=>Number(a.done)-Number(b.done)):(data.labQuests||[]).filter(q=>!q.demo).sort((a,b)=>Number(a.done)-Number(b.done));
+export const isTestRoom=room=>room==='library'||room==='cases';
+export const hasStations=room=>isLearningRoom(room)||room==='library';
+export const allStations=(data,room=data.room)=>isTestRoom(room)?(data.labHomeworks||[]).slice().sort((a,b)=>Number(a.done)-Number(b.done)):room==='lab'?(data.labQuests||[]).filter(q=>!q.demo).sort((a,b)=>Number(a.done)-Number(b.done)):[];
 export function stationPage(data,session={},room=data.room){
- const list=allStations(data,room),total=Math.max(1,Math.ceil(list.length/4));
+ const list=allStations(data,room),size=room==='library'?3:4,total=Math.max(1,Math.ceil(list.length/size));
  const page=Math.min(total-1,Math.max(0,Number(session.labPage)||0));
- return {list,items:list.slice(page*4,page*4+4),page,total};
+ return {list,items:list.slice(page*size,page*size+size),page,total};
 }
 export function roomTitle(room){return {classroom:'Кабинет 214',library:'Медиакабинет 215',lab:'Работа над ошибками · 216',cases:'Назначенные тесты · 217'}[room]||'Кабинет 214';}
-export const roomDestination=(room,id)=>id==='lab-door'?(room==='lab'?'cases':room==='cases'?'lab':'lab'):room==='classroom'?'library':'classroom';
+export const roomDestination=(room,id)=>id==='lab-door'?(room==='lab'?'library':'lab'):room==='classroom'?'library':'classroom';
 function node(tag,cls,txt){const el=document.createElement(tag);if(cls)el.className=cls;if(txt!==undefined)el.textContent=txt;return el;}
 export function rewardFlight(stage,amount,onPing){
  return new Promise(resolve=>{
@@ -34,7 +36,7 @@ export function mountStudyDialog(stage,quest,data,handlers,{onClose,onPing}={}){
  close.addEventListener('click',closeDialog);dialog.addEventListener('keydown',onKey);
  function render(){
   panel.replaceChildren();
-  const top=node('div','study-eyebrow',current.category==='homework'?'ТЕСТ УЧИТЕЛЯ · 217':current.category?'КАБИНЕТ ПРОКАЧКИ · 217':'РАБОТА НАД ОШИБКАМИ · 216');panel.append(top);
+  const top=node('div','study-eyebrow',current.category==='homework'?'ТЕСТ УЧИТЕЛЯ · МЕДИАКАБИНЕТ':current.category?'КАБИНЕТ ПРОКАЧКИ · 217':'РАБОТА НАД ОШИБКАМИ · 216');panel.append(top);
   const headline=node('h2','study-title',current.title);panel.append(headline,node('p','study-source',current.source||'Учебная миссия'));
   if(current.total)panel.append(node('p','study-step','Шаг '+current.step+' из '+current.total));
   const prompt=node('div','study-question',current.question);panel.append(prompt);

@@ -1,5 +1,6 @@
 import { gigachatReview } from './gigachat.js';
 import { skillId } from './practice.js';
+import {demoWorksheet,demoWorkEntries} from './demo-work-bank.js';
 export const workRoles = ['teacher', 'student'];
 export const photoLimit = 350_000;
 export const assessmentType = a => a?.work_type==='homework'?'homework':'control';
@@ -43,22 +44,24 @@ export function workFindings(value) {
 }
 
 
-export function classErrorTopics(works) {
+export function classErrorTopics(works,assignments=[]) {
   const groups=new Map();
   for(const work of works.filter(w=>w.status==='published')){
     for(const f of (work.findings||[]).filter(f=>f.kind==='error')){
       const title=workText(f.skill,100)||'Тема не указана';
       const key=title.toLocaleLowerCase('ru-RU');
-      if(!groups.has(key))groups.set(key,{title,count:0,students:new Set()});
+      if(!groups.has(key))groups.set(key,{title,count:0,fixed:0,students:new Set()});
       const g=groups.get(key);g.count++;g.students.add(work.student_id);
+      const skill=f.skill_id===null?null:skillId(f.skill_id||f.skill);
+      if(skill&&assignments.some(a=>a.sourceWork===work.id&&a.student===work.student_id&&a.kind==='skill'&&a.target===skill&&a.completed_at))g.fixed++;
     }
   }
-  return [...groups.values()].map(g=>({title:g.title,count:g.count,studentIds:[...g.students]}))
+  return [...groups.values()].map(g=>({title:g.title,count:g.count,fixed:g.fixed,studentIds:[...g.students]}))
     .sort((a,b)=>b.studentIds.length-a.studentIds.length||b.count-a.count);
 }
 
 export function workSummary(work) {
-  const {photo,task_photo,findings,error,...summary} = work;
+  const {photo,task_photo,findings,error,suggested_value,...summary} = work;
   summary.has_task_photo=Boolean(task_photo);
   summary.work_type=workType(work);
   return summary;
@@ -75,13 +78,23 @@ export function demoReview() {
     box:[.13,.36,.61,.16]}];
 }
 
-export async function workEndpoint({path,method,input,scope,user,works,students,assessments=[],saveAssessment,save,env,demo,check,reserveAI}) {
+export async function workEndpoint({path,method,input,scope,user,works,students,assessments=[],saveAssessment,save,env,demo,aiEnabled=Boolean(env.GIGACHAT_AUTH_KEY?.trim()),catalogAssets={},check,reserveAI}) {
   check(workRoles.includes(scope.role),403,'Роль не открывает этот раздел');
-  const mode = env.GIGACHAT_AUTH_KEY?.trim() ? 'gigachat' : demo ? 'demo' : 'manual';
+  const mode = aiEnabled ? 'gigachat' : 'local';
   const visible = works.filter(row=>workAccess(row,scope,user));
   const shared = assessments.filter(row=>row.class_id===scope.class_id && (scope.role==='student'||row.subject_id===scope.subject_id));
+  // The only new submission eligible for previously verified answers is the exact JPEG
+  // paired with the original worksheet. Legacy records can still be displayed.
+  const keyEntry=demoWorkEntries.find(e=>e.id==='work-01');
+  const catalogEnabled=Boolean(demo&&(scope.role==='teacher'?scope.subject_name==='Алгебра':shared.some(a=>assessmentType(a)==='homework'&&a.task===demoWorksheet.task)));
+  const catalogUrl=id=>'/assets/demo-works/'+id+'.jpg';
   const assessmentFor = work => shared.find(row=>row.id===work.assessment_id);
-  const expanded = work => { const a=assessmentFor(work), typed={...work,work_type:workType(work)}; return a?{...typed,task:a.task,task_photo:a.task_photo,...(scope.role==='teacher'?{criteria:a.criteria}: {})}:typed; };
+  const keyAvailable=work=>Boolean(keyEntry&&work.catalog_id===keyEntry.id&&work.task===demoWorksheet.task&&!work.task_photo&&(!work.criteria||work.criteria===demoWorksheet.criteria));
+  const expanded = work => {
+    const a=assessmentFor(work), typed={...work,work_type:workType(work)};
+    const full=a?{...typed,task:a.task,task_photo:a.task_photo,...(scope.role==='teacher'?{criteria:a.criteria}: {})}:typed;
+    return scope.role==='teacher'?{...full,key_available:keyAvailable(full)}:full;
+  };
   const sharedViews = shared.map(a=>{
     const submissions=visible.filter(w=>w.assessment_id===a.id);
     const {criteria,...publicAssessment}=a;
@@ -122,43 +135,60 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
     check(scope.role==='teacher'||(assessment&&assessmentType(assessment)==='homework'),403,'Выберите домашнюю работу, созданную учителем');
     check(!assessment||!input.work_type||input.work_type===assessmentType(assessment),400,'Тип работы не совпадает с карточкой');
     const work_type=assessment?assessmentType(assessment):input.work_type||'control';
-    const isExample = input.example === true && demo && scope.role === 'teacher';
+    check(!input.example&&!input.catalog_id,400,'Прикрепите файл решения через форму загрузки');
     const student = scope.role === 'teacher' ? Number(input.student_id) : user;
     const subject = assessment?.subject_id || (scope.role === 'teacher' ? scope.subject_id : Number(input.subject_id));
-    const title = isExample ? 'Раскрытие скобок' : assessment?.title || workText(input.title,100);
-    const task = isExample ? 'Раскрой скобки в выражении −(x − 3).' : assessment?assessment.task:workText(input.task,1200);
-    const photo = isExample ? null : workPhoto(input.photo);
-    const taskPhoto = isExample ? null : assessment?assessment.task_photo:workPhoto(input.task_photo);
-    check(isExample || assessment || !input.task_photo || taskPhoto,400,'Фото условий не удалось прочитать. Загрузите JPG, PNG или WebP через форму.');
+    const rawPhoto=workPhoto(input.photo);
+    const entry=catalogEnabled&&rawPhoto&&keyEntry&&
+      (assessment?assessment.task===demoWorksheet.task&&!assessment.task_photo&&(!assessment.criteria||assessment.criteria===demoWorksheet.criteria):workText(input.task,1200)===demoWorksheet.task&&!input.task_photo)&&
+      catalogAssets[catalogUrl(keyEntry.id)]?.body===rawPhoto ? keyEntry:null;
+    const title = assessment?.title || workText(input.title,100);
+    const task = assessment?assessment.task:workText(input.task,1200);
+    const photo = entry?null:rawPhoto;
+    const taskPhoto = assessment?assessment.task_photo:workPhoto(input.task_photo);
+    check(assessment || !input.task_photo || taskPhoto,400,'Фото условий не удалось прочитать. Загрузите JPG, PNG или WebP через форму.');
     check(students.some(item=>item.id===student),400,'Выберите ученика своего класса');
     check(subject,400,'Выберите предмет');
     check(title && (work_type==='homework'||task||taskPhoto),400,'Укажите название работы и введите условия текстом или приложите фото');
-    check(isExample || photo,400,'Прикрепите читаемое фото страницы');
+    check(entry || photo,400,'Прикрепите читаемое фото страницы');
     check(!assessment||!works.some(w=>w.assessment_id===assessment.id&&w.student_id===student),409,'Работа этого ученика уже загружена. Откройте её в списке.');
     const row = {student_id:student,subject_id:subject,class_id:scope.class_id,title,task:assessment?'':task,photo,task_photo:assessment?null:taskPhoto,assessment_id:assessment?.id||null,
-      work_type,source_role:scope.role,example:isExample,status:'submitted',findings:[],model:null,value:null,created_at:new Date().toISOString()};
-    if (isExample) Object.assign(row,{status:'draft',findings:demoReview(),model:'demo'});
+      work_type,source_role:scope.role,example:false,catalog_id:entry?.id||null,status:'submitted',findings:[],model:null,value:null,created_at:new Date().toISOString()};
+    if (entry) Object.assign(row,{status:'draft',findings:structuredClone(entry.findings),model:'catalog',suggested_value:entry.value});
     return {status:201,data:{id:await save(row)}};
   }
 
-  const match = /^\/api\/works\/(\d+)\/(analyze|publish)$/.exec(path);
+  const match = /^\/api\/works\/(\d+)\/(analyze|publish|local-draft)$/.exec(path);
   check(match && scope.role==='teacher',403,'Проверку выполняет учитель предмета');
   const row = visible.find(item=>item.id===Number(match[1]));
   check(row,404,'Работа не найдена');
   check(row.status!=='published',409,'Работа уже опубликована');
   const linked=assessmentFor(row);
   check(!linked||linked.task||linked.task_photo,400,'Сначала добавьте условия в карточку общей работы');
+  if(match[2]==='local-draft'){
+    check(Array.isArray(input.findings)&&input.findings.length>0&&input.findings.length<=12,400,'Нужен непустой черновик замечаний');
+    const findings=workFindings(input.findings).map(f=>({...f,box:null}));
+    check(findings.length===input.findings.length,400,'Проверьте формат замечаний');
+    await save({...row,status:'draft',findings,model:'local-qwen',suggested_value:null},row);
+    return {data:{id:row.id}};
+  }
   if (match[2]==='analyze') {
-    check(row.example || mode==='gigachat',503,'Для автоматического разбора нужно подключить GigaChat. Доступна ручная проверка.');
-    check(row.example||input.confirmPrivacy===true,400,'Подтвердите, что фото и условие не содержат личных данных перед отправкой в GigaChat');
-    if (!row.example && reserveAI) await reserveAI();
+    const full=expanded(row);
+    const entry=keyAvailable(full)?keyEntry:null;
+    if(entry){
+      await save({...row,status:'draft',findings:structuredClone(entry.findings),model:'catalog',suggested_value:entry.value},row);
+      return {data:{id:row.id}};
+    }
+    check(!row.example&&mode==='gigachat'&&row.photo,503,'Используйте ИИ на устройстве или ручную проверку.');
+    check(input.confirmPrivacy===true,400,'Подтвердите, что фото и условие не содержат личных данных перед отправкой в GigaChat');
+    if (reserveAI) await reserveAI();
     let findings;
     try {
-      findings = row.example ? demoReview() : workFindings(await gigachatReview(expanded(row),env));
+      findings = workFindings(await gigachatReview(expanded(row),env));
     } catch (error) {
       check(false,502,error.gigachatHint || 'GigaChat не вернул разбор. Можно повторить запрос или проверить вручную.');
     }
-    await save({...row,status:'draft',findings,model:row.example?'demo':'gigachat'},row);
+    await save({...row,status:'draft',findings,model:'gigachat'},row);
     return {data:{id:row.id}};
   }
   const value = Number(input.value);

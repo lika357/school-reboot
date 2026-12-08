@@ -1,0 +1,625 @@
+diff --git a/hosting-sites/public/app.js b/hosting-sites/public/app.js
+index 6c13530ab190bf4ca9d4de730f08d508bd0f31e9..b868f45b2b06c531df2946026300243b2e82c18b 100644
+--- a/hosting-sites/public/app.js
++++ b/hosting-sites/public/app.js
+@@ -1,7 +1,7 @@
+ import {attachHeroVoice,stopHeroVoice} from './hero-voice.js';
+ import {gameSchool} from './game-school.js';
+ import {practicePanel,practiceStatus,practiceAssignments,practiceHomework} from './practice-ui.js';
+-import { worksPanel, encodeNotebook, updateSharedWorkForm, workListMarkup } from './works-ui.js';
++import { worksPanel, encodeNotebook, updateSharedWorkForm, workListMarkup, assessmentOptions, assessmentCards } from './works-ui.js';
+ import { gradebookPanel, periodSelect } from './gradebook-ui.js';
+ import {todayPanel,practiceHub,errorsPanel,journalSubnav,pupilPortrait,pupilBalance} from './student-ui.js';
+ 
+@@ -218,6 +218,18 @@ async function refreshWorkQueue(){
+       const count=root.querySelector('[data-work-count]');
+       if(count)count.textContent=next.works.filter(w=>w.status!=='published').length+' на проверке';
+     }
++    const select=root.querySelector('[data-shared-assessment]'),subjects=state.data?.subjects||[];
++    if(select&&!select.form.hasAttribute('aria-busy')&&JSON.stringify(review.data?.assessments)!==JSON.stringify(next.assessments)){
++      const selected=next.assessments.find(a=>String(a.id)===select.value&&(role==='teacher'||!a.submitted_count));
++      select.innerHTML=assessmentOptions(next,role==='teacher',subjects,html,selected?.id);
++      review.assessmentId=selected?.id||null;
++      updateSharedWorkForm(select.form,selected,subjects,html);
++    }
++    const cards=root.querySelector('[data-assessment-cards]');
++    if(cards&&!cards.querySelector('details[open]')){
++      const updated=assessmentCards(next,subjects,html);
++      if(cards.dataset.signature!==JSON.stringify(next.assessments)){cards.innerHTML=updated;cards.dataset.signature=JSON.stringify(next.assessments);}
++    }
+     review.data=next;
+   }catch{/* Retry on next refresh; keep current uploads intact. */}
+   finally{workRefreshBusy=false;}
+@@ -736,10 +748,12 @@ root.addEventListener('submit',async (event) => {
+       const id=review.work.id;
+       await api(workUrl('works/'+id+'/publish'),{value:data.value,confirm:data.confirm==='on',findings:review.work.findings});
+       await openWork(id);
+-    } else if (form.dataset.action==='assessment') {
++    } else if (['assessment','assessment-update'].includes(form.dataset.action)) {
+       const hasPhoto=Boolean(data.task_photo_file?.size);
+-      if(!String(data.task||'').trim()&&!hasPhoto)throw new Error('Введите условия или приложите фото.');
+-      const input={action:'create-assessment',title:data.title,task:data.task,criteria:data.criteria};
++      const updating=form.dataset.action==='assessment-update';
++      const original=review.data?.assessments?.find(a=>a.id===Number(data.assessment_id));
++      if ((data.work_type==='control'||original?.work_type==='control')&&!String(data.task||'').trim()&&!hasPhoto&&!original?.task_photo)throw new Error('Введите условия или приложите фото контрольной.');
++      const input={action:updating?'update-assessment':'create-assessment',assessment_id:data.assessment_id,work_type:data.work_type,title:data.title,task:data.task,criteria:data.criteria};
+       if(hasPhoto)input.task_photo=await encodeNotebook(data.task_photo_file);
+       const result=await api(workUrl(),input);
+       review.assessmentId=result.assessment_id;
+diff --git a/hosting-sites/public/style.css b/hosting-sites/public/style.css
+index 07e6a91f8a59fb78c3b686a24fa818c694324743..9f501a226970f3e9f21d8eb3c7ef3527374c02db 100644
+--- a/hosting-sites/public/style.css
++++ b/hosting-sites/public/style.css
+@@ -1507,3 +1507,6 @@ html.school-play,html.school-play body{overflow:hidden;overscroll-behavior:none;
+ 
+ /* Focused teacher and learner workflow */
+ .simple-diagnosis{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem}.diagnosis-hero{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:1rem;background:#edf5e6!important;border:1px solid #d5e5ce!important}.diagnosis-hero h2,.diagnosis-heading h2{margin:.25rem 0}.diagnosis-number{background:#fffdf6;border:1px solid #d4e4cc;border-radius:16px;min-width:120px;padding:1rem;text-align:center;display:grid;gap:4px}.diagnosis-number strong{font-size:2rem;color:#215c3d}.diagnosis-number small{font-size:.77rem}.diagnosis-heading{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap}.diagnosis-topic,.diagnosis-test-result{border:1px solid #dae4d4;background:#f8faf2;border-radius:14px;padding:12px;margin-top:10px}.diagnosis-topic{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.diagnosis-topic p{margin:4px 0;font-size:.88rem;color:#667663}.diagnosis-topic button{flex-shrink:0}.diagnosis-topic details,.diagnosis-test-result details{font-size:.86rem}.test-ai-status{font-size:.76rem;padding:.4rem .6rem;border-radius:20px;background:#fff0d6;color:#805c24}.test-ai-status.ready{background:#e2efd8;color:#296540}.test-generator-options,.test-generator-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px}.simple-test-generator form{display:grid;gap:12px}.simple-test-generator details.mock-school-task{margin-top:12px}.simple-test-results{grid-column:1/-1}.test-result-person{display:flex;justify-content:space-between;gap:.7rem;border-top:1px solid #dce5d5;padding-top:8px}.simplified-practice .pupil-practice-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.simple-diagnosis progress{width:100%;margin:.65rem 0}@media(max-width:900px){.simple-diagnosis{grid-template-columns:minmax(0,1fr)}.simple-test-results{grid-column:1}}@media(max-width:480px){.diagnosis-hero{align-items:flex-start}.diagnosis-number{min-width:86px;padding:.7rem}.test-generator-buttons,.simplified-practice .pupil-practice-grid{grid-template-columns:minmax(0,1fr)}.diagnosis-topic{flex-wrap:wrap}}
++
++/* Teacher-defined work cards and grouped submission queue */
++.shared-assessment-list{display:grid;gap:12px}.shared-card{padding:10px;border:1px solid #d5e0d0;border-radius:14px;background:#fafbf4}.assessment-edit{margin:8px 4px 2px;color:#246947}.assessment-edit summary{cursor:pointer;font-size:.86rem;font-weight:650}.assessment-edit form{margin-top:10px}.work-group{display:grid;gap:8px;padding:10px;border:1px solid #dbe3d3;border-radius:14px;background:#fafbf5}.work-group header{display:grid;gap:3px;padding:2px 3px 6px}.work-group header small{font-size:.77rem;color:#59745c}.work-group+.work-group{margin-top:12px}
+diff --git a/hosting-sites/public/works-ui.js b/hosting-sites/public/works-ui.js
+index 9322332a80be555b094d6544f725e7475ce4aab8..b953cdd249ac82c4e71b9b5989511be72dbda34a 100644
+--- a/hosting-sites/public/works-ui.js
++++ b/hosting-sites/public/works-ui.js
+@@ -3,61 +3,71 @@ import { currentSchoolDate } from './gradebook-ui.js';
+ const reviewSkills=[['minus','Минус перед скобками'],['transfer','Знаки при переносе'],['like','Приведение подобных слагаемых'],['linear','Решение линейного уравнения']];
+ const states = {submitted:'На проверке',draft:'На проверке',published:'Проверено'};
+ const typeLabel = row => ({homework:'Домашняя работа',control:'Контрольная'}[row.work_type]||'Работа');
++const workRow=(row,teacher,subjects,html)=>`<button type="button" class="secondary work-row" data-work-id="${row.id}">
++    <span><strong>${html(teacher&&row.assessment_id?(row.name||'Ученик'):row.title)}</strong><small>${teacher&&!row.assessment_id?html(row.name||'Ученик')+' · ':''}${html(subjects.find(item=>item.id===row.subject_id)?.name||'')}</small><small><b class="work-type ${row.work_type==='control'?'control':'homework'}">${typeLabel(row)}</b>${teacher&&row.source_role==='student'?' · От ученика':''}</small></span>
++    <span class="work-status ${row.status}">${teacher&&row.status==='draft'?'Черновик':states[row.status]}${row.status==='published'&&row.value?' · '+row.value:''}</span></button>`;
+ export function workListMarkup(data,teacher,subjects,html){
+   const works=data.works||[];
+-  return works.map(row=>`<button type="button" class="secondary work-row" data-work-id="${row.id}">
+-    <span><strong>${html(row.title)}</strong><small>${teacher?html(row.name||'Ученик')+' · ':''}${html(subjects.find(item=>item.id===row.subject_id)?.name||'')}</small><small><b class="work-type ${row.work_type==='control'?'control':'homework'}">${typeLabel(row)}</b>${teacher&&row.source_role==='student'?' · От ученика':''}</small></span>
+-    <span class="work-status ${row.status}">${teacher&&row.status==='draft'?'Черновик':states[row.status]}${row.status==='published'&&row.value?' · '+row.value:''}</span></button>`).join('') || '<p class="muted">Здесь появятся загруженные работы.</p>';
++  if(!works.length)return '<p class="muted">Здесь появятся загруженные работы.</p>';
++  if(!teacher)return works.map(w=>workRow(w,false,subjects,html)).join('');
++  const groups=new Map();
++  for(const w of works){const key=w.assessment_id||'single';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(w);}
++  return [...groups].map(([id,rows])=>`<section class="work-group"><header><strong>${id==='single'?'Отдельные работы':html(rows[0].title)}</strong><small>${rows.filter(w=>w.status!=='published').length} на проверке · ${rows.length} всего</small></header>${rows.map(w=>workRow(w,true,subjects,html)).join('')}</section>`).join('');
++}
++export function assessmentOptions(data,teacher,subjects,html,selected){
++ const rows=(data.assessments||[]).filter(a=>teacher||a.work_type==='homework');
++ return `<option value="">${teacher?'Отдельная работа':'Выберите ДЗ из списка'}</option>`+rows.map(a=>`<option value="${a.id}" ${String(a.id)===String(selected)?'selected':''} ${!teacher&&a.submitted_count?'disabled':''}>${html(subjects.find(s=>s.id===a.subject_id)?.name||'')} · ${html(a.title)}${teacher?' · '+typeLabel(a):a.submitted_count?' · сдано':''}</option>`).join('');
+ }
+-
+ const field = (name,options,html) => `<select name="${name}" required><option value="">Выбрать</option>${options.map(row=>`<option value="${row.id}">${html(row.name)}</option>`).join('')}</select>`;
+ 
+ 
+-function taskFields(teacher=false){
+-  return `<fieldset class="task-source"><legend>Условия заданий</legend>
+-    <p class="muted">${teacher?'Введите условия текстом или прикрепите фото листа с заданиями.':'Введите условия текстом или прикрепите фото. Для ДЗ можно оставить пустым, если задания уже видны на фото решения.'}</p>
+-    <label>Текст условий<textarea name="task" maxlength="1200" rows="3" placeholder="Например: решить уравнения 1–5"></textarea></label>
+-    <label class="photo-upload">Фото условий<input name="task_photo_file" type="file" accept="image/jpeg,image/png,image/webp"><small>Без имён и личных данных.</small></label>
++function taskFields(a=null,optional=true){
++  return `<fieldset class="task-source"><legend>Условия заданий${optional?' (можно добавить позже)':''}</legend>
++    <label>Текст условий<textarea name="task" maxlength="1200" rows="3" placeholder="Например: решить уравнения 1–5">${a?.task||''}</textarea></label>
++    <label class="photo-upload">Фото условий<input name="task_photo_file" type="file" accept="image/jpeg,image/png,image/webp"><small>${a?.task_photo?'Фото уже прикреплено. Новый файл заменит его.':'Без имён и личных данных.'}</small></label>
+     </fieldset>`;
+ }
+-const sharedPreview=(a,html,subjects)=>a?`<div class="shared-preview"><strong>${html(a.title)}</strong><small>${html(subjects.find(s=>s.id===a.subject_id)?.name||'')} · условия уже сохранены</small>${a.task?`<p>${html(a.task)}</p>`:''}${a.task_photo?`<details class="task-photo-preview"><summary>Посмотреть фото заданий</summary><img src="data:image/jpeg;base64,${a.task_photo}" alt="Условия контрольной"></details>`:''}</div>`:'';
++const sharedPreview=(a,html,subjects)=>a?`<div class="shared-preview"><strong>${html(a.title)}</strong><small>${html(subjects.find(s=>s.id===a.subject_id)?.name||'')} · ${a.has_conditions?'Условия добавлены':'Учитель добавит условия позже'}</small>${a.task?`<p>${html(a.task)}</p>`:''}${a.task_photo?`<details class="task-photo-preview"><summary>Посмотреть фото задания</summary><img src="data:image/jpeg;base64,${a.task_photo}" alt="Условия работы"></details>`:''}</div>`:'';
+ export function updateSharedWorkForm(form,assessment,subjects,html){
+-  const kind=form.querySelector('[data-work-type]');
+-  if(kind&&assessment)kind.value='control';
++  const kind=form.querySelector('select[data-work-type]');
++  if(kind&&assessment)kind.value=assessment.work_type;
+   if(kind)kind.disabled=Boolean(assessment);
+   const manual=form.querySelector('[data-work-manual]');
+   if(manual){manual.hidden=Boolean(assessment);manual.disabled=Boolean(assessment);}
+   const preview=form.querySelector('[data-shared-preview]');
+   if(preview)preview.innerHTML=sharedPreview(assessment,html,subjects);
++  const submit=form.querySelector('[data-submit-work]');
++  if(submit&&form.querySelector('[data-shared-assessment]')?.required)submit.disabled=!assessment||Boolean(assessment.submitted_count);
++}
++function sharedCard(a,subjects,html){
++ return `<article class="shared-card"><button class="secondary shared-assessment-card" type="button" data-assessment-pick="${a.id}"><span><strong>${html(a.title)}</strong><small>${typeLabel(a)} · ${a.has_conditions?'Условия готовы':'Нужно добавить условия'}</small></span><span class="work-status ${a.published_count===a.student_count?'published':'submitted'}">${a.submitted_count}/${a.student_count} сдано · ${a.published_count} проверено</span></button>
++ ${!a.published_count?`<details class="assessment-edit"><summary>${a.has_conditions?'Изменить условия':'＋ Добавить условия для проверки'}</summary><form data-action="assessment-update" class="work-upload"><input type="hidden" name="assessment_id" value="${a.id}">${taskFields({...a,task:html(a.task)},false)}<label>Критерии проверки (только учителю)<textarea name="criteria" maxlength="1600" rows="2">${html(a.criteria||'')}</textarea></label><button>Сохранить для всех работ</button><p class="feedback" aria-live="polite"></p></form></details>`:''}</article>`;
+ }
++export function assessmentCards(data,subjects,html){return (data.assessments||[]).map(a=>sharedCard(a,subjects,html)).join('')||'<p class="muted">Пока нет общих работ.</p>';}
+ 
+ export function worksPanel(state, scope, subjects, html) {
+   if (!state.data) return '<section class="panel">Загружаем работы…</section>';
+   const {works,students,mode,assessments=[]} = state.data;
+   const teacher = scope.role === 'teacher';
+-  const shared=teacher?assessments.find(a=>String(a.id)===String(state.assessmentId)):null;
++  const shared=assessments.find(a=>String(a.id)===String(state.assessmentId)&&(teacher||!a.submitted_count));
+   if (!state.work) return `<div class="works-layout ${teacher?'teacher-works':'student-works'}">${teacher?`<section class="panel shared-works-panel">
+-    <div><p class="pupil-kicker">ОДНИ УСЛОВИЯ НА ВЕСЬ КЛАСС</p><h2>Общие контрольные</h2><p class="muted">Создайте контрольную один раз, затем прикрепите работы учеников.</p></div>
+-    ${assessments.map(a=>`<button class="secondary shared-assessment-card" type="button" data-assessment-pick="${a.id}"><span><strong>${html(a.title)}</strong><small>${html(subjects.find(s=>s.id===a.subject_id)?.name||'')} · ${a.has_task_photo||a.task_photo?'Фото условий':'Текст условий'}</small></span><span class="work-status ${a.published_count===a.student_count?'published':'submitted'}">${teacher?`${a.submitted_count}/${a.student_count} сдано · ${a.published_count} проверено`:a.submitted_count?'Сдано':'Можно сдать'}</span></button>`).join('')||'<p class="muted">Общих контрольных пока нет.</p>'}
+-    ${teacher?`<details class="create-assessment" ${assessments.length?'':'open'}><summary>＋ Создать общую контрольную</summary><form data-action="assessment" class="work-upload"><label>Название контрольной<input name="title" maxlength="100" required placeholder="Например, линейные уравнения"></label>${taskFields(true)}<label>Критерии и ключ ответов (видит только учитель)<textarea name="criteria" maxlength="1600" rows="3" placeholder="Например, по 2 балла за каждый верный ответ"></textarea></label><button>Создать для всего класса</button><p class="feedback" aria-live="polite"></p></form></details>`:''}
++    <div><p class="pupil-kicker">ОДНА КАРТОЧКА НА ВЕСЬ КЛАСС</p><h2>Работы класса</h2><p class="muted">Задайте название ДЗ или контрольной. Условия и критерии можно добавить здесь один раз для всех учеников.</p></div>
++    <details class="create-assessment" ${assessments.length?'':'open'}><summary>＋ Создать карточку работы</summary><form data-action="assessment" class="work-upload"><label>Тип работы<select name="work_type"><option value="homework">Домашняя работа</option><option value="control">Контрольная</option></select></label><label>Название работы<input name="title" maxlength="100" required placeholder="Например, ДЗ № 12 · Линейные уравнения"></label>${taskFields()}<label>Критерии и ключ ответов (видит только учитель)<textarea name="criteria" maxlength="1600" rows="2"></textarea></label><button>Создать для всего класса</button><p class="feedback" aria-live="polite"></p></form></details>
++    <div class="shared-assessment-list" data-assessment-cards>${assessmentCards(state.data,subjects,html)}</div>
+     </section>`:''}<section class="panel works-queue">
+-    <div class="work-queue-head"><div><h2>${teacher?'Работы на проверку':'Мои работы'}</h2><p class="muted">${teacher?'ДЗ, отправленные учениками, появятся здесь автоматически.':'Здесь появятся результаты ДЗ и контрольных от учителя.'}</p></div><button type="button" class="secondary" data-work-refresh>Обновить</button></div>
++    <div class="work-queue-head"><div><h2>${teacher?'Работы на проверку':'Мои работы'}</h2><p class="muted">${teacher?'Решения учеников сгруппированы по карточкам работ.':'Здесь появятся результаты ДЗ и контрольных от учителя.'}</p></div><button type="button" class="secondary" data-work-refresh>Обновить</button></div>
+     <p class="muted" data-work-count aria-live="polite">${works.filter(w=>w.status!=='published').length} на проверке</p>
+     <div class="works-list" data-works-live>${workListMarkup(state.data,teacher,subjects,html)}</div>
+     </section><section class="panel work-submit-panel"><h2>${teacher?'Загрузить работу ученика':'Отправить домашнюю работу'}</h2>
+-    <p class="muted">${teacher?'Контрольную или ДЗ можно добавить за ученика.':'Выберите предмет, прикрепите фото ДЗ — оно сразу попадёт учителю.'}</p>
++    <p class="muted">${teacher?'Выберите общую работу или добавьте отдельную.':'Выберите ДЗ, которое создал учитель, и прикрепите только фото своего решения.'}</p>
+     <form data-action="works" class="work-upload">
+-      ${teacher?`<label>Тип работы<select name="work_type" data-work-type ${shared?'disabled':''}><option value="control">Контрольная</option><option value="homework">Домашняя работа</option></select></label><label>Общая контрольная<select name="assessment_id" data-shared-assessment><option value="">Разовая работа · ввести условия</option>${assessments.map(a=>`<option value="${a.id}" ${shared?.id===a.id?'selected':''}>${html(a.title)}</option>`).join('')}</select></label>`:'<input type="hidden" name="work_type" value="homework">'}
++      <label>${teacher?'Карточка работы':'Какая это работа?'}<select name="assessment_id" data-shared-assessment ${teacher?'':'required'}>${assessmentOptions(state.data,teacher,subjects,html,shared?.id)}</select></label>
+       <div data-shared-preview>${sharedPreview(shared,html,subjects)}</div>
+-      ${teacher?`<label>Ученик${field('student_id',students,html)}</label>`:''}
+-      <fieldset class="work-manual" data-work-manual ${shared?'hidden disabled':''}>
+-      ${teacher?'':`<label>Предмет${field('subject_id',subjects,html)}</label>`}
+-      <label>Название<input name="title" maxlength="100" placeholder="Например, раскрытие скобок" required></label>
+-      ${taskFields()}
+-      </fieldset>
+-      <label class="photo-upload">Фото решения ученика (отдельно, без имён и личных данных)<input name="photo_file" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+-      <button>${teacher?'Загрузить работу':'Отправить учителю'}</button><p class="feedback" aria-live="polite"></p>
++      ${teacher?`<label>Ученик${field('student_id',students,html)}</label><fieldset class="work-manual" data-work-manual ${shared?'hidden disabled':''}><label>Тип работы<select name="work_type"><option value="control">Контрольная</option><option value="homework">Домашняя работа</option></select></label><label>Название<input name="title" maxlength="100" placeholder="Например, раскрытие скобок" required></label>${taskFields(null,false)}</fieldset>`:'<input type="hidden" name="work_type" value="homework">'}
++      <label class="photo-upload">Фото решения (без имён и личных данных)<input name="photo_file" type="file" accept="image/jpeg,image/png,image/webp" required></label>
++      <button data-submit-work ${!teacher&&!shared?'disabled':''}>${teacher?'Загрузить работу':'Отправить учителю'}</button><p class="feedback" aria-live="polite"></p>
+     </form>
++    ${!teacher&&!assessments.some(a=>!a.submitted_count)?'<p class="muted">Нет новых ДЗ для сдачи. Учитель создаст карточку, и она появится в списке.</p>':''}
+     ${teacher&&mode!=='manual'&&students.length?`<form data-action="works" class="sample-work"><input type="hidden" name="student_id" value="${students[0].id}"><button type="submit" class="secondary" name="example" value="true">Открыть демо-работу</button><p class="feedback" aria-live="polite"></p></form>`:''}</section></div>`;
+ 
+   const row=state.work;
+@@ -80,7 +90,7 @@ export function worksPanel(state, scope, subjects, html) {
+         ${teacher&&row.criteria? `<details class="task-photo-preview"><summary>Критерии проверки</summary><p>${html(row.criteria)}</p></details>`: ''}
+         ${row.task_photo? `<details class="task-photo-preview"><summary>Фото условий заданий</summary><img src="data:image/jpeg;base64,${row.task_photo}" alt="Фотография условий контрольной работы"></details>`:''}</div>
+       </div>
+-      <div class="review-controls"><h2>${editable?'Разбор работы':'Результат проверки'}</h2>
++      <div class="review-controls">${editable&&row.assessment_id&&!row.task&&!row.task_photo?'<p class="muted">Сначала добавьте условия в карточку общей работы (кнопка «Работы»).</p>':''}<h2>${editable?'Разбор работы':'Результат проверки'}</h2>
+       ${row.model==='demo'?'<p class="muted">Учебный пример с готовым разбором.</p>':row.model==='gigachat'?'<p class="muted">Черновик GigaChat. Координаты стоит сверить с фото.</p>':''}
+       ${row.findings.length?`<div class="finding-tabs">${row.findings.map((_,i)=>`<button type="button" class="secondary" aria-pressed="${i===index}" data-work-finding="${i}">${i+1}</button>`).join('')}</div>
+         <div class="finding-panel"><strong>${html(active.skill||'Замечание')}${active.task?' · № '+html(active.task):''}</strong>
+diff --git a/hosting-sites/worker/index.js b/hosting-sites/worker/index.js
+index 7a7f9de40d7e7e40d0246631b3c50ac6b2565ae1..9e23356eeeb26f4035ea2901c3590c13f4be5684 100644
+--- a/hosting-sites/worker/index.js
++++ b/hosting-sites/worker/index.js
+@@ -1,6 +1,6 @@
+ import { gigachatHomework,gigachatCase,gigachatStatus } from './gigachat.js';
+ import {emptyPractice,practiceEndpoint,assignWorkSkills,bankHomework,normalizeGeneratedHomework,normalizeGeneratedCase} from './practice.js';
+-import { workEndpoint,classErrorTopics } from './work-review.js';
++import { workEndpoint,classErrorTopics,assessmentType } from './work-review.js';
+ import { assets } from './assets.js';
+ import { gradebookView, gradeDetails, sampleGrades, staffInsights } from './gradebook.js';
+ 
+@@ -222,18 +222,20 @@ async function api(request, env, userId) {
+     const works = data.works ||= [];
+     const assessments = data.assessments ||= [];
+     const usedMedia=()=>works.reduce((size,row)=>size+(row.photo?.length||0)+(row.task_photo?.length||0),0)+assessments.reduce((size,row)=>size+(row.task_photo?.length||0),0);
+-    const saveAssessment=async item=>{
+-      valid(assessments.length<40&&usedMedia()+(item.task_photo?.length||0)<=700000,413,'Хранилище фото демоверсии заполнено');
+-      item.id=next(assessments);assessments.push(item);await save(env.DB,userId,record);return item.id;
++    const saveAssessment=async (item,prev)=>{
++      valid((prev||assessments.length<40)&&usedMedia()-(prev?.task_photo?.length||0)+(item.task_photo?.length||0)<=700000,413,'Хранилище фото демоверсии заполнено');
++      if(prev)assessments[assessments.indexOf(prev)]=item;
++      else {item.id=next(assessments);assessments.push(item);}
++      await save(env.DB,userId,record);return item.id;
+     };
+     const students=data.assignments.filter(row=>row.role==='student' && row.class_id===scope.class_id &&
+       (scope.role==='teacher'||row.account_id===person.id)).map(row=>({
+         id:row.account_id,name:data.accounts.find(account=>account.id===row.account_id).name
+       }));
+     if(method==='POST' && path==='/api/works' && scope.role==='student') {
+-      valid(input.action!=='create-assessment',403,'Общую контрольную создаёт учитель класса');
++      valid(!['create-assessment','update-assessment'].includes(input.action),403,'Карточки работ создаёт учитель');
+       const chosen=assessments.find(a=>a.id===Number(input.assessment_id)&&a.class_id===scope.class_id);
+-      valid(!input.assessment_id&&(!input.work_type||input.work_type==='homework'),403,'Ученик может загружать только домашние работы. Контрольные загружает учитель.');
++      valid(chosen&&assessmentType(chosen)==='homework'&&(!input.work_type||input.work_type==='homework'),403,'Выберите домашнюю работу, созданную учителем');
+       valid(data.assignments.some(row=>row.role==='teacher' && row.class_id===scope.class_id &&
+         row.subject_id===(chosen?.subject_id||Number(input.subject_id))),400,'По этому предмету пока нет учителя в вашем классе');
+     }
+diff --git a/hosting-sites/worker/work-review.js b/hosting-sites/worker/work-review.js
+index dd8283b12e3f2178d15553522b3210b905609f4c..f390788062630fe970f3634e55391e61ee55cd01 100644
+--- a/hosting-sites/worker/work-review.js
++++ b/hosting-sites/worker/work-review.js
+@@ -2,8 +2,9 @@ import { gigachatReview } from './gigachat.js';
+ import { skillId } from './practice.js';
+ export const workRoles = ['teacher', 'student'];
+ export const photoLimit = 350_000;
++export const assessmentType = a => a?.work_type==='homework'?'homework':'control';
+ export function workType(work) {
+-  return work.assessment_id ? 'control' : ['homework','control'].includes(work.work_type) ? work.work_type : 'work';
++  return ['homework','control'].includes(work.work_type) ? work.work_type : work.assessment_id ? 'control' : 'work';
+ }
+ 
+ export function workAccess(work, scope, user) {
+@@ -84,7 +85,7 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
+   const sharedViews = shared.map(a=>{
+     const submissions=visible.filter(w=>w.assessment_id===a.id);
+     const {criteria,...publicAssessment}=a;
+-    return {...(scope.role==='teacher'?a:publicAssessment),submitted_count:submissions.length,published_count:submissions.filter(w=>w.status==='published').length,
++    return {...(scope.role==='teacher'?a:publicAssessment),work_type:assessmentType(a),has_conditions:Boolean(a.task||a.task_photo),submitted_count:submissions.length,published_count:submissions.filter(w=>w.status==='published').length,
+       student_count:scope.role==='teacher'?students.length:1};
+   }).reverse();
+   if (method === 'GET') {
+@@ -95,26 +96,32 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
+       return {data:workPublic(expanded(row),scope)};
+     }
+     const names = new Map(students.map(item=>[item.id,item.name]));
+-    return {data:{mode,students,assessments:scope.role==='teacher'?sharedViews:[],works:visible.map(row=>({...workSummary(row),name:names.get(row.student_id)})).reverse()}};
++    return {data:{mode,students,assessments:scope.role==='teacher'?sharedViews:sharedViews.filter(a=>a.work_type==='homework'),works:visible.map(row=>({...workSummary(row),name:names.get(row.student_id)})).reverse()}};
+   }
+ 
+   if (path === '/api/works') {
+-    if(input.action==='create-assessment'){
+-      check(scope.role==='teacher',403,'Общую контрольную создаёт учитель класса');
+-      const title=workText(input.title,100),task=workText(input.task,1200),taskPhoto=workPhoto(input.task_photo);
++    if(input.action==='create-assessment'||input.action==='update-assessment'){
++      check(scope.role==='teacher',403,'Карточки работ создаёт учитель');
++      const prev=input.action==='update-assessment'?shared.find(a=>a.id===Number(input.assessment_id)):null;
++      check(input.action!=='update-assessment'||prev,404,'Карточка работы не найдена');
++      check(!prev||!works.some(w=>w.assessment_id===prev.id&&w.status==='published'),409,'Условия нельзя менять после публикации результатов');
++      check(!input.work_type||['homework','control'].includes(input.work_type),400,'Выберите тип работы');
++      const work_type=prev?assessmentType(prev):input.work_type||'control';
++      const title=prev?.title||workText(input.title,100),task=workText(input.task,1200),taskPhoto=input.task_photo?workPhoto(input.task_photo):prev?.task_photo||null;
+       check(!input.task_photo||taskPhoto,400,'Не удалось прочитать фото условий');
+-      check(title&&(task||taskPhoto),400,'Укажите название и условия текстом или фотографией');
++      check(title&&(work_type==='homework'||task||taskPhoto),400,'Укажите название и условия контрольной');
+       check(typeof saveAssessment==='function',503,'Хранилище контрольных недоступно');
+-      const id=await saveAssessment({class_id:scope.class_id,subject_id:scope.subject_id,title,task,criteria:workText(input.criteria,1600),task_photo:taskPhoto,created_at:new Date().toISOString()});
+-      return {status:201,data:{assessment_id:id}};
++      const id=await saveAssessment({...prev,class_id:scope.class_id,subject_id:scope.subject_id,work_type,title,task,criteria:workText(input.criteria,1600),task_photo:taskPhoto,created_at:prev?.created_at||new Date().toISOString()},prev);
++      return {status:prev?200:201,data:{assessment_id:id}};
+     }
+-    check(scope.role==='teacher'||(!input.assessment_id && (!input.work_type||input.work_type==='homework')),403,'Ученик может загружать только домашние работы. Контрольные загружает учитель.');
++    check(scope.role==='teacher'||(!input.work_type||input.work_type==='homework'),403,'Ученик может загружать только домашние работы.');
+     check(!input.work_type||['homework','control'].includes(input.work_type),400,'Выберите тип работы');
+     const assessmentId=input.assessment_id?Number(input.assessment_id):null;
+     const assessment=assessmentId?shared.find(a=>a.id===assessmentId):null;
+     check(!input.assessment_id||assessment,404,'Контрольная не найдена в вашем классе или предмете');
+-    check(!assessment||input.work_type!=='homework',400,'Общая контрольная не является домашней работой');
+-    const work_type=assessment?'control':input.work_type||(scope.role==='student'?'homework':'control');
++    check(scope.role==='teacher'||(assessment&&assessmentType(assessment)==='homework'),403,'Выберите домашнюю работу, созданную учителем');
++    check(!assessment||!input.work_type||input.work_type===assessmentType(assessment),400,'Тип работы не совпадает с карточкой');
++    const work_type=assessment?assessmentType(assessment):input.work_type||'control';
+     const isExample = input.example === true && demo && scope.role === 'teacher';
+     const student = scope.role === 'teacher' ? Number(input.student_id) : user;
+     const subject = assessment?.subject_id || (scope.role === 'teacher' ? scope.subject_id : Number(input.subject_id));
+@@ -127,7 +134,7 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
+     check(subject,400,'Выберите предмет');
+     check(title && (work_type==='homework'||task||taskPhoto),400,'Укажите название работы и введите условия текстом или приложите фото');
+     check(isExample || photo,400,'Прикрепите читаемое фото страницы');
+-    check(!assessment||!works.some(w=>w.assessment_id===assessment.id&&w.student_id===student),409,'Работа этого ученика по контрольной уже загружена. Откройте её в списке.');
++    check(!assessment||!works.some(w=>w.assessment_id===assessment.id&&w.student_id===student),409,'Работа этого ученика уже загружена. Откройте её в списке.');
+     const row = {student_id:student,subject_id:subject,class_id:scope.class_id,title,task:assessment?'':task,photo,task_photo:assessment?null:taskPhoto,assessment_id:assessment?.id||null,
+       work_type,source_role:scope.role,example:isExample,status:'submitted',findings:[],model:null,value:null,created_at:new Date().toISOString()};
+     if (isExample) Object.assign(row,{status:'draft',findings:demoReview(),model:'demo'});
+@@ -139,6 +146,8 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
+   const row = visible.find(item=>item.id===Number(match[1]));
+   check(row,404,'Работа не найдена');
+   check(row.status!=='published',409,'Работа уже опубликована');
++  const linked=assessmentFor(row);
++  check(!linked||linked.task||linked.task_photo,400,'Сначала добавьте условия в карточку общей работы');
+   if (match[2]==='analyze') {
+     check(row.example || mode==='gigachat',503,'Для автоматического разбора нужно подключить GigaChat. Доступна ручная проверка.');
+     check(row.example||input.confirmPrivacy===true,400,'Подтвердите, что фото и условие не содержат личных данных перед отправкой в GigaChat');
+diff --git a/public/app.js b/public/app.js
+index 6c13530ab190bf4ca9d4de730f08d508bd0f31e9..b868f45b2b06c531df2946026300243b2e82c18b 100644
+--- a/public/app.js
++++ b/public/app.js
+@@ -1,7 +1,7 @@
+ import {attachHeroVoice,stopHeroVoice} from './hero-voice.js';
+ import {gameSchool} from './game-school.js';
+ import {practicePanel,practiceStatus,practiceAssignments,practiceHomework} from './practice-ui.js';
+-import { worksPanel, encodeNotebook, updateSharedWorkForm, workListMarkup } from './works-ui.js';
++import { worksPanel, encodeNotebook, updateSharedWorkForm, workListMarkup, assessmentOptions, assessmentCards } from './works-ui.js';
+ import { gradebookPanel, periodSelect } from './gradebook-ui.js';
+ import {todayPanel,practiceHub,errorsPanel,journalSubnav,pupilPortrait,pupilBalance} from './student-ui.js';
+ 
+@@ -218,6 +218,18 @@ async function refreshWorkQueue(){
+       const count=root.querySelector('[data-work-count]');
+       if(count)count.textContent=next.works.filter(w=>w.status!=='published').length+' на проверке';
+     }
++    const select=root.querySelector('[data-shared-assessment]'),subjects=state.data?.subjects||[];
++    if(select&&!select.form.hasAttribute('aria-busy')&&JSON.stringify(review.data?.assessments)!==JSON.stringify(next.assessments)){
++      const selected=next.assessments.find(a=>String(a.id)===select.value&&(role==='teacher'||!a.submitted_count));
++      select.innerHTML=assessmentOptions(next,role==='teacher',subjects,html,selected?.id);
++      review.assessmentId=selected?.id||null;
++      updateSharedWorkForm(select.form,selected,subjects,html);
++    }
++    const cards=root.querySelector('[data-assessment-cards]');
++    if(cards&&!cards.querySelector('details[open]')){
++      const updated=assessmentCards(next,subjects,html);
++      if(cards.dataset.signature!==JSON.stringify(next.assessments)){cards.innerHTML=updated;cards.dataset.signature=JSON.stringify(next.assessments);}
++    }
+     review.data=next;
+   }catch{/* Retry on next refresh; keep current uploads intact. */}
+   finally{workRefreshBusy=false;}
+@@ -736,10 +748,12 @@ root.addEventListener('submit',async (event) => {
+       const id=review.work.id;
+       await api(workUrl('works/'+id+'/publish'),{value:data.value,confirm:data.confirm==='on',findings:review.work.findings});
+       await openWork(id);
+-    } else if (form.dataset.action==='assessment') {
++    } else if (['assessment','assessment-update'].includes(form.dataset.action)) {
+       const hasPhoto=Boolean(data.task_photo_file?.size);
+-      if(!String(data.task||'').trim()&&!hasPhoto)throw new Error('Введите условия или приложите фото.');
+-      const input={action:'create-assessment',title:data.title,task:data.task,criteria:data.criteria};
++      const updating=form.dataset.action==='assessment-update';
++      const original=review.data?.assessments?.find(a=>a.id===Number(data.assessment_id));
++      if ((data.work_type==='control'||original?.work_type==='control')&&!String(data.task||'').trim()&&!hasPhoto&&!original?.task_photo)throw new Error('Введите условия или приложите фото контрольной.');
++      const input={action:updating?'update-assessment':'create-assessment',assessment_id:data.assessment_id,work_type:data.work_type,title:data.title,task:data.task,criteria:data.criteria};
+       if(hasPhoto)input.task_photo=await encodeNotebook(data.task_photo_file);
+       const result=await api(workUrl(),input);
+       review.assessmentId=result.assessment_id;
+diff --git a/public/style.css b/public/style.css
+index 07e6a91f8a59fb78c3b686a24fa818c694324743..9f501a226970f3e9f21d8eb3c7ef3527374c02db 100644
+--- a/public/style.css
++++ b/public/style.css
+@@ -1507,3 +1507,6 @@ html.school-play,html.school-play body{overflow:hidden;overscroll-behavior:none;
+ 
+ /* Focused teacher and learner workflow */
+ .simple-diagnosis{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem}.diagnosis-hero{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:1rem;background:#edf5e6!important;border:1px solid #d5e5ce!important}.diagnosis-hero h2,.diagnosis-heading h2{margin:.25rem 0}.diagnosis-number{background:#fffdf6;border:1px solid #d4e4cc;border-radius:16px;min-width:120px;padding:1rem;text-align:center;display:grid;gap:4px}.diagnosis-number strong{font-size:2rem;color:#215c3d}.diagnosis-number small{font-size:.77rem}.diagnosis-heading{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap}.diagnosis-topic,.diagnosis-test-result{border:1px solid #dae4d4;background:#f8faf2;border-radius:14px;padding:12px;margin-top:10px}.diagnosis-topic{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.diagnosis-topic p{margin:4px 0;font-size:.88rem;color:#667663}.diagnosis-topic button{flex-shrink:0}.diagnosis-topic details,.diagnosis-test-result details{font-size:.86rem}.test-ai-status{font-size:.76rem;padding:.4rem .6rem;border-radius:20px;background:#fff0d6;color:#805c24}.test-ai-status.ready{background:#e2efd8;color:#296540}.test-generator-options,.test-generator-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px}.simple-test-generator form{display:grid;gap:12px}.simple-test-generator details.mock-school-task{margin-top:12px}.simple-test-results{grid-column:1/-1}.test-result-person{display:flex;justify-content:space-between;gap:.7rem;border-top:1px solid #dce5d5;padding-top:8px}.simplified-practice .pupil-practice-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.simple-diagnosis progress{width:100%;margin:.65rem 0}@media(max-width:900px){.simple-diagnosis{grid-template-columns:minmax(0,1fr)}.simple-test-results{grid-column:1}}@media(max-width:480px){.diagnosis-hero{align-items:flex-start}.diagnosis-number{min-width:86px;padding:.7rem}.test-generator-buttons,.simplified-practice .pupil-practice-grid{grid-template-columns:minmax(0,1fr)}.diagnosis-topic{flex-wrap:wrap}}
++
++/* Teacher-defined work cards and grouped submission queue */
++.shared-assessment-list{display:grid;gap:12px}.shared-card{padding:10px;border:1px solid #d5e0d0;border-radius:14px;background:#fafbf4}.assessment-edit{margin:8px 4px 2px;color:#246947}.assessment-edit summary{cursor:pointer;font-size:.86rem;font-weight:650}.assessment-edit form{margin-top:10px}.work-group{display:grid;gap:8px;padding:10px;border:1px solid #dbe3d3;border-radius:14px;background:#fafbf5}.work-group header{display:grid;gap:3px;padding:2px 3px 6px}.work-group header small{font-size:.77rem;color:#59745c}.work-group+.work-group{margin-top:12px}
+diff --git a/public/works-ui.js b/public/works-ui.js
+index 9322332a80be555b094d6544f725e7475ce4aab8..b953cdd249ac82c4e71b9b5989511be72dbda34a 100644
+--- a/public/works-ui.js
++++ b/public/works-ui.js
+@@ -3,61 +3,71 @@ import { currentSchoolDate } from './gradebook-ui.js';
+ const reviewSkills=[['minus','Минус перед скобками'],['transfer','Знаки при переносе'],['like','Приведение подобных слагаемых'],['linear','Решение линейного уравнения']];
+ const states = {submitted:'На проверке',draft:'На проверке',published:'Проверено'};
+ const typeLabel = row => ({homework:'Домашняя работа',control:'Контрольная'}[row.work_type]||'Работа');
++const workRow=(row,teacher,subjects,html)=>`<button type="button" class="secondary work-row" data-work-id="${row.id}">
++    <span><strong>${html(teacher&&row.assessment_id?(row.name||'Ученик'):row.title)}</strong><small>${teacher&&!row.assessment_id?html(row.name||'Ученик')+' · ':''}${html(subjects.find(item=>item.id===row.subject_id)?.name||'')}</small><small><b class="work-type ${row.work_type==='control'?'control':'homework'}">${typeLabel(row)}</b>${teacher&&row.source_role==='student'?' · От ученика':''}</small></span>
++    <span class="work-status ${row.status}">${teacher&&row.status==='draft'?'Черновик':states[row.status]}${row.status==='published'&&row.value?' · '+row.value:''}</span></button>`;
+ export function workListMarkup(data,teacher,subjects,html){
+   const works=data.works||[];
+-  return works.map(row=>`<button type="button" class="secondary work-row" data-work-id="${row.id}">
+-    <span><strong>${html(row.title)}</strong><small>${teacher?html(row.name||'Ученик')+' · ':''}${html(subjects.find(item=>item.id===row.subject_id)?.name||'')}</small><small><b class="work-type ${row.work_type==='control'?'control':'homework'}">${typeLabel(row)}</b>${teacher&&row.source_role==='student'?' · От ученика':''}</small></span>
+-    <span class="work-status ${row.status}">${teacher&&row.status==='draft'?'Черновик':states[row.status]}${row.status==='published'&&row.value?' · '+row.value:''}</span></button>`).join('') || '<p class="muted">Здесь появятся загруженные работы.</p>';
++  if(!works.length)return '<p class="muted">Здесь появятся загруженные работы.</p>';
++  if(!teacher)return works.map(w=>workRow(w,false,subjects,html)).join('');
++  const groups=new Map();
++  for(const w of works){const key=w.assessment_id||'single';if(!groups.has(key))groups.set(key,[]);groups.get(key).push(w);}
++  return [...groups].map(([id,rows])=>`<section class="work-group"><header><strong>${id==='single'?'Отдельные работы':html(rows[0].title)}</strong><small>${rows.filter(w=>w.status!=='published').length} на проверке · ${rows.length} всего</small></header>${rows.map(w=>workRow(w,true,subjects,html)).join('')}</section>`).join('');
++}
++export function assessmentOptions(data,teacher,subjects,html,selected){
++ const rows=(data.assessments||[]).filter(a=>teacher||a.work_type==='homework');
++ return `<option value="">${teacher?'Отдельная работа':'Выберите ДЗ из списка'}</option>`+rows.map(a=>`<option value="${a.id}" ${String(a.id)===String(selected)?'selected':''} ${!teacher&&a.submitted_count?'disabled':''}>${html(subjects.find(s=>s.id===a.subject_id)?.name||'')} · ${html(a.title)}${teacher?' · '+typeLabel(a):a.submitted_count?' · сдано':''}</option>`).join('');
+ }
+-
+ const field = (name,options,html) => `<select name="${name}" required><option value="">Выбрать</option>${options.map(row=>`<option value="${row.id}">${html(row.name)}</option>`).join('')}</select>`;
+ 
+ 
+-function taskFields(teacher=false){
+-  return `<fieldset class="task-source"><legend>Условия заданий</legend>
+-    <p class="muted">${teacher?'Введите условия текстом или прикрепите фото листа с заданиями.':'Введите условия текстом или прикрепите фото. Для ДЗ можно оставить пустым, если задания уже видны на фото решения.'}</p>
+-    <label>Текст условий<textarea name="task" maxlength="1200" rows="3" placeholder="Например: решить уравнения 1–5"></textarea></label>
+-    <label class="photo-upload">Фото условий<input name="task_photo_file" type="file" accept="image/jpeg,image/png,image/webp"><small>Без имён и личных данных.</small></label>
++function taskFields(a=null,optional=true){
++  return `<fieldset class="task-source"><legend>Условия заданий${optional?' (можно добавить позже)':''}</legend>
++    <label>Текст условий<textarea name="task" maxlength="1200" rows="3" placeholder="Например: решить уравнения 1–5">${a?.task||''}</textarea></label>
++    <label class="photo-upload">Фото условий<input name="task_photo_file" type="file" accept="image/jpeg,image/png,image/webp"><small>${a?.task_photo?'Фото уже прикреплено. Новый файл заменит его.':'Без имён и личных данных.'}</small></label>
+     </fieldset>`;
+ }
+-const sharedPreview=(a,html,subjects)=>a?`<div class="shared-preview"><strong>${html(a.title)}</strong><small>${html(subjects.find(s=>s.id===a.subject_id)?.name||'')} · условия уже сохранены</small>${a.task?`<p>${html(a.task)}</p>`:''}${a.task_photo?`<details class="task-photo-preview"><summary>Посмотреть фото заданий</summary><img src="data:image/jpeg;base64,${a.task_photo}" alt="Условия контрольной"></details>`:''}</div>`:'';
++const sharedPreview=(a,html,subjects)=>a?`<div class="shared-preview"><strong>${html(a.title)}</strong><small>${html(subjects.find(s=>s.id===a.subject_id)?.name||'')} · ${a.has_conditions?'Условия добавлены':'Учитель добавит условия позже'}</small>${a.task?`<p>${html(a.task)}</p>`:''}${a.task_photo?`<details class="task-photo-preview"><summary>Посмотреть фото задания</summary><img src="data:image/jpeg;base64,${a.task_photo}" alt="Условия работы"></details>`:''}</div>`:'';
+ export function updateSharedWorkForm(form,assessment,subjects,html){
+-  const kind=form.querySelector('[data-work-type]');
+-  if(kind&&assessment)kind.value='control';
++  const kind=form.querySelector('select[data-work-type]');
++  if(kind&&assessment)kind.value=assessment.work_type;
+   if(kind)kind.disabled=Boolean(assessment);
+   const manual=form.querySelector('[data-work-manual]');
+   if(manual){manual.hidden=Boolean(assessment);manual.disabled=Boolean(assessment);}
+   const preview=form.querySelector('[data-shared-preview]');
+   if(preview)preview.innerHTML=sharedPreview(assessment,html,subjects);
++  const submit=form.querySelector('[data-submit-work]');
++  if(submit&&form.querySelector('[data-shared-assessment]')?.required)submit.disabled=!assessment||Boolean(assessment.submitted_count);
++}
++function sharedCard(a,subjects,html){
++ return `<article class="shared-card"><button class="secondary shared-assessment-card" type="button" data-assessment-pick="${a.id}"><span><strong>${html(a.title)}</strong><small>${typeLabel(a)} · ${a.has_conditions?'Условия готовы':'Нужно добавить условия'}</small></span><span class="work-status ${a.published_count===a.student_count?'published':'submitted'}">${a.submitted_count}/${a.student_count} сдано · ${a.published_count} проверено</span></button>
++ ${!a.published_count?`<details class="assessment-edit"><summary>${a.has_conditions?'Изменить условия':'＋ Добавить условия для проверки'}</summary><form data-action="assessment-update" class="work-upload"><input type="hidden" name="assessment_id" value="${a.id}">${taskFields({...a,task:html(a.task)},false)}<label>Критерии проверки (только учителю)<textarea name="criteria" maxlength="1600" rows="2">${html(a.criteria||'')}</textarea></label><button>Сохранить для всех работ</button><p class="feedback" aria-live="polite"></p></form></details>`:''}</article>`;
+ }
++export function assessmentCards(data,subjects,html){return (data.assessments||[]).map(a=>sharedCard(a,subjects,html)).join('')||'<p class="muted">Пока нет общих работ.</p>';}
+ 
+ export function worksPanel(state, scope, subjects, html) {
+   if (!state.data) return '<section class="panel">Загружаем работы…</section>';
+   const {works,students,mode,assessments=[]} = state.data;
+   const teacher = scope.role === 'teacher';
+-  const shared=teacher?assessments.find(a=>String(a.id)===String(state.assessmentId)):null;
++  const shared=assessments.find(a=>String(a.id)===String(state.assessmentId)&&(teacher||!a.submitted_count));
+   if (!state.work) return `<div class="works-layout ${teacher?'teacher-works':'student-works'}">${teacher?`<section class="panel shared-works-panel">
+-    <div><p class="pupil-kicker">ОДНИ УСЛОВИЯ НА ВЕСЬ КЛАСС</p><h2>Общие контрольные</h2><p class="muted">Создайте контрольную один раз, затем прикрепите работы учеников.</p></div>
+-    ${assessments.map(a=>`<button class="secondary shared-assessment-card" type="button" data-assessment-pick="${a.id}"><span><strong>${html(a.title)}</strong><small>${html(subjects.find(s=>s.id===a.subject_id)?.name||'')} · ${a.has_task_photo||a.task_photo?'Фото условий':'Текст условий'}</small></span><span class="work-status ${a.published_count===a.student_count?'published':'submitted'}">${teacher?`${a.submitted_count}/${a.student_count} сдано · ${a.published_count} проверено`:a.submitted_count?'Сдано':'Можно сдать'}</span></button>`).join('')||'<p class="muted">Общих контрольных пока нет.</p>'}
+-    ${teacher?`<details class="create-assessment" ${assessments.length?'':'open'}><summary>＋ Создать общую контрольную</summary><form data-action="assessment" class="work-upload"><label>Название контрольной<input name="title" maxlength="100" required placeholder="Например, линейные уравнения"></label>${taskFields(true)}<label>Критерии и ключ ответов (видит только учитель)<textarea name="criteria" maxlength="1600" rows="3" placeholder="Например, по 2 балла за каждый верный ответ"></textarea></label><button>Создать для всего класса</button><p class="feedback" aria-live="polite"></p></form></details>`:''}
++    <div><p class="pupil-kicker">ОДНА КАРТОЧКА НА ВЕСЬ КЛАСС</p><h2>Работы класса</h2><p class="muted">Задайте название ДЗ или контрольной. Условия и критерии можно добавить здесь один раз для всех учеников.</p></div>
++    <details class="create-assessment" ${assessments.length?'':'open'}><summary>＋ Создать карточку работы</summary><form data-action="assessment" class="work-upload"><label>Тип работы<select name="work_type"><option value="homework">Домашняя работа</option><option value="control">Контрольная</option></select></label><label>Название работы<input name="title" maxlength="100" required placeholder="Например, ДЗ № 12 · Линейные уравнения"></label>${taskFields()}<label>Критерии и ключ ответов (видит только учитель)<textarea name="criteria" maxlength="1600" rows="2"></textarea></label><button>Создать для всего класса</button><p class="feedback" aria-live="polite"></p></form></details>
++    <div class="shared-assessment-list" data-assessment-cards>${assessmentCards(state.data,subjects,html)}</div>
+     </section>`:''}<section class="panel works-queue">
+-    <div class="work-queue-head"><div><h2>${teacher?'Работы на проверку':'Мои работы'}</h2><p class="muted">${teacher?'ДЗ, отправленные учениками, появятся здесь автоматически.':'Здесь появятся результаты ДЗ и контрольных от учителя.'}</p></div><button type="button" class="secondary" data-work-refresh>Обновить</button></div>
++    <div class="work-queue-head"><div><h2>${teacher?'Работы на проверку':'Мои работы'}</h2><p class="muted">${teacher?'Решения учеников сгруппированы по карточкам работ.':'Здесь появятся результаты ДЗ и контрольных от учителя.'}</p></div><button type="button" class="secondary" data-work-refresh>Обновить</button></div>
+     <p class="muted" data-work-count aria-live="polite">${works.filter(w=>w.status!=='published').length} на проверке</p>
+     <div class="works-list" data-works-live>${workListMarkup(state.data,teacher,subjects,html)}</div>
+     </section><section class="panel work-submit-panel"><h2>${teacher?'Загрузить работу ученика':'Отправить домашнюю работу'}</h2>
+-    <p class="muted">${teacher?'Контрольную или ДЗ можно добавить за ученика.':'Выберите предмет, прикрепите фото ДЗ — оно сразу попадёт учителю.'}</p>
++    <p class="muted">${teacher?'Выберите общую работу или добавьте отдельную.':'Выберите ДЗ, которое создал учитель, и прикрепите только фото своего решения.'}</p>
+     <form data-action="works" class="work-upload">
+-      ${teacher?`<label>Тип работы<select name="work_type" data-work-type ${shared?'disabled':''}><option value="control">Контрольная</option><option value="homework">Домашняя работа</option></select></label><label>Общая контрольная<select name="assessment_id" data-shared-assessment><option value="">Разовая работа · ввести условия</option>${assessments.map(a=>`<option value="${a.id}" ${shared?.id===a.id?'selected':''}>${html(a.title)}</option>`).join('')}</select></label>`:'<input type="hidden" name="work_type" value="homework">'}
++      <label>${teacher?'Карточка работы':'Какая это работа?'}<select name="assessment_id" data-shared-assessment ${teacher?'':'required'}>${assessmentOptions(state.data,teacher,subjects,html,shared?.id)}</select></label>
+       <div data-shared-preview>${sharedPreview(shared,html,subjects)}</div>
+-      ${teacher?`<label>Ученик${field('student_id',students,html)}</label>`:''}
+-      <fieldset class="work-manual" data-work-manual ${shared?'hidden disabled':''}>
+-      ${teacher?'':`<label>Предмет${field('subject_id',subjects,html)}</label>`}
+-      <label>Название<input name="title" maxlength="100" placeholder="Например, раскрытие скобок" required></label>
+-      ${taskFields()}
+-      </fieldset>
+-      <label class="photo-upload">Фото решения ученика (отдельно, без имён и личных данных)<input name="photo_file" type="file" accept="image/jpeg,image/png,image/webp" required></label>
+-      <button>${teacher?'Загрузить работу':'Отправить учителю'}</button><p class="feedback" aria-live="polite"></p>
++      ${teacher?`<label>Ученик${field('student_id',students,html)}</label><fieldset class="work-manual" data-work-manual ${shared?'hidden disabled':''}><label>Тип работы<select name="work_type"><option value="control">Контрольная</option><option value="homework">Домашняя работа</option></select></label><label>Название<input name="title" maxlength="100" placeholder="Например, раскрытие скобок" required></label>${taskFields(null,false)}</fieldset>`:'<input type="hidden" name="work_type" value="homework">'}
++      <label class="photo-upload">Фото решения (без имён и личных данных)<input name="photo_file" type="file" accept="image/jpeg,image/png,image/webp" required></label>
++      <button data-submit-work ${!teacher&&!shared?'disabled':''}>${teacher?'Загрузить работу':'Отправить учителю'}</button><p class="feedback" aria-live="polite"></p>
+     </form>
++    ${!teacher&&!assessments.some(a=>!a.submitted_count)?'<p class="muted">Нет новых ДЗ для сдачи. Учитель создаст карточку, и она появится в списке.</p>':''}
+     ${teacher&&mode!=='manual'&&students.length?`<form data-action="works" class="sample-work"><input type="hidden" name="student_id" value="${students[0].id}"><button type="submit" class="secondary" name="example" value="true">Открыть демо-работу</button><p class="feedback" aria-live="polite"></p></form>`:''}</section></div>`;
+ 
+   const row=state.work;
+@@ -80,7 +90,7 @@ export function worksPanel(state, scope, subjects, html) {
+         ${teacher&&row.criteria? `<details class="task-photo-preview"><summary>Критерии проверки</summary><p>${html(row.criteria)}</p></details>`: ''}
+         ${row.task_photo? `<details class="task-photo-preview"><summary>Фото условий заданий</summary><img src="data:image/jpeg;base64,${row.task_photo}" alt="Фотография условий контрольной работы"></details>`:''}</div>
+       </div>
+-      <div class="review-controls"><h2>${editable?'Разбор работы':'Результат проверки'}</h2>
++      <div class="review-controls">${editable&&row.assessment_id&&!row.task&&!row.task_photo?'<p class="muted">Сначала добавьте условия в карточку общей работы (кнопка «Работы»).</p>':''}<h2>${editable?'Разбор работы':'Результат проверки'}</h2>
+       ${row.model==='demo'?'<p class="muted">Учебный пример с готовым разбором.</p>':row.model==='gigachat'?'<p class="muted">Черновик GigaChat. Координаты стоит сверить с фото.</p>':''}
+       ${row.findings.length?`<div class="finding-tabs">${row.findings.map((_,i)=>`<button type="button" class="secondary" aria-pressed="${i===index}" data-work-finding="${i}">${i+1}</button>`).join('')}</div>
+         <div class="finding-panel"><strong>${html(active.skill||'Замечание')}${active.task?' · № '+html(active.task):''}</strong>
+diff --git a/src/local-works.js b/src/local-works.js
+index 71de0491a63415d182a4d3477135b9464097bdc8..191a88dc43694753164dd66eda1bfdb496fa6d95 100644
+--- a/src/local-works.js
++++ b/src/local-works.js
+@@ -1,15 +1,18 @@
+ import { assignWorkSkills,emptyPractice } from './practice.js';
+-import { workEndpoint } from './work-review.js';
++import { workEndpoint,assessmentType } from './work-review.js';
+ import { query, one, run, transaction } from './database.js';
+ 
+ export async function localWorks({path, method, input, account, scope, demo, check}) {
+   const assessments=query(`SELECT id,document FROM assessments WHERE school_id=? AND class_id=? AND (?='student' OR subject_id=?)`,account.school_id,scope.class_id,scope.role,scope.subject_id).map(row=>({...JSON.parse(row.document),id:row.id}));
+   const chosen=assessments.find(a=>a.id===Number(input?.assessment_id));
+   const subject = scope.role === 'teacher' ? scope.subject_id : chosen?.subject_id || Number(input?.subject_id);
+-  const saveAssessment = row => transaction(()=>Number(run('INSERT INTO assessments (school_id,class_id,subject_id,document) VALUES (?,?,?,?)',account.school_id,row.class_id,row.subject_id,JSON.stringify(row)).lastInsertRowid));
++  const saveAssessment = (row,prev) => transaction(()=>{
++    if(prev){run('UPDATE assessments SET document=? WHERE id=? AND school_id=?',JSON.stringify(row),prev.id,account.school_id);return prev.id;}
++    return Number(run('INSERT INTO assessments (school_id,class_id,subject_id,document) VALUES (?,?,?,?)',account.school_id,row.class_id,row.subject_id,JSON.stringify(row)).lastInsertRowid);
++  });
+   if (method==='POST' && path==='/api/works' && scope.role==='student') {
+-    check(input?.action!=='create-assessment',403,'Общую контрольную создаёт учитель класса');
+-    check(!input?.assessment_id&&(!input?.work_type||input.work_type==='homework'),403,'Ученик может загружать только домашние работы. Контрольные загружает учитель.');
++    check(!['create-assessment','update-assessment'].includes(input?.action),403,'Карточки работ создаёт учитель');
++    check(chosen&&assessmentType(chosen)==='homework'&&(!input?.work_type||input.work_type==='homework'),403,'Выберите домашнюю работу, созданную учителем');
+     check(one(`SELECT s.id FROM subjects s JOIN assignments a ON a.subject_id=s.id
+       JOIN accounts u ON u.id=a.account_id
+       WHERE s.school_id=? AND u.school_id=? AND s.id=? AND a.role='teacher' AND a.class_id=?`,
+diff --git a/src/work-review.js b/src/work-review.js
+index 1a83c5dda0f8dc8c5f344d98d1617f9fa20e0633..481123a4c05e945042fb88f0cb20e3208fa7e84b 100644
+--- a/src/work-review.js
++++ b/src/work-review.js
+@@ -2,8 +2,9 @@ import { gigachatReview } from './gigachat.js';
+ import { skillId } from './practice.js';
+ export const workRoles = ['teacher', 'student'];
+ export const photoLimit = 350_000;
++export const assessmentType = a => a?.work_type==='homework'?'homework':'control';
+ export function workType(work) {
+-  return work.assessment_id ? 'control' : ['homework','control'].includes(work.work_type) ? work.work_type : 'work';
++  return ['homework','control'].includes(work.work_type) ? work.work_type : work.assessment_id ? 'control' : 'work';
+ }
+ 
+ export function workAccess(work, scope, user) {
+@@ -84,7 +85,7 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
+   const sharedViews = shared.map(a=>{
+     const submissions=visible.filter(w=>w.assessment_id===a.id);
+     const {criteria,...publicAssessment}=a;
+-    return {...(scope.role==='teacher'?a:publicAssessment),submitted_count:submissions.length,published_count:submissions.filter(w=>w.status==='published').length,
++    return {...(scope.role==='teacher'?a:publicAssessment),work_type:assessmentType(a),has_conditions:Boolean(a.task||a.task_photo),submitted_count:submissions.length,published_count:submissions.filter(w=>w.status==='published').length,
+       student_count:scope.role==='teacher'?students.length:1};
+   }).reverse();
+   if (method === 'GET') {
+@@ -95,26 +96,32 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
+       return {data:workPublic(expanded(row),scope)};
+     }
+     const names = new Map(students.map(item=>[item.id,item.name]));
+-    return {data:{mode,students,assessments:scope.role==='teacher'?sharedViews:[],works:visible.map(row=>({...workSummary(row),name:names.get(row.student_id)})).reverse()}};
++    return {data:{mode,students,assessments:scope.role==='teacher'?sharedViews:sharedViews.filter(a=>a.work_type==='homework'),works:visible.map(row=>({...workSummary(row),name:names.get(row.student_id)})).reverse()}};
+   }
+ 
+   if (path === '/api/works') {
+-    if(input.action==='create-assessment'){
+-      check(scope.role==='teacher',403,'Общую контрольную создаёт учитель класса');
+-      const title=workText(input.title,100),task=workText(input.task,1200),taskPhoto=workPhoto(input.task_photo);
++    if(input.action==='create-assessment'||input.action==='update-assessment'){
++      check(scope.role==='teacher',403,'Карточки работ создаёт учитель');
++      const prev=input.action==='update-assessment'?shared.find(a=>a.id===Number(input.assessment_id)):null;
++      check(input.action!=='update-assessment'||prev,404,'Карточка работы не найдена');
++      check(!prev||!works.some(w=>w.assessment_id===prev.id&&w.status==='published'),409,'Условия нельзя менять после публикации результатов');
++      check(!input.work_type||['homework','control'].includes(input.work_type),400,'Выберите тип работы');
++      const work_type=prev?assessmentType(prev):input.work_type||'control';
++      const title=prev?.title||workText(input.title,100),task=workText(input.task,1200),taskPhoto=input.task_photo?workPhoto(input.task_photo):prev?.task_photo||null;
+       check(!input.task_photo||taskPhoto,400,'Не удалось прочитать фото условий');
+-      check(title&&(task||taskPhoto),400,'Укажите название и условия текстом или фотографией');
++      check(title&&(work_type==='homework'||task||taskPhoto),400,'Укажите название и условия контрольной');
+       check(typeof saveAssessment==='function',503,'Хранилище контрольных недоступно');
+-      const id=await saveAssessment({class_id:scope.class_id,subject_id:scope.subject_id,title,task,criteria:workText(input.criteria,1600),task_photo:taskPhoto,created_at:new Date().toISOString()});
+-      return {status:201,data:{assessment_id:id}};
++      const id=await saveAssessment({...prev,class_id:scope.class_id,subject_id:scope.subject_id,work_type,title,task,criteria:workText(input.criteria,1600),task_photo:taskPhoto,created_at:prev?.created_at||new Date().toISOString()},prev);
++      return {status:prev?200:201,data:{assessment_id:id}};
+     }
+-    check(scope.role==='teacher'||(!input.assessment_id && (!input.work_type||input.work_type==='homework')),403,'Ученик может загружать только домашние работы. Контрольные загружает учитель.');
++    check(scope.role==='teacher'||(!input.work_type||input.work_type==='homework'),403,'Ученик может загружать только домашние работы.');
+     check(!input.work_type||['homework','control'].includes(input.work_type),400,'Выберите тип работы');
+     const assessmentId=input.assessment_id?Number(input.assessment_id):null;
+     const assessment=assessmentId?shared.find(a=>a.id===assessmentId):null;
+     check(!input.assessment_id||assessment,404,'Контрольная не найдена в вашем классе или предмете');
+-    check(!assessment||input.work_type!=='homework',400,'Общая контрольная не является домашней работой');
+-    const work_type=assessment?'control':input.work_type||(scope.role==='student'?'homework':'control');
++    check(scope.role==='teacher'||(assessment&&assessmentType(assessment)==='homework'),403,'Выберите домашнюю работу, созданную учителем');
++    check(!assessment||!input.work_type||input.work_type===assessmentType(assessment),400,'Тип работы не совпадает с карточкой');
++    const work_type=assessment?assessmentType(assessment):input.work_type||'control';
+     const isExample = input.example === true && demo && scope.role === 'teacher';
+     const student = scope.role === 'teacher' ? Number(input.student_id) : user;
+     const subject = assessment?.subject_id || (scope.role === 'teacher' ? scope.subject_id : Number(input.subject_id));
+@@ -127,7 +134,7 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
+     check(subject,400,'Выберите предмет');
+     check(title && (work_type==='homework'||task||taskPhoto),400,'Укажите название работы и введите условия текстом или приложите фото');
+     check(isExample || photo,400,'Прикрепите читаемое фото страницы');
+-    check(!assessment||!works.some(w=>w.assessment_id===assessment.id&&w.student_id===student),409,'Работа этого ученика по контрольной уже загружена. Откройте её в списке.');
++    check(!assessment||!works.some(w=>w.assessment_id===assessment.id&&w.student_id===student),409,'Работа этого ученика уже загружена. Откройте её в списке.');
+     const row = {student_id:student,subject_id:subject,class_id:scope.class_id,title,task:assessment?'':task,photo,task_photo:assessment?null:taskPhoto,assessment_id:assessment?.id||null,
+       work_type,source_role:scope.role,example:isExample,status:'submitted',findings:[],model:null,value:null,created_at:new Date().toISOString()};
+     if (isExample) Object.assign(row,{status:'draft',findings:demoReview(),model:'demo'});
+@@ -139,6 +146,8 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
+   const row = visible.find(item=>item.id===Number(match[1]));
+   check(row,404,'Работа не найдена');
+   check(row.status!=='published',409,'Работа уже опубликована');
++  const linked=assessmentFor(row);
++  check(!linked||linked.task||linked.task_photo,400,'Сначала добавьте условия в карточку общей работы');
+   if (match[2]==='analyze') {
+     check(row.example || mode==='gigachat',503,'Для автоматического разбора нужно подключить GigaChat. Доступна ручная проверка.');
+     check(row.example||input.confirmPrivacy===true,400,'Подтвердите, что фото и условие не содержат личных данных перед отправкой в GigaChat');
+diff --git a/tests/cloud-smoke.mjs b/tests/cloud-smoke.mjs
+index 4462b0d2d6fecb7411b21700515349433a0047a6..ecd74f985c71239b34ec40e91f9966c61369904b 100644
+--- a/tests/cloud-smoke.mjs
++++ b/tests/cloud-smoke.mjs
+@@ -60,7 +60,18 @@ await teacher('works/'+submitted.id+'/publish?scope='+scope,{value:4,confirm:tru
+ assert.equal((await teacher('works?scope='+scope)).assessments.find(item=>item.id===a.assessment_id).published_count,1);
+ assert.ok(!(await student('works/'+submitted.id+'?scope='+studentScope)).criteria);
+ await other('works/'+submitted.id+'?scope='+otherScope,undefined,404);
+-const hw=await student('works?scope='+studentScope,{work_type:'homework',subject_id:common.subject_id,title:'Моя домашняя работа',photo:jpeg},201);
++await student('works?scope='+studentScope,{work_type:'homework',subject_id:common.subject_id,title:'Моя домашняя работа',photo:jpeg},403);
++const hwCard=await teacher('works?scope='+scope,{action:'create-assessment',work_type:'homework',title:'ДЗ №12'},201);
++const available=(await student('works?scope='+studentScope)).assessments.find(a=>a.id===hwCard.assessment_id);
++assert.equal(available.title,'ДЗ №12');assert.equal(available.work_type,'homework');assert.equal(available.has_conditions,false);
++const hw=await student('works?scope='+studentScope,{assessment_id:hwCard.assessment_id,work_type:'homework',photo:jpeg,title:'Попытка изменить название'},201);
++await student('works?scope='+studentScope,{assessment_id:hwCard.assessment_id,photo:jpeg},409);
++await student('works?scope='+studentScope,{action:'update-assessment',assessment_id:hwCard.assessment_id,task:'Подмена'},403);
++await teacher('works/'+hw.id+'/publish?scope='+scope,{value:3,confirm:true,findings:[]},400);
++await teacher('works?scope='+scope,{action:'update-assessment',assessment_id:hwCard.assessment_id,task:'Реши уравнение',criteria:'PRIVATE_HOMEWORK_KEY',task_photo:taskJpeg},200);
++const prepared=await teacher('works/'+hw.id+'?scope='+scope);
++assert.equal(prepared.title,'ДЗ №12');assert.equal(prepared.task_photo,'/9j/BBBB');assert.equal(prepared.criteria,'PRIVATE_HOMEWORK_KEY');
++assert.ok(!JSON.stringify(await student('works?scope='+studentScope)).includes('PRIVATE_HOMEWORK_KEY'));
+ const received=(await teacher('works?scope='+scope)).works.find(w=>w.id===hw.id);
+ assert.equal(received.work_type,'homework');assert.equal(received.source_role,'student');assert.equal(received.status,'submitted');assert.equal(received.student_id,5);
+ const hwPhoto=await teacher('works/'+hw.id+'?scope='+scope);assert.equal(hwPhoto.photo,'/9j/AAAA');
+diff --git a/tests/smoke.mjs b/tests/smoke.mjs
+index 07329311eb2aa0f2f7d0b53c37e054714cce2d3e..fdc7d1ca9321322f568d87935e8ecce4ab414b5e 100644
+--- a/tests/smoke.mjs
++++ b/tests/smoke.mjs
+@@ -107,7 +107,18 @@ await teacher('works/'+submitted.id+'/publish?scope='+t,{value:4,confirm:true,fi
+ assert.equal((await teacher('works?scope='+t)).assessments.find(item=>item.id===a.assessment_id).published_count,1);
+ assert.ok(!(await student('works/'+submitted.id+'?scope='+s)).criteria);
+ await other('works/'+submitted.id+'?scope='+o,undefined,404);
+-const hw=await student('works?scope='+s,{work_type:'homework',subject_id:common.subject_id,title:'Моя домашняя работа',photo:jpeg},201);
++await student('works?scope='+s,{work_type:'homework',subject_id:common.subject_id,title:'Моя домашняя работа',photo:jpeg},403);
++const hwCard=await teacher('works?scope='+t,{action:'create-assessment',work_type:'homework',title:'ДЗ №12'},201);
++const available=(await student('works?scope='+s)).assessments.find(a=>a.id===hwCard.assessment_id);
++assert.equal(available.title,'ДЗ №12');assert.equal(available.work_type,'homework');assert.equal(available.has_conditions,false);
++const hw=await student('works?scope='+s,{assessment_id:hwCard.assessment_id,work_type:'homework',photo:jpeg,title:'Попытка изменить название'},201);
++await student('works?scope='+s,{assessment_id:hwCard.assessment_id,photo:jpeg},409);
++await student('works?scope='+s,{action:'update-assessment',assessment_id:hwCard.assessment_id,task:'Подмена'},403);
++await teacher('works/'+hw.id+'/publish?scope='+t,{value:3,confirm:true,findings:[]},400);
++await teacher('works?scope='+t,{action:'update-assessment',assessment_id:hwCard.assessment_id,task:'Реши уравнение',criteria:'PRIVATE_HOMEWORK_KEY',task_photo:taskJpeg},200);
++const prepared=await teacher('works/'+hw.id+'?scope='+t);
++assert.equal(prepared.title,'ДЗ №12');assert.equal(prepared.task_photo,'/9j/BBBB');assert.equal(prepared.criteria,'PRIVATE_HOMEWORK_KEY');
++assert.ok(!JSON.stringify(await student('works?scope='+s)).includes('PRIVATE_HOMEWORK_KEY'));
+ const received=(await teacher('works?scope='+t)).works.find(w=>w.id===hw.id);
+ assert.equal(received.work_type,'homework');assert.equal(received.source_role,'student');assert.equal(received.status,'submitted');assert.equal(received.student_id,5);
+ const hwPhoto=await teacher('works/'+hw.id+'?scope='+t);assert.equal(hwPhoto.photo,'/9j/AAAA');

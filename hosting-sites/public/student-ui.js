@@ -1,12 +1,12 @@
 const rooms=[
  ['214','Учебный кабинет','Восстановление','classroom','/assets/classroom-story.webp'],
- ['215','Медиакабинет','Новые возможности','library','/assets/classroom-story.webp'],
+ ['215','Медиакабинет','Назначенные тесты','library','/assets/classroom-story.webp'],
  ['216','Работа над ошибками','Персональные миссии','lab','/assets/classroom-story.webp'],
- ['217','Назначенные тесты','Задания учителя','cases','/assets/classroom-story.webp']
+ ['217','Кабинет тестов','Дополнительная станция','cases','/assets/classroom-story.webp']
 ];
 const petOf=data=>data?.pet==='ginger'?'ginger':'gray';
 const heroName=data=>petOf(data)==='ginger'?'СберКошка':'СберКот';
-export const pupilPortrait=data=>'/assets/avatar-'+petOf(data)+'.webp';
+export const pupilPortrait=data=>'/assets/avatar-'+petOf(data)+'.webp?v=51';
 export const pupilBalance=data=>Number(data?.balance)||0;
 const iconPaths={
  book:'M4 19V5a3 3 0 0 1 3-3h13v17H7a3 3 0 0 0 0 6M4 19a3 3 0 0 1 3-3h13',
@@ -31,7 +31,6 @@ export function journalSubnav(current){
 export function todayPanel(data,account,scope,html,grades){
  const p=progress(data),missions=pendingMissions(data),homework=assignedHomework(data),assignments=pendingWork(data),pet=petOf(data);
  const firstName=(account.name||'').trim().split(/\s+/)[0]||'ученик';
- const mediaOpen=['board','desk','window','cabinet','study'].every(id=>data?.items?.includes(id));
  const recent=(grades?.grades||[]).slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.id-a.id).slice(0,3);
 
  return `<div class="pupil-dashboard"><section class="pupil-greeting"><div><p class="pupil-kicker">${html(dateText())} · ${html(scope.class_name||'Моя школа')}</p><h2>Привет, ${html(firstName)}!</h2><p>Учись, открывай новые возможности и восстанавливай свою школу.</p></div><div class="pupil-greeting-date">${ico('calendar')}<span>${html(dateText())}</span></div></section>
@@ -46,7 +45,7 @@ export function todayPanel(data,account,scope,html,grades){
 
   <button class="secondary pupil-task-row" data-page="works"><span class="pupil-icon sage">${ico('upload')}</span><span><strong>Мои работы</strong><small>Загрузить фото или посмотреть результат проверки</small></span><b>›</b></button>
   <div class="pupil-recent-grades"><div class="pupil-section-heading"><h3>Последние оценки</h3><button class="secondary pupil-text-button" data-page="grades">Журнал</button></div>${recent.length?recent.map(g=>`<div class="pupil-recent-grade"><span><strong>${html(grades.subjects?.find(s=>s.id===g.subject_id)?.name||'Предмет')}</strong><small>${html(g.title)}</small></span><b data-tone="${g.value>=4?'good':'notice'}">${g.value}</b></div>`).join(''):'<p class="pupil-empty">Оценки пока не опубликованы.</p>'}</div>
- </section><section class="panel pupil-school-card"><div class="pupil-section-heading"><div><p class="pupil-kicker">ВИРТУАЛЬНЫЙ МИР</p><h2>Моя школа</h2></div><button class="secondary pupil-text-button" data-page="school">В игру</button></div><div class="pupil-room-grid">${rooms.map(([number,title,sub,id,img])=>`<button class="secondary pupil-room-card" data-school-room="${id}" ${id==='library'&&!mediaOpen?'disabled':''}><img src="${img}" alt=""><span class="pupil-room-number">Каб. ${number}</span><div><strong>${title}</strong><small>${sub}${id==='library'&&!mediaOpen?' · закрыто':''}</small></div></button>`).join('')}</div></section></div></div>`;
+ </section><section class="panel pupil-school-card"><div class="pupil-section-heading"><div><p class="pupil-kicker">ВИРТУАЛЬНЫЙ МИР</p><h2>Моя школа</h2></div><button class="secondary pupil-text-button" data-page="school">В игру</button></div><div class="pupil-room-grid">${rooms.map(([number,title,sub,id,img])=>`<button class="secondary pupil-room-card" data-school-room="${id}"><img src="${img}" alt=""><span class="pupil-room-number">Каб. ${number}</span><div><strong>${title}</strong><small>${sub}${id==='library'?' · новых: '+homework.length:''}</small></div></button>`).join('')}</div></section></div></div>`;
 }
 const types=[
  ['errors','Работа над ошибками','Исправляй замечания из проверенных работ и тестов.','target','sage'],

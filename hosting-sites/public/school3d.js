@@ -1,7 +1,7 @@
-import {isLearningRoom,stationPage,roomTitle,roomDestination,mountStudyDialog} from './lab-game.js';
+import {isLearningRoom,hasStations,isTestRoom,stationPage,roomTitle,roomDestination,mountStudyDialog} from './lab-game.js';
 import * as T from './vendor/three.module.min.js';
 import {RoundedBoxGeometry} from './vendor/geometries/RoundedBoxGeometry.js';
-import {createMascot as createCat,hasMascot,prepareMascot} from './mascots.js';
+import {createMascot as createCat,hasMascot,prepareMascot,frameMascotCamera} from './mascots.js?v=52';
 export {prepareMascot};
 
 const FIRST=['board','desk','window','cabinet','study'];
@@ -318,7 +318,18 @@ class Room {
   this.chair(0,.86,g);
   if(n===1)this.mark('media-desk',g,[x,z],[x,z+1.75],1.15);
   const pc=new T.Group();g.add(pc);const p=(...a)=>this.box(...a,pc);
-  if(this.done('pc'+n)){
+  const quest=stationPage(this.data,this.session,'library').items[n-1];
+  if(quest){
+   const screen=texCanvas(512,280,(c,w,h)=>{
+    c.fillStyle='#153e39';c.fillRect(0,0,w,h);c.fillStyle='#97e3b2';c.font='bold 24px sans-serif';c.fillText('МЕДИАКАБИНЕТ 215 · ТЕСТ '+n,18,40);
+    c.fillStyle='#f8ffe9';c.font='bold 29px sans-serif';let line='',y=103;
+    for(const word of quest.title.split(' ')){if(c.measureText(line+' '+word).width>460&&line){c.fillText(line,20,y);line=word;y+=34;}else line+=(line?' ':'')+word;}c.fillText(line,20,y);
+    c.fillStyle=quest.done?'#aaf1a0':'#f6d88c';c.font='bold 23px sans-serif';c.fillText(quest.done?'✓ Выполнено':'+'+quest.reward+' ★ · Открыть тест',20,246);
+   });
+   this.monitor(pc,screen,1.073,.82);
+   this.mark('lab-'+quest.id,pc,[x,z-.2],[x,z+1.75],2.65);
+   this.targets.get('lab-'+quest.id).seat=vec(x,.045,z+.86);
+  }else if(this.done('pc'+n)){
    const screen=texCanvas(512,280,(c,w,h)=>{c.fillStyle='#183f43';c.fillRect(0,0,w,h);c.fillStyle='#64c59c';c.fillRect(12,13,488,46);c.fillStyle='#fffcec';c.font='bold 23px sans-serif';c.fillText('ШКОЛА 215 · ЖУРНАЛ',22,44);c.font='18px sans-serif';c.fillText('Учебные материалы',24,98);for(let i=0;i<5;i++){c.fillStyle='#477c6f';c.fillRect(24,118+i*27,100+i*25,11);}});this.monitor(pc,screen,1.073,.82);
   }else{
    const ghost=sceneMat('#86ab9c',{transparent:true,opacity:.34});p(.82,.55,.09,0,1.53,-.2,ghost);p(.08,.20,.06,0,1.17,-.2,ghost);p(.4,.035,.24,0,1.09,-.2,ghost);
@@ -432,7 +443,7 @@ class Room {
    this.sphere(.06,1.12,1.19,.12,m.metal,pivot);this.box(.18,.045,.06,1.08,1.19,.17,m.metal,pivot);
    const corridor=this.group(-7.8,2.8);corridor.rotation.y=Math.PI/2;this.labCorridor=corridor;
    this.box(1.55,.10,2.5,0,-.08,0,m.woodLight,corridor,false);this.box(.12,2.75,2.5,-.83,1.37,0,m.white,corridor,false);this.box(.12,2.75,2.5,.83,1.37,0,m.white,corridor,false);this.previewDestination(corridor,roomDestination(this.room,'lab-door'));this.box(1.65,.12,2.5,0,2.75,0,m.trim,corridor,false);
-   const label=texCanvas(400,136,(c,w,h)=>{c.fillStyle='#175b42';c.fillRect(0,0,w,h);c.fillStyle='#f1ffe9';c.font='bold 26px sans-serif';c.textAlign='center';c.fillText(this.room==='lab'?'217 · ПРОКАЧКА':'216 · ОШИБКИ',200,54);c.font='20px sans-serif';c.fillText('КАБИНЕТ · ОТКРЫТ',200,91);});
+   const label=texCanvas(400,136,(c,w,h)=>{c.fillStyle='#175b42';c.fillRect(0,0,w,h);c.fillStyle='#f1ffe9';c.font='bold 26px sans-serif';c.textAlign='center';c.fillText(this.room==='lab'?'215 · МЕДИАКАБИНЕТ':'216 · ОШИБКИ',200,54);c.font='20px sans-serif';c.fillText('КАБИНЕТ · ОТКРЫТ',200,91);});
    this.plane(1.45,.49,0,2.94,.13,label,g);
    this.mark('lab-door',g,[-6.12,2.8],[-5.34,2.8],2.1);
  }
@@ -472,19 +483,19 @@ class Room {
 // Transparent canvas lets the original classroom/studio artwork remain visible.
 export function mountHeroScene(host,data){
  const container=host.querySelector('[data-hero-canvas]'),mode=host.dataset.heroMode;
- if(!container||!hasMascot(data.pet))return ()=>{};
+ if(!container||!hasMascot(data.pet,host.dataset.heroGear||null))return ()=>{};
  const reduced=window.matchMedia('(prefers-reduced-motion:reduce)').matches;
  let renderer;
  try{renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'default'});}
  catch{return ()=>{};}
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.05,30);
- const repair=mode==='repair',cat=createCat({...data,equipped:host.dataset.heroGear||null});
+ const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,.05,30);
+ const repair=mode==='repair',cat=createCat({...data,equipped:host.dataset.heroGear||null},{preserveShape:!repair});
  scene.add(cat.g);
- scene.add(new T.HemisphereLight('#fff8ef','#b3ad9c',1.8));
- const key=new T.DirectionalLight('#fff1dc',2.7);key.position.set(-3,4,5);scene.add(key);
- const rim=new T.DirectionalLight('#d8eaff',1.6);rim.position.set(3,3,-4);scene.add(rim);
+ scene.add(new T.HemisphereLight('#fff9f3','#c1c5bd',1.65));
+ const key=new T.DirectionalLight('#fff9f0',2.05);key.position.set(-3,4,5);scene.add(key);
+ const rim=new T.DirectionalLight('#e7efff',.90);rim.position.set(3,3,-4);scene.add(rim);
  renderer.setClearColor(0x000000,0);renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
- renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;renderer.outputColorSpace=T.SRGBColorSpace;
+ renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.0;renderer.outputColorSpace=T.SRGBColorSpace;
  container.append(renderer.domElement);
  // A tiny contact shadow anchors the moving mascot to the floor.
  const shadowTexture=texCanvas(128,64,(c,w,h)=>{const a=c.createRadialGradient(w/2,h/2,2,w/2,h/2,w/2);a.addColorStop(0,'rgba(28,55,43,.40)');a.addColorStop(1,'rgba(28,55,43,0)');c.scale(1,.5);c.fillStyle=a;c.fillRect(0,0,w,h*2);});
@@ -494,7 +505,7 @@ export function mountHeroScene(host,data){
  const box=(parent,w,h,d,x,y,z,m)=>{const a=new T.Mesh(new T.BoxGeometry(w,h,d),m);a.position.set(x,y,z);parent.add(a);return a;};
  if(repair){
    const timber=mat('#b28d60'),metal=mat('#667f82',{metalness:.45,roughness:.36}),green=mat('#31845f'),paper=mat('#f3e7c7');
-   hammer=new T.Group();hammer.position.set(.03,-.31,.04);cat.arms[1].add(hammer);
+   hammer=new T.Group();hammer.position.set(0,0,.03);(cat.handSocket||cat.arms[1]).add(hammer);
    box(hammer,.055,.34,.055,0,-.12,.025,timber);box(hammer,.23,.09,.11,0,-.29,.025,metal);
    work=new T.Group();work.position.set(.57,0,.33);scene.add(work);
    box(work,1,.12,.52,0,.55,0,timber);for(const x of [-.40,.40])for(const z of [-.19,.19])box(work,.06,.52,.06,x,.26,z,metal);
@@ -510,10 +521,10 @@ export function mountHeroScene(host,data){
    const star=mat('#ffe092',{emissive:'#ffb94a',emissiveIntensity:1});
    for(let i=0;i<6;i++)box(workSpark,.033,.075,.032,Math.cos(i)*.10,Math.abs(Math.sin(i))*.12,Math.sin(i)*.10,star);
  }
- const resize=()=>{const {width,height}=container.getBoundingClientRect();if(width<2||height<2)return;camera.aspect=width/height;
-   const heightFit=repair?2.16:mode==='intro'?2.04:2.23,widthFit=repair?2.35:1.47,dist=Math.max(heightFit,widthFit/camera.aspect)/(2*Math.tan(camera.fov*Math.PI/360));
-   camera.position.set(repair?2.1:0,1.20,dist);camera.lookAt(repair?.08:0,.97,0);
-   renderer.setSize(width,height,false);};
+ const resize=()=>{const {width,height}=container.getBoundingClientRect();
+   if(!frameMascotCamera(camera,width,height,mode,cat.silhouetteWidth))return;
+   renderer.setSize(width,height,false);
+ };
  const ro=new ResizeObserver(resize);ro.observe(container);resize();
  let frame=0,dead=false,first=performance.now();
  function cleanup(){
@@ -544,7 +555,7 @@ export function mountHeroScene(host,data){
      if(laugh){cat.eyes.forEach(e=>e.scale.y=cat.eyeRest*(.48+open*.18));cat.torso.position.y+=Math.abs(Math.sin(t*12))*.05;}
    }else if(mode==='wardrobe'||mode==='profile'){
      const spin=mode==='wardrobe'?Math.min(1,t/4.2):0;
-     cat.g.rotation.y=mode==='wardrobe'?(spin*spin*(3-2*spin))*Math.PI*2+Math.sin(t*1.45)*.19:Math.sin(t*1.1)*.26;
+     cat.g.rotation.y=mode==='wardrobe'?Math.sin(spin*Math.PI*2)*.36+Math.sin(t*1.45)*.08:Math.sin(t*1.1)*.18;
      const pose=Math.sin(t*2);cat.arms[0].rotation.z=-.40-Math.max(0,pose)*.40;cat.arms[1].rotation.z=.37+Math.max(0,-pose)*.40;
      cat.head.rotation.z=Math.sin(t*1.3)*.11;
    }else if(repair){
@@ -555,6 +566,7 @@ export function mountHeroScene(host,data){
      workSpark.scale.setScalar(.3+Math.pow(1-beat,5)*2);workSpark.visible=beat<.42&&!reduced;
    }
    if(reduced){cat.mouth.visible=false;cat.smileMesh.visible=true;}
+   cat.applyPose?.();
    try{renderer.render(scene,camera);host.dataset.heroReady='true';}
    catch{cleanup();return;}
    if(!reduced)frame=requestAnimationFrame(tick);
@@ -632,7 +644,7 @@ export function normalizeStick(x,y,radius,deadZone=.12){
 }
 // Tools are attached to the actor's paw. The room stays visible throughout the repair.
 function attachRepairTool(cat,id){
- const g=new T.Group();g.position.set(.03,-.35,.055);cat.arms[1].add(g);
+ const g=new T.Group();g.position.set(0,0,.03);(cat.handSocket||cat.arms[1]).add(g);
  const box=(w,h,d,x,y,z,mat)=>{const a=new T.Mesh(new RoundedBoxGeometry(w,h,d,2,Math.min(w,h,d)*.15),mat);a.position.set(x,y,z);a.castShadow=true;g.add(a);};
  const timber=sceneMat('#956c44'),metal=sceneMat('#687d80',{metalness:.45,roughness:.43}),green=sceneMat('#68a27a');
  if(id==='board'||id==='window'){box(.10,.18,.075,0,-.055,.035,green);box(.10,.045,.23,0,-.145,.04,sceneMat('#d9dbcb'));}
@@ -674,7 +686,7 @@ export function mountSchool3D(stage,data,handlers,session={}){
    const showFallbackQuest=id=>{const q=questFor(id);if(!q)return;missions.open=false;disposeDialog?.();disposeDialog=mountStudyDialog(stage,q,data,handlers,{onClose:()=>handlers.refresh?.()});};
    const click=async e=>{const b=e.target.closest('[data-world-target]');if(!b||pending)return;const id=b.dataset.worldTarget,entry=data.itemsCatalog.find(x=>x.id===id);
      if(questFor(id)){showFallbackQuest(id);return;}
-     if(id==='door'||id==='lab-door'){if(id==='door'&&data.room!=='library'&&!isLearningRoom(data.room)&&!FIRST.every(x=>data.items.includes(x))){status.textContent='Дверь откроется после всех пяти улучшений.';missions.open=false;return;}}
+     if(id==='door'||id==='lab-door'){}
      else if(!entry||data.items.includes(id)||entry.cost>data.balance){status.textContent=data.items.includes(id)?'Этот предмет уже восстановлен.':'Недостаточно очков знаний.';missions.open=false;return;}
      if(id!=='door'&&id!=='lab-door'&&!window.confirm(entry.name+' за '+entry.cost+' очков знаний?'))return;
      pending=true;
@@ -698,7 +710,7 @@ export function mountSchool3D(stage,data,handlers,session={}){
  const sun=new T.DirectionalLight('#fff2d6',2.45);sun.position.set(9,8,2);sun.castShadow=true;sun.shadow.mapSize.set(touch?1024:1536,touch?1024:1536);sun.shadow.camera.left=-10;sun.shadow.camera.right=10;sun.shadow.camera.top=9;sun.shadow.camera.bottom=-9;sun.shadow.camera.near=.1;sun.shadow.camera.far=30;sun.shadow.bias=-.0002;sun.shadow.normalBias=.023;scene.add(sun);
  sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;
  const fill=new T.DirectionalLight('#d9ebff',.85);fill.position.set(-5,5,-4);scene.add(fill);
- const mode=isLearningRoom(data.room)?data.room:FIRST.every(id=>data.items.includes(id))&&data.room==='library'?'library':'classroom';
+ const mode=hasStations(data.room)?data.room:'classroom';
  const room=new Room(scene,mode,data,session),cat=createCat(data);scene.add(cat.g);
  const arrival=session.transition?.to===mode;
  const saved=session.room===mode?session.position:null, spawn=mode==='classroom'?{x:-5.05,z:3.75}:{x:5.15,z:-3.9};
@@ -716,15 +728,15 @@ export function mountSchool3D(stage,data,handlers,session={}){
  const cancelBtn=$('[data-world-cancel]'),closeBtn=$('[data-world-close]'),useBtn=$('[data-world-use]');
  const transition=$('[data-world-transition]'),transitionTitle=$('[data-world-transition-title]');
  const markerLayer=$('[data-world-markers]'),hint=$('[data-world-hint]'),repairStatus=$('[data-world-repair-status]');
- const originalTip=()=>isLearningRoom(mode)?'Выбери компьютер с названием задания.':overview?'Нажми на оранжевый знак или на пол.':touch?'Нажми на оранжевый знак.':'WASD — движение · мышь — осмотр';
+ const originalTip=()=>hasStations(mode)?'Выбери компьютер с названием задания.':overview?'Нажми на оранжевый знак или на пол.':touch?'Нажми на оранжевый знак.':'WASD — движение · мышь — осмотр';
  const soundState=()=>{soundBtn.dataset.muted=String(Boolean(session.muted));soundBtn.title=session.muted?'Включить звук':'Выключить звук';soundBtn.setAttribute('aria-label',soundBtn.title);soundBtn.setAttribute('aria-pressed',String(!session.muted));};soundState();
- const targets=room.targets,done=id=>data.items.includes(id),unlocked=FIRST.every(done);
+ const targets=room.targets,done=id=>data.items.includes(id);
  const dependencies={'study':['board','desk'],'reading':['books'],'pc1':['media-desk'],'pc2':['media-desk'],'pc3':['media-desk']};
  const item=id=>data.itemsCatalog.find(row=>row.id===id);
  const isDoor=id=>id==='door'||id==='lab-door';
  const title=id=>isDoor(id)?roomTitle(roomDestination(mode,id)):id?.startsWith('window-control-')?'Окно и штора':questFor(id)?.title||item(id)?.name||'Предмет';
  const isWindow=id=>room.windowControls.has(id);
- const locked=id=>id==='door'&&mode==='classroom'&&!unlocked;
+ const locked=()=>false;
  const projection=new T.Vector3(),forward=new T.Vector3(),delta=new T.Vector3();
  const markerElements=new Map();
  const marker=new T.Mesh(new T.RingGeometry(.24,.33,32),new T.MeshBasicMaterial({color:'#3be29a',transparent:true,opacity:.8,side:T.DoubleSide}));marker.rotation.x=-Math.PI/2;marker.position.y=.018;marker.visible=false;scene.add(marker);
@@ -755,7 +767,7 @@ export function mountSchool3D(stage,data,handlers,session={}){
    const choices=$('[data-world-lab-choices]');choices.hidden=true;action.hidden=false;const blind=$('[data-world-blind]');blind.hidden=true;
    if(q){
      panel.hidden=false;panel.dataset.target=id;
-     $('[data-world-label]').textContent=(mode==='cases'?'ТЕСТ УЧИТЕЛЯ':'РАБОТА НАД ОШИБКАМИ')+' · '+(q.done?'ГОТОВО':'+'+q.reward+' ★');
+     $('[data-world-label]').textContent=(isTestRoom(mode)?'ТЕСТ УЧИТЕЛЯ':'РАБОТА НАД ОШИБКАМИ')+' · '+(q.done?'ГОТОВО':'+'+q.reward+' ★');
      $('[data-world-title]').textContent=q.title;
      $('[data-world-description]').textContent=q.source||'Учебная миссия';
      cancelBtn.hidden=true;
@@ -1056,7 +1068,7 @@ export function mountSchool3D(stage,data,handlers,session={}){
   }
   // Update moving-character shadows at a lower rate to keep touch controls responsive.
   if((overview&&moved||transiting)&&t-shadowTick>70){sun.shadow.needsUpdate=true;shadowTick=t;}
-  if(!transiting&&!studyShot)state();renderer.render(scene,camera);updateMarkers(t);frame=requestAnimationFrame(update);
+  if(!transiting&&!studyShot)state();cat.applyPose?.();renderer.render(scene,camera);updateMarkers(t);frame=requestAnimationFrame(update);
  }
  function cleanup(){
    if(dead)return;dead=true;disposeStudy?.();disposeTool(repairShot?.tool);repairShot=null;cancelAnimationFrame(frame);resizeObs.disconnect();window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);window.removeEventListener('blur',clear);document.removeEventListener('visibilitychange',clear);outside.removeEventListener('click',listClick);document.removeEventListener('fullscreenchange',fullState);window.removeEventListener('keydown',fullEscape);audio.close();
@@ -1065,7 +1077,7 @@ export function mountSchool3D(stage,data,handlers,session={}){
    geos.forEach(g=>g.dispose());textures.forEach(t=>t.dispose());mats.forEach(m=>m.dispose());renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();
  }
  loading.hidden=true;stage.dataset.ready='true';
- if(isLearningRoom(mode)&&session.labSelected&&targets.has(session.labSelected)&&!arrival){
+ if(hasStations(mode)&&session.labSelected&&targets.has(session.labSelected)&&!arrival){
    const id=session.labSelected;choose(id,false);autoFocus=true;
  }
  if(arrival){setTransition(true,mode);busy=true;room.doorPivot.rotation.y=-Math.PI/2;}

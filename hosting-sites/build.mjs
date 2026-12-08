@@ -2,7 +2,17 @@ import { readFile,mkdir,writeFile } from 'node:fs/promises';
 const assets = {};
 const publicDirectory = process.argv[2] || './public';
 for(const [url,file,mime,base64] of [
+  ['/updates/school-reboot-v34.patch','updates/school-reboot-v34.patch','application/octet-stream',false],
+  ['/updates/school-reboot-v34-from-v33.patch','updates/school-reboot-v34-from-v33.patch','application/octet-stream',false],
+  ['/updates/school-reboot-v35.patch','updates/school-reboot-v35.patch','application/octet-stream',false],
+  ['/updates/school-reboot-v35-from-v34.patch','updates/school-reboot-v35-from-v34.patch','application/octet-stream',false],
+  ['/setup-gigachat','setup-gigachat.html','text/html; charset=utf-8',false],
+  ['/setup-gigachat.css','setup-gigachat.css','text/css; charset=utf-8',false],
+  ['/setup-gigachat.js','setup-gigachat.js','text/javascript; charset=utf-8',false],
+  ['/updates/school-reboot-v36-from-v35.patch','updates/school-reboot-v36-from-v35.patch','application/octet-stream',false],
+  ['/updates/school-reboot-v37-from-v36.patch','updates/school-reboot-v37-from-v36.patch','application/octet-stream',false],
   ['/','index.html','text/html; charset=utf-8',false],
+  ...['local-ai','local-ai-core','local-ai-worker'].map(name=>['/'+name+'.js',name+'.js','text/javascript; charset=utf-8',false]),
   ['/app.js','app.js','text/javascript; charset=utf-8',false],
   ['/gradebook-ui.js','gradebook-ui.js','text/javascript; charset=utf-8',false],
   ['/lab-game.js','lab-game.js','text/javascript; charset=utf-8',false],
@@ -14,6 +24,10 @@ for(const [url,file,mime,base64] of [
   ['/school3d.js','school3d.js','text/javascript; charset=utf-8',false],
   ['/vendor/three.module.min.js','vendor/three.module.min.js','text/javascript; charset=utf-8',false],
   ['/mascots.js','mascots.js','text/javascript; charset=utf-8',false],
+  ['/mascot-assets.js','mascot-assets.js','text/javascript; charset=utf-8',false],
+  ['/vendor/loaders/DRACOLoader.js','vendor/loaders/DRACOLoader.js','text/javascript; charset=utf-8',false],
+  ...['draco_decoder.js','draco_wasm_wrapper.js'].map(name=>['/vendor/draco/'+name,'vendor/draco/'+name,'text/javascript; charset=utf-8',false]),
+  ['/vendor/draco/draco_decoder.wasm','vendor/draco/draco_decoder.wasm','application/wasm',true],
   ['/hero-voice.js','hero-voice.js','text/javascript; charset=utf-8',false],
   ['/vendor/geometries/RoundedBoxGeometry.js','vendor/geometries/RoundedBoxGeometry.js','text/javascript; charset=utf-8',false],
   ['/assets/school-beech.webp','assets/school-beech.webp','image/webp',true],
@@ -22,6 +36,8 @@ for(const [url,file,mime,base64] of [
   ['/vendor/utils/BufferGeometryUtils.js','vendor/utils/BufferGeometryUtils.js','text/javascript; charset=utf-8',false],
   ['/assets/mascot-gray.glb','assets/mascot-gray.glb','model/gltf-binary',true],
   ['/assets/mascot-ginger.glb','assets/mascot-ginger.glb','model/gltf-binary',true],
+  ...['gray-hat','ginger-hat','gray-glasses','ginger-glasses','gray-sport'].map(name=>['/assets/mascot-'+name+'.glb','assets/mascot-'+name+'.glb','model/gltf-binary',true]),
+  ['/assets/pet-gray-sport.webp','assets/pet-gray-sport.webp','image/webp',true],
   ['/game-school.js','game-school.js','text/javascript; charset=utf-8',false],
   ['/assets/pet-gray-hat.webp','assets/pet-gray-hat.webp','image/webp',true],
   ['/assets/pet-ginger-hat.webp','assets/pet-ginger-hat.webp','image/webp',true],
@@ -37,6 +53,7 @@ for(const [url,file,mime,base64] of [
   ['/practice-ui.js','practice-ui.js','text/javascript; charset=utf-8',false],
   ['/works-ui.js','works-ui.js','text/javascript; charset=utf-8',false],
   ['/assets/notebook-demo.svg','assets/notebook-demo.svg','image/svg+xml',false],
+  ...Array.from({length:10},(_,i)=>{const file='assets/demo-works/work-'+String(i+1).padStart(2,'0')+'.jpg';return ['/'+file,file,'image/jpeg',true];}),
   ['/style.css','style.css','text/css; charset=utf-8',false],
   ['/assets/access-light.png','assets/access-light.png','image/png',true],
   ['/assets/today-cats.webp','assets/today-cats.webp','image/webp',true],
@@ -48,10 +65,15 @@ for(const [url,file,mime,base64] of [
   const body=await readFile(publicDirectory+'/'+file,base64?'base64':'utf8');
   assets[url]={body,mime,base64};
 }
+// Update and practice-file ZIPs are optional; the source archive never includes itself.
+for(const file of ['updates/school-reboot-v44-hosting.zip','updates/school-reboot-final.zip','updates/school-reboot-works.zip']){
+  try{assets['/'+file]={body:await readFile(publicDirectory+'/'+file,'base64'),mime:'application/zip',base64:true};}
+  catch(error){if(error.code!=='ENOENT')throw error;}
+}
 await mkdir('dist/server',{recursive:true});
 await mkdir('dist/.openai',{recursive:true});
 const source=await readFile('worker/index.js','utf8');
-const modules = await Promise.all(['gradebook','gigachat','work-review','cases-bank','practice'].map(name=>readFile('worker/'+name+'.js','utf8')));
+const modules = await Promise.all(['gradebook','gigachat','demo-work-bank','work-review','cases-bank','practice','demo-scenario'].map(name=>readFile('worker/'+name+'.js','utf8')));
 const stripImports = text => text.replace(/^import .+;\r?\n/gm,'');
 await writeFile('dist/server/index.js', 'const assets = '+JSON.stringify(assets)+';\n'+
   [...modules,source].map(stripImports).join('\n'));

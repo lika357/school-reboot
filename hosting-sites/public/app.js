@@ -1,9 +1,10 @@
+import {runLocalAI,cancelLocalAI,reviewImages} from './local-ai.js';
 import {attachHeroVoice,stopHeroVoice} from './hero-voice.js';
-import {gameSchool} from './game-school.js';
+import {gameSchool} from './game-school.js?v=51';
 import {practicePanel,practiceStatus,practiceAssignments,practiceHomework} from './practice-ui.js';
 import { worksPanel, encodeNotebook, updateSharedWorkForm, workListMarkup, assessmentOptions, assessmentCards, teacherDestinations, destinationSubjects } from './works-ui.js';
 import { gradebookPanel, periodSelect } from './gradebook-ui.js';
-import {todayPanel,practiceHub,errorsPanel,journalSubnav,pupilPortrait,pupilBalance} from './student-ui.js';
+import {todayPanel,practiceHub,errorsPanel,journalSubnav,pupilPortrait,pupilBalance} from './student-ui.js?v=51';
 
 const root = document.querySelector('#app');
 const html = (str) => String(str ?? '').replace(/[&<>"']/g,(char) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -35,8 +36,8 @@ const roleLabel = (role) => state.config.roleNames[role.role] +
   [role.class_name,role.subject_name].filter(Boolean).map((text) => ' · '+text).join('');
 
 async function api(path, data) {
-  const response = await fetch('/api/'+path,data === undefined ? {} : {
-    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)
+  const response = await fetch('/api/'+path,data === undefined ? {credentials:'include',cache:'no-store'} : {
+    credentials:'include',cache:'no-store',method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)
   });
   const result = await response.json();
   if (!response.ok) throw Object.assign(new Error(result.error),{status:response.status});
@@ -123,6 +124,24 @@ function clearSchoolFullscreen(){
   if(game.world){game.world.expanded=false;game.world.nativeFullscreen=false;}
   if(active&&document.fullscreenElement===document.documentElement)document.exitFullscreen?.().catch(()=>{});
 }
+const demoShareUrl=code=>location.origin+'/#demo='+encodeURIComponent(code);
+function demoRoomPanel(sidebar=false){
+  if(!state.config?.hostedDemo)return '';
+  const code=state.config.demoRoom,active=Boolean(code);
+  const title='Общая школа';
+  const inner=active?`<p>Все участники по этой ссылке используют одну учебную школу. Только вымышленные данные.</p><label>Ссылка для второго устройства<input type="url" readonly data-demo-share value="${html(demoShareUrl(code))}"></label><div class="demo-room-actions"><button type="button" class="secondary" data-demo-room-copy>Копировать ссылку</button><button type="button" class="secondary" data-demo-room-action="leave">Выйти из школы</button></div><p class="feedback" data-demo-room-feedback aria-live="polite"></p>`:`<p>Создайте общую школу или присоединитесь по ссылке. Учитель и ученик смогут работать на разных телефонах.</p><button type="button" class="secondary" data-demo-room-action="create">Создать общую школу</button><form id="demo-room-join"><label>Ссылка или код школы<input name="code" maxlength="160" placeholder="Вставьте ссылку" required></label><button type="submit" class="secondary">Присоединиться</button><p class="feedback" aria-live="polite"></p></form><p class="feedback" data-demo-room-feedback aria-live="polite"></p>`;
+  return `<details class="demo-room-panel ${active?'demo-room-active':''}" ${active&&!sidebar?'open':''}><summary><span>${title}</span>${active?'<b>Общая</b>':''}</summary><div class="demo-room-content">${inner}</div></details>`;
+}
+function getDemoCode(value){
+  const clean=String(value||'').trim();
+  if(/^[a-f0-9]{32}$/i.test(clean))return clean.toLowerCase();
+  try{const u=new URL(clean);if(u.origin!==location.origin)return '';return new URLSearchParams(u.hash.slice(1)).get('demo')||'';}catch{return '';}
+}
+async function changeDemoRoom(action,code){
+  await api('demo-room',{action,...(code?{code}:{})});
+  history.replaceState(null,'',location.pathname+location.search);
+  location.reload();
+}
 function showAuth(invitation) {
   clearSchoolFullscreen();
   accessShell(`<h1>${invitation ? 'Создайте пароль' : 'Вход в журнал'}</h1>
@@ -130,9 +149,9 @@ function showAuth(invitation) {
     <form id="auth" class="access-form">${invitation ? '' : '<label><span class="access-field-label">Логин или почта</span><input name="login" required autocomplete="username" placeholder="Логин или почта"></label>'}
     <label class="access-field-label" for="access-password">Пароль</label><div class="password-field"><input id="access-password" name="password" type="password" required autocomplete="${invitation ? 'new-password' : 'current-password'}" ${invitation ? 'minlength="12" placeholder="Минимум 12 символов"' : 'placeholder="Пароль"'}><button type="button" id="password-visibility" aria-label="Показать пароль" aria-pressed="false">${eyeIcon}</button></div>
     ${accessButton(invitation ? 'Активировать аккаунт' : 'Войти')}${note}</form>
-    ${state.config.demo && !invitation ? `<div class="demo">${state.config.hostedDemo ? '' : '<p class="eyebrow">Войти в демо</p>'}<div>
-      ${Object.entries(demos).map(([id,label]) => `<button class="secondary" data-demo="${id}">${label}</button>`).join('')}
-    </div></div>` : ''}`,invitation ? 'invite' : 'login');
+    ${state.config.demo && !invitation ? `<div class="demo"><p class="eyebrow">Быстрый вход</p><p class="demo-explainer">Выберите аккаунт. Школьные данные вымышлены — не загружайте личные сведения.</p><div>
+      ${Object.entries(demos).map(([id,label]) => `<button type="button" class="secondary" data-demo="${id}">${label}</button>`).join('')}
+    </div><p class="feedback demo-login-feedback" data-demo-login-feedback aria-live="polite"></p>${state.config.hostedDemo&&window.self!==window.top?'<a class="demo-open-tab" href="/" target="_blank" rel="noopener">Открыть в отдельной вкладке</a>':''}</div>` : ''}${invitation?'':demoRoomPanel()}`,invitation ? 'invite' : 'login');
 }
 
 function showRegistration() {
@@ -152,7 +171,7 @@ function showConfirmation() {
 function showAccessResult(title,description,link) {
   accessShell(`<span class="access-status" aria-hidden="true">✓</span><h1 tabindex="-1">${title}</h1><p class="access-description">${description}</p>
     <p class="result-link"><a href="/">Вернуться ко входу</a></p><p class="demo-result"></p>`,'result');
-  if (link) appendLink(root.querySelector('.demo-result'),link,'Открыть демо-подтверждение');
+  if (link) appendLink(root.querySelector('.demo-result'),link,'Открыть подтверждение');
   root.querySelector('.access-frame h1').focus({preventScroll:true});
 }
 
@@ -194,7 +213,7 @@ function refreshLearningStations(){
   clearInterval(learningRefresh);
   learningRefresh=setInterval(async ()=>{
     const stage=root.querySelector('[data-world-stage]'),room=practice.data?.room;
-    if(document.hidden||state.page!=='school'||!['lab','cases'].includes(room)||!stage||stage.dataset.studying==='true'||stage.querySelector('[data-world-interaction]:not([hidden])')||learningRefreshBusy)return;
+    if(document.hidden||state.page!=='school'||!['lab','cases','library'].includes(room)||!stage||stage.dataset.studying==='true'||stage.querySelector('[data-world-interaction]:not([hidden])')||learningRefreshBusy)return;
     const scope=state.scope,old=practice.data;
     const signature=d=>JSON.stringify([d.labQuests,d.labCases,d.labHomeworks,d.balance]);
     learningRefreshBusy=true;
@@ -235,19 +254,30 @@ async function refreshWorkQueue(){
   finally{workRefreshBusy=false;}
 }
 setInterval(refreshWorkQueue,10000);
+let pupilRefreshBusy=false;
+setInterval(async()=>{
+  if(pupilRefreshBusy||document.hidden||!state.config?.demoRoom||!['today','practice'].includes(state.page)||state.user?.roles.find(r=>r.id===state.scope)?.role!=='student'||state.page==='practice'&&lab.mode!=='overview')return;
+  const scope=state.scope,page=state.page,previous=practice.data;
+  if(!previous)return;
+  pupilRefreshBusy=true;
+  try{
+    const next=await api('practice?scope='+scope);
+    if(scope!==state.scope||page!==state.page||previous!==practice.data||state.page==='practice'&&lab.mode!=='overview')return;
+    if(JSON.stringify([next.assignments,next.labHomeworks,next.labQuests,next.balance])!==JSON.stringify([previous.assignments,previous.labHomeworks,previous.labQuests,previous.balance])){practice.data=next;showDashboard();}
+  }catch{/* Next refresh retries. */}finally{pupilRefreshBusy=false;}
+},10000);
 function staffDashboard(data,scope){
   if(!data)return '<section class="panel">Загрузка показателей…</section>';
   const wide=['director','deputy'].includes(scope.role);
   const percent=data.assigned?Math.round(100*data.completed/data.assigned):null;
   const label=scope.role==='director'?'По всей школе':scope.role==='deputy'?'Учебная работа школы':scope.role==='homeroom'?'Мой класс':'Мой предмет и класс';
-  const ai=state.config.gigaConfigured;
   const metric=(title,value,detail)=>`<article class="staff-metric"><small>${title}</small><strong>${value}</strong><p>${detail}</p></article>`;
   const bars=rows=>rows.length?`<div class="staff-table"><div class="staff-table-head"><span>Раздел</span><span>Средняя</span><span>Назначения</span><span>К проверке</span></div>${rows.map(row=>`<div class="staff-table-row"><strong>${html(row.name)}</strong><span>${row.average??'—'}</span><span><b>${row.completed}/${row.assigned}</b><progress max="${Math.max(1,row.assigned)}" value="${row.completed}"></progress></span><span>${row.awaiting}</span></div>`).join('')}</div>`:'<p class="muted">Пока нет данных.</p>';
-  return `<section class="staff-overview"><header><div><p class="pupil-kicker">УЧЕБНЫЙ ПРОЦЕСС</p><h2>${label}</h2><p class="muted">Только данные в рамках вашей роли.</p></div><span class="staff-status"><i></i>${state.config.demo?'Демо-данные':'Данные школы'}</span></header>
+  return `<section class="staff-overview"><header><div><p class="pupil-kicker">УЧЕБНЫЙ ПРОЦЕСС</p><h2>${label}</h2><p class="muted">Только данные в рамках вашей роли.</p></div><span class="staff-status"><i></i>${'Данные школы'}</span></header>
   <div class="staff-metrics">${metric('Ученики',data.students,wide?data.classes+' класса':'В выбранном классе')}${metric('Средняя отметка',data.average??'—',data.grades+' отметок · не рейтинг')}${metric('Назначения',percent===null?'—':percent+'%',data.completed+' из '+data.assigned+' выполнено')}${metric('Требуют проверки',data.awaiting,data.published+' опубликовано')}</div>
   <div class="staff-next"><div><h3>Что требует внимания</h3><p>${data.corrections?data.corrections+' заданий по подтверждённым ошибкам ещё не выполнено.':'Нет незакрытых назначений по проверенным работам.'}</p><small>Игровые очки не влияют на отметки.</small></div>${scope.role==='teacher'?'<button data-page="diagnosis">Разбор класса →</button>':'<button data-page="grades">Открыть журнал →</button>'}</div>
   <section class="panel staff-reports"><h2>${wide?'По классам':'Показатели класса'}</h2>${bars(data.byClass)}<h2>По предметам</h2>${bars(data.bySubject)}</section>
-  ${['director','deputy','teacher'].includes(scope.role)?`<section class="panel staff-ai"><div><p class="pupil-kicker">GIGACHAT · ПОМОЩНИК УЧИТЕЛЯ</p><h2>${ai?'Ключ настроен':'Работа без ключа'}</h2><p>${ai?'Можно проверить доступность сервиса перед демонстрацией.':'Учебные примеры, ручная проверка и банк заданий доступны. Реальный ИИ пока не подключён.'}</p><p class="muted">ИИ готовит черновики. Публикацию и итоговую отметку подтверждает учитель.</p><p data-ai-status aria-live="polite"></p></div><button class="secondary" data-ai-status-check ${ai?'':'disabled'}>Проверить подключение</button></section>`:''}</section>`;
+  </section>`;
 }
 function showDashboard() {
   clearInterval(learningRefresh);
@@ -268,6 +298,8 @@ function showDashboard() {
   const roleOptions = roles.map((role) => `<option value="${role.id}" ${role.id===scope.id?'selected':''}>${html(roleLabel(role))}</option>`).join('');
   const accountRows = accounts.map((person) => `<tr><td><strong>${html(person.name)}</strong></td><td>${html(person.login || '—')}</td><td>${person.assignments.map((role) => `<span class="pill">${html(roleLabel(role))}</span>`).join(' ') || '—'}</td></tr>`).join('');
   const accountsPanel = box(tabs.accounts,'Роли и учебные назначения',`<div class="scroll"><table><thead><tr><th>Имя</th><th>Логин</th><th>Роли</th></tr></thead><tbody>${accountRows || '<tr><td colspan="3">Записей пока нет</td></tr>'}</tbody></table></div>`);
+  const canAddStudent=['teacher','homeroom'].includes(scope.role);
+  const addStudentForm=()=>form('Добавить ученика','Класс '+html(scope.class_name)+'. Используйте вымышленное имя. Логин и пароль будут созданы автоматически.','students','<label>Имя и фамилия ученика<input name="name" maxlength="100" placeholder="Например, Анна Смирнова" minlength="2" required></label>','Добавить в класс');
   let content = current === 'grades' ? gradebookPanel(journal.data,scope,journal,html) : '';
   if (current === 'grades' && student) content += practiceStatus(practice.data,html);
   if (current === 'works') content = worksPanel(review,scope,subjects,html,roles);
@@ -286,9 +318,9 @@ function showDashboard() {
     const intro=root.querySelector('.cinematic-intro');if(intro)attachHeroVoice(intro,practice.data.pet,game.voice||(game.voice={}));
     const world=root.querySelector('[data-world-stage]');
     if(world){
-      if(['lab','cases'].includes(practice.data.room))refreshLearningStations();
-      import('./school3d.js').then(async module=>{
-        await module.prepareMascot(practice.data.pet);
+      if(['lab','cases','library'].includes(practice.data.room))refreshLearningStations();
+      import('./school3d.js?v=52').then(async module=>{
+        await module.prepareMascot(practice.data.pet,practice.data.equipped);
         if(!world.isConnected)return;
         disposeWorld=module.mountSchool3D(world,practice.data,{
           buy:id=>updatePractice({action:'buy',item:id}),
@@ -309,8 +341,8 @@ function showDashboard() {
     }
     else {
       const hero=root.querySelector('[data-hero-scene]');
-      if(hero)import('./school3d.js').then(async module=>{
-        await module.prepareMascot(practice.data.pet);
+      if(hero)import('./school3d.js?v=52').then(async module=>{
+        await module.prepareMascot(practice.data.pet,hero.dataset.heroGear||null);
         if(hero.isConnected)disposeWorld=module.mountHeroScene(hero,practice.data);
       }).catch(()=>{/* Animated portrait remains available without WebGL. */});
     }
@@ -333,12 +365,13 @@ function showDashboard() {
         const count = accounts.filter((person) => person.assignments.some((role) => role.role==='student' && role.class_id===group.id)).length;
         return `<article><span class="eyebrow">Класс</span><strong>${html(group.name)}</strong>${student?'':`<span class="muted">Учеников: ${count}</span><button class="secondary" data-class-id="${group.id}">Список</button>`}</article>`;
       }).join('') || '<p>Классов пока нет</p>'}</div>`);
-    const group = classes.find((item) => item.id === state.classId);
+    const group = classes.find((item) => item.id === (state.classId||scope.class_id));
     if (group && !student) {
       const roster = accounts.filter((person) => person.assignments.some((role) => role.role==='student' && role.class_id===group.id));
       content += box('Ученики · '+html(group.name),'Состав класса',`<ul class="items">${roster.map((person) =>
         `<li>${html(person.name)}</li>`).join('') || '<li>В классе пока нет учеников</li>'}</ul>`);
     }
+    if(canAddStudent)content+=addStudentForm();
     if (manage) content += form('Добавить класс','Например, 7В или 10А','classes','<label>Название<input name="name" maxlength="80" placeholder="7В" required></label>','Создать класс');
   }
   if (current === 'subjects') {
@@ -347,7 +380,8 @@ function showDashboard() {
   }
   if (current === 'accounts') {
     content = accountsPanel;
-    if (director) content += `<div class="forms">${form('Пригласить в школу',state.config.smtp?'Получатель задаст пароль по ссылке из письма.':'В демо ссылка появится после создания приглашения.', 'invitations',
+    if(canAddStudent)content+=addStudentForm();
+    if (director) content += `<div class="forms">${form('Пригласить в школу',state.config.smtp?'Получатель задаст пароль по ссылке из письма.':'Ссылка появится после создания приглашения. Письмо не отправляется.', 'invitations',
       '<label>Имя<input name="name" required></label><label>Электронная почта<input name="email" type="email" required></label>'+roleFields(),'Создать приглашение')}
       ${form('Назначить ещё одну роль','Один сотрудник может совмещать несколько назначений.', 'assignments',select('account_id','Аккаунт',accounts)+roleFields(),'Назначить')}</div>`;
   }
@@ -366,8 +400,10 @@ function showDashboard() {
       <div class="sidebar-context" id="journal-context">
         <label class="scope-control">Роль и назначение<select id="scope" aria-label="Роль и назначение">${roleOptions}</select></label>
         ${student?'':period}
+        ${demoRoomPanel(true)}
+        ${state.config.demo&&Object.hasOwn(demos,account.login)?`<details class="sidebar-demo-switch"><summary>Сменить аккаунт</summary><div class="sidebar-demo-roles">${Object.entries(demos).filter(([id])=>id!==account.login).map(([id,label])=>`<button type="button" class="secondary" data-switch-demo="${id}">${label}</button>`).join('')}</div><p class="feedback" data-demo-feedback aria-live="polite"></p></details>`:''}
       </div>
-      <div class="workspace-mascots">${student?`<div class="pupil-sidebar-progress"><p>Твой герой</p><img src="${pupilPortrait(practice.data)}" alt=""><strong>${practice.data?.petChosen?(practice.data.pet==='ginger'?'СберКошка':'СберКот'):'Выбери персонажа'}</strong><button class="secondary" data-page="school">Открыть игру</button></div>`:''}</div>
+      <div class="workspace-mascots">${student?`<div class="pupil-sidebar-progress"><div class="pupil-sidebar-identity"><img src="${pupilPortrait(practice.data)}" alt=""><div><p>Твой герой</p><strong>${practice.data?.petChosen?(practice.data.pet==='ginger'?'СберКошка':'СберКот'):'Выбери персонажа'}</strong></div></div><button class="secondary" data-page="school">Открыть игру →</button>${practice.data?.petChosen?'<button type="button" class="pupil-restart-link" data-game-restart>Начать игру заново</button>':''}</div>`:''}</div>
       <div class="sidebar-profile">
         <span class="profile-avatar" aria-hidden="true">${html(account.name.slice(0,1))}</span>
         <span class="sidebar-name">${html(account.name)}</span>
@@ -400,6 +436,21 @@ function syncFields(selectBox) {
     field.querySelector('select').disabled = !visible;
   }
 }
+async function switchDemoRole(id,page='today',mode='overview',guide=false){
+  cancelLocalAI();
+  if(!Object.hasOwn(demos,id))throw Error('Выберите аккаунт');
+  if(state.user?.account.login!==id)await api('login',{login:id+(state.config.hostedDemo?'':'@example.com'),password:'SchoolDemo2026!'});
+  state.user=await api('me');
+  const role=guide&&state.user.roles.find(r=>r.role==='teacher'&&r.class_id===1&&r.subject_id===1);
+  state.scope=role?.id||null;state.page=page;state.menuOpen=false;state.classId=null;clearSchoolFullscreen();stopHeroVoice();
+  practice.answers=[];practice.data=null;practice.manualDraft=null;practice.skill='minus';practice.homework=null;practice.filter='';
+  lab.mode=mode;lab.topic='';lab.quest=null;
+  Object.assign(review,{data:null,work:null,index:0,marking:null,assessmentId:null});
+  Object.assign(journal,{data:null,period:'',pair:null,editing:null});
+  Object.assign(game,{intro:0,room:'classroom',shop:false,profile:false,effect:false,target:null,preview:null,replay:false,world:{}});
+  await loadDashboard();
+  window.scrollTo({top:0,left:0,behavior:'instant'});
+}
 async function loadDashboard() {
   state.user = await api('me');
   const role = state.user.roles.find((value) => value.id === state.scope) || state.user.roles[0];
@@ -413,11 +464,13 @@ async function loadDashboard() {
   if (state.page === 'requests' && role.role === 'director') {
     state.requests = await api('registrations?scope='+state.scope);
   }
+
   showDashboard();
 }
 async function login(credentials) {
   await api('login',credentials);
   state.page='today';
+  state.scope=null;
   await loadDashboard();
 }
 
@@ -436,6 +489,10 @@ root.addEventListener('keydown',(event) => {
 
 root.addEventListener('change',async (event) => {
   const el = event.target;
+  if(el.matches('[data-bank-topic]')){
+    const topic=el.form.querySelector('[name="topic"]');if(topic)topic.value=el.selectedOptions[0]?.textContent||'';
+    return;
+  }
   if(el.matches('[data-destination-class]')){
     const subject=el.form.querySelector('[data-destination-scope]');
     const roles=teacherDestinations(state.user.roles,state.data.scope);
@@ -454,6 +511,7 @@ root.addEventListener('change',async (event) => {
   if (el.name === 'role') syncFields(el);
   if (el.id === 'grade-period') {journal.period=el.value;showDashboard();root.querySelector('#grade-period')?.focus();}
   if (el.id === 'scope') {
+    cancelLocalAI();
     Object.assign(review,{data:null,work:null,index:0,marking:null,assessmentId:null});
     state.menuOpen = false;
     practice.answers=[];practice.data=null;practice.skill='minus';practice.homework=null;practice.filter='';
@@ -468,6 +526,17 @@ root.addEventListener('change',async (event) => {
 root.addEventListener('click',async (event) => {
   const button = event.target.closest('button');
   if (!button) return;
+  if(button.hasAttribute('data-demo-room-copy')){
+    const panel=button.closest('.demo-room-panel'),field=panel.querySelector('[data-demo-share]'),status=panel.querySelector('[data-demo-room-feedback]');
+    try{await navigator.clipboard.writeText(field.value);status.textContent='Ссылка скопирована.';}catch{field.focus();field.select();status.textContent='Ссылка выделена. Скопируйте её вручную.';}
+    return;
+  }
+  if(button.dataset.demoRoomAction){
+    const status=button.closest('.demo-room-panel')?.querySelector('[data-demo-room-feedback]');
+    button.disabled=true;if(status)status.textContent='Подождите…';
+    try{await changeDemoRoom(button.dataset.demoRoomAction);}catch(error){if(status)status.textContent=error.message;}finally{button.disabled=false;}
+    return;
+  }
   if(button.hasAttribute('data-work-refresh')){await refreshWorkQueue();return;}
   if(button.dataset.assessmentPick){
     review.assessmentId=Number(button.dataset.assessmentPick);
@@ -477,9 +546,10 @@ root.addEventListener('click',async (event) => {
   }
   if(button.dataset.testTopic!==undefined){
     const topic=root.querySelector('form[data-action="homework-generate"] [name="topic"]');
-    if(topic){topic.value=button.dataset.testTopic;topic.scrollIntoView({block:'center',behavior:'smooth'});topic.focus({preventScroll:true});}return;
+    if(topic){topic.value=button.dataset.testTopic;const skill=topic.form.querySelector('[data-bank-topic]');if(skill&&button.dataset.testSkill)skill.value=button.dataset.testSkill;topic.scrollIntoView({block:'center',behavior:'smooth'});topic.focus({preventScroll:true});}return;
   }
   if(button.dataset.labPage){
+    cancelLocalAI();
     state.page='practice';state.menuOpen=false;lab.mode=button.dataset.labPage;lab.topic='';lab.quest=null;practice.homework=null;
     try{await loadDashboard();revealPracticeTop();}catch(error){window.alert(error.message);}return;
   }
@@ -489,7 +559,7 @@ root.addEventListener('click',async (event) => {
     button.disabled=true;
     try{
       if(practice.data?.introDone&&room!==practice.data.room)await updatePractice({action:'room',room});
-      else await loadDashboard();
+      else {if(!practice.data?.introDone)game.world.pendingRoom=room;await loadDashboard();}
     }catch(error){state.page='today';showDashboard();window.alert(error.message);}finally{button.disabled=false;}
     return;
   }
@@ -543,6 +613,19 @@ root.addEventListener('click',async (event) => {
     try{await updatePractice({action:'room',room:button.dataset.labRoom});}catch(error){const feedback=root.querySelector('[data-practice-feedback]');if(feedback)feedback.textContent=error.message;}finally{button.disabled=false;}
     return;
   }
+  if(button.hasAttribute('data-game-restart')) {
+    if(button.disabled||!window.confirm('Начать игру заново? Герой, одежда и ремонт кабинетов будут сброшены. Потраченные на них очки вернутся. Оценки, работы и выполненные учебные задания сохранятся.'))return;
+    button.disabled=true;
+    const scope=state.scope;
+    try {
+      const result=await api('practice?scope='+scope,{action:'restart-game'});
+      if(scope!==state.scope)return;
+      stopHeroVoice();
+      Object.assign(game,{voice:{},intro:0,room:'classroom',shop:false,profile:false,effect:false,target:null,preview:null,replay:false,world:{}});
+      practice.data=result;state.page='school';state.menuOpen=false;showDashboard();
+    } catch(error){window.alert(error.message);}finally{button.disabled=false;}
+    return;
+  }
   if(button.matches('[data-game-profile]')){
     game.profile=button.dataset.gameProfile==='open';game.shop=false;game.preview=null;showDashboard();return;
   }
@@ -579,7 +662,7 @@ root.addEventListener('click',async (event) => {
     try{await loadDashboard();}catch(error){window.alert(error.message);}return;
   }
   if (button.matches('.sidebar-toggle,.menu-backdrop')) { toggleJournalMenu(); return; }
-  if (button.closest('.review-shell') && button.matches('[data-work-back],[data-work-finding],[data-work-add],[data-work-remove],[data-work-clear],[data-work-mark],[data-work-mark-layer],[data-work-analyze]')) {
+  if (button.closest('.review-shell') && button.matches('[data-work-back],[data-work-finding],[data-work-add],[data-work-remove],[data-work-clear],[data-work-mark],[data-work-mark-layer],[data-work-analyze],[data-work-local-ai]')) {
     await reviewClick(button,event);
     return;
   }
@@ -588,6 +671,7 @@ root.addEventListener('click',async (event) => {
     return;
   }
   if (button.dataset.page) {
+    cancelLocalAI();
     if(button.dataset.page==='school'&&state.page!=='school'){game.shop=false;game.profile=false;game.preview=null;}
     state.menuOpen = false;
     state.page = button.dataset.page;
@@ -620,19 +704,21 @@ root.addEventListener('click',async (event) => {
     journal.editing=Number(button.dataset.editGrade)||null;showDashboard();root.querySelector('.grade-entry input[name="title"]')?.focus();
   }
   if (button.id === 'logout') {
+    cancelLocalAI();
     stopHeroVoice();disposeWorld?.();disposeWorld=null;
     try { await api('logout',{}); state.scope=null; Object.assign(game,{intro:0,room:'classroom',shop:false,profile:false,effect:false,target:null,preview:null,replay:false,world:{}}); practice.answers=[]; practice.manualDraft=null; practice.data=null;practice.skill='minus';practice.homework=null;practice.filter='';lab.mode='overview';lab.topic='';lab.quest=null; state.menuOpen=false; state.page='grades'; Object.assign(review,{data:null,work:null,index:0,marking:null,assessmentId:null}); Object.assign(journal,{data:null,period:'',pair:null,editing:null}); showAuth(); }
     catch(error) { window.alert(error.message); }
   }
   if(button.dataset.switchDemo && state.config.demo) {
     const id=button.dataset.switchDemo;
+    const message=button.closest('details')?.querySelector('[data-demo-feedback]')||root.querySelector('[data-demo-feedback]');
+    const controls=[...root.querySelectorAll('[data-switch-demo]')];
+    controls.forEach(b=>b.disabled=true);
+    if(message)message.textContent='Переключаем роль…';
     try {
-      await api('login',{login:id+(state.config.hostedDemo?'':'@example.com'),password:'SchoolDemo2026!'});
-      state.scope=null;
-      practice.answers=[];practice.manualDraft=null;practice.skill='minus';practice.homework=null;practice.filter='';lab.mode='overview';lab.topic='';lab.quest=null;
-      Object.assign(game,{intro:0,room:'classroom',shop:false,profile:false,effect:false,target:null,preview:null,replay:false,world:{}});
-      await loadDashboard();
-    } catch(error) {root.querySelector('[data-demo-feedback]').textContent=error.message;}
+      await switchDemoRole(id);
+    } catch(error) {if(message)message.textContent=error.message;}
+    finally {controls.forEach(b=>b.disabled=false);}
     return;
   }
   if(button.hasAttribute('data-reset-demo')) {
@@ -646,19 +732,33 @@ root.addEventListener('click',async (event) => {
     return;
   }
   if (button.dataset.demo) {
-    button.disabled = true;
+    const controls=[...root.querySelectorAll('[data-demo]')],status=root.querySelector('[data-demo-login-feedback]');
+    controls.forEach(b=>b.disabled=true);
+    if(status)status.textContent='Входим в журнал…';
     try { await login({login:button.dataset.demo+(state.config.hostedDemo?'':'@example.com'),password:'SchoolDemo2026!'}); }
-    catch(error) { root.querySelector('.feedback').textContent=error.message; }
-    finally { button.disabled = false; }
+    catch(error) {
+      if(status)status.textContent=error.status===401?'Не удалось сохранить вход. Откройте сайт в отдельной вкладке и выберите роль ещё раз (cookies должны быть разрешены).':error.message;
+    }
+    finally { controls.forEach(b=>b.disabled=false); }
   }
 });
+root.addEventListener('click',event=>{if(event.target.closest('[data-local-ai-cancel]'))cancelLocalAI();},true);
 async function updatePractice(input) {
   const scope=state.scope;
-  const result=await api('practice?scope='+scope,input);
+  let result=await api('practice?scope='+scope,input);
   if(scope!==state.scope)return;
+  if(input.action==='intro'&&game.world.pendingRoom){
+    const room=game.world.pendingRoom;delete game.world.pendingRoom;
+    if(room!==result.room){
+      practice.data=result;
+      try{result=await api('practice?scope='+scope,{action:'room',room});}catch(error){showDashboard();throw error;}
+      if(scope!==state.scope)return;
+    }
+  }
   practice.data=result;
   game.effect=input.action==='buy'&&['board','books','desk','study','reading'].includes(input.item);
   if(input.action==='submit') practice.answers=[];
+
   showDashboard();
 }
 
@@ -676,7 +776,16 @@ root.addEventListener('submit',async (event) => {
   const buttonTitle = label?.textContent;
   if (label) label.textContent = form.id === 'register' ? 'Отправляем заявку…' : 'Проверяем…';
   try {
-    if(form.dataset.action==='pupil-quest'){
+    if(form.id==='demo-room-join'){
+      const code=getDemoCode(data.code);
+      if(!/^[a-f0-9]{32}$/i.test(code))throw new Error('Вставьте полную ссылку или код общей школы.');
+      await changeDemoRoom('join',code.toLowerCase());
+    } else if(form.dataset.action==='students'){
+      const result=await api('students?scope='+state.scope,{name:data.name});
+      await loadDashboard();
+      const updated=root.querySelector('form[data-action="students"] .feedback');
+      if(updated){updated.textContent='Ученик '+result.name+' добавлен в '+result.class_name+'. Логин: '+result.login+' · Пароль: '+result.password+'. Сохраните данные для входа.';updated.style.userSelect='text';}
+    } else if(form.dataset.action==='pupil-quest'){
       await updatePractice({action:'lab-answer',mode:'practice',quest:form.dataset.quest,answer:Number(data.answer)});
       root.querySelector('.pupil-quest-detail')?.scrollIntoView({block:'nearest'});
     } else if (form.dataset.action==='practice-case') {
@@ -713,9 +822,28 @@ root.addEventListener('submit',async (event) => {
       const lines=Object.keys(data).filter(key=>/^text-\d+$/.test(key)).map(key=>key.slice(5)).map(i=>({text:data['text-'+i],target:data['target-'+i],wrong:data['wrong-'+i]==='on',explanation:data['explanation-'+i]}));
       await updatePractice({action:data.mode==='publish'?'case-publish':'case-save',id:form.dataset.case,title:data.title,lines,sources:data.sources.split(/\r?\n/).map(s=>s.trim()).filter(Boolean),student:data.student,confirm:data.confirm==='on'});
     } else if(form.dataset.action==='homework-generate'){
+      if(data.generator==='bank'){
+        const skill=practice.data.skills?.find(s=>s.title.toLocaleLowerCase('ru-RU')===data.topic.trim().toLocaleLowerCase('ru-RU'));
+        if(!skill)throw Error('Для готового набора выберите тему из списка. Для своей темы используйте ИИ или ручной ввод.');
+        data.skill=skill.id;
+      }
       if(data.generator==='manual'){
         practice.manualDraft={id:null,title:data.topic.trim().slice(0,120),questions:Array.from({length:Number(data.count)},()=>({question:'',options:['','',''],correct:0,explanation:''}))};
         showDashboard();root.querySelector('[data-action="homework-edit"][data-homework=""]')?.scrollIntoView({block:'start'});
+      }else if(data.generator==='local-ai'){
+        if(![1,3].includes(Number(data.count)))throw Error('Выберите 1 или 3 вопроса для ИИ на устройстве.');
+        if(!window.confirm('Запустить настоящую модель Qwen на устройстве? При первом запуске потребуется загрузка нескольких сотен МБ. Работа может занять несколько минут. Результат нужно проверить.'))return;
+        const scope=state.scope;
+        const cancel=form.querySelector('[data-local-ai-cancel]');
+        cancel.hidden=false;
+        try{
+          status.textContent='Подготовка модели…';
+          const draft=await runLocalAI('homework',{topic:data.topic,count:Number(data.count),difficulty:data.difficulty,subject:practice.data.subject},msg=>{status.textContent=msg;});
+          if(state.scope!==scope||!form.isConnected)return;
+          if(!window.confirm('Модель подготовила черновик. Сохранить его для проверки и редактирования?')){status.textContent='Черновик не сохранён.';return;}
+          await updatePractice({action:'homework-save',...draft});
+          root.querySelector('[data-action="homework-edit"]')?.scrollIntoView({block:'start',behavior:'smooth'});
+        }finally{cancel.hidden=true;}
       }else{
         if(data.generator==='gigachat'&&!window.confirm('Тема или конспект будут переданы GigaChat. Убедитесь, что там нет личных данных. Продолжить?'))return;
         const draft=await api('homework-generate?scope='+state.scope,data);
@@ -723,13 +851,14 @@ root.addEventListener('submit',async (event) => {
         root.querySelector('[data-action="homework-edit"]')?.scrollIntoView({block:'start',behavior:'smooth'});
       }
     } else if(form.dataset.action==='homework-edit'){
+      if(data.mode==='publish'&&data.confirm!=='on')throw Error('Подтвердите проверку вопросов и правильных ответов.');
       const questions=Object.keys(data).filter(key=>/^q-\d+$/.test(key)).map(key=>key.slice(2)).filter(i=>!data['remove-'+i]).map(i=>({question:data['q-'+i],options:[0,1,2].map(j=>data['o-'+i+'-'+j]),correct:Number(data['c-'+i]),explanation:data['e-'+i]}));
       let id=form.dataset.homework||null;
       if(!id){
         const result=await api('practice?scope='+state.scope,{action:'homework-save',title:data.title,questions});
         id=result.homeworks.filter(h=>h.status==='draft').at(-1).id;practice.manualDraft=null;
       }
-      await updatePractice({action:data.mode==='publish'?'homework-publish':'homework-save',id,title:data.title,questions,student:data.student});
+      await updatePractice({action:data.mode==='publish'?'homework-publish':'homework-save',id,title:data.title,questions,student:data.student,confirm:data.confirm==='on'});
     } else if(form.dataset.action==='homework-submit'){
       const row=practice.data.homeworks.find(h=>h.id===form.dataset.homework);
       await updatePractice({action:'homework-submit',id:row.id,answers:row.questions.map((_,i)=>Number(data['answer-'+i]))});
@@ -743,7 +872,7 @@ root.addEventListener('submit',async (event) => {
       } else await login(data);
     } else if (form.id === 'register') {
       const result = await api('register',data);
-      if (state.config.hostedDemo) showAccessResult('Заявка создана','В демоверсии подтверждение имитируется ссылкой ниже.',result.link);
+      if (state.config.hostedDemo) showAccessResult('Заявка создана','Для подтверждения используйте ссылку ниже. Письмо не отправляется.',result.link);
       else showAccessResult('Проверьте почту','Если этот адрес доступен для регистрации, вы получите письмо со ссылкой для подтверждения. Проверьте также папку «Спам».',result.link);
     } else if (form.id === 'confirm-email') {
       await api('confirm-email',{token:confirmToken});
@@ -755,15 +884,16 @@ root.addEventListener('submit',async (event) => {
       await api(workUrl('works/'+id+'/publish'),{value:data.value,confirm:data.confirm==='on',findings:review.work.findings});
       await openWork(id);
     } else if (['assessment','assessment-update'].includes(form.dataset.action)) {
+      const initialScope=state.scope;
       const hasPhoto=Boolean(data.task_photo_file?.size);
       const updating=form.dataset.action==='assessment-update';
       const original=review.data?.assessments?.find(a=>a.id===Number(data.assessment_id));
       if ((data.work_type==='control'||original?.work_type==='control')&&!String(data.task||'').trim()&&!hasPhoto&&!original?.task_photo)throw new Error('Введите условия или приложите фото контрольной.');
       const input={action:updating?'update-assessment':'create-assessment',assessment_id:data.assessment_id,work_type:data.work_type,title:data.title,task:data.task,criteria:data.criteria};
       if(hasPhoto)input.task_photo=await encodeNotebook(data.task_photo_file);
+      if(state.scope!==initialScope||state.page!=='works'||!form.isConnected)return;
       const destination=updating?state.user.roles.find(r=>r.id===state.scope):state.user.roles.find(r=>r.role==='teacher'&&r.id===Number(data.destination_scope)&&r.class_id===Number(data.destination_class));
       if(!destination||destination.role!=='teacher')throw Error('Выберите свой класс и предмет.');
-      const initialScope=state.scope;
       const result=await api(workUrl('works',destination.id),input);
       if(state.scope!==initialScope||state.page!=='works')return;
       review.assessmentId=result.assessment_id;
@@ -775,14 +905,16 @@ root.addEventListener('submit',async (event) => {
         await loadDashboard();
       }else{
         review.data=await api(workUrl());
+
         showDashboard();
       }
       const message=root.querySelector('[data-assessment-feedback]');
       if(message)message.textContent=updating?'Условия сохранены.':'Работа отправлена: '+destination.class_name+' · '+destination.subject_name;
       message?.scrollIntoView({block:'center',behavior:'smooth'});
     } else if (form.dataset.action==='works') {
-      const input = data.example==='true' ? {example:true,student_id:data.student_id} : {...data};
-      if (!input.example) {
+      const uploadScope=state.scope;
+      const input = {...data};
+      {
         const hasTaskPhoto = Boolean(data.task_photo_file?.size);
         if (data.work_type!=='homework' && !data.assessment_id && !String(data.task||'').trim() && !hasTaskPhoto) throw new Error('Введите условия заданий или прикрепите их фото.');
         input.photo=await encodeNotebook(data.photo_file);
@@ -790,8 +922,9 @@ root.addEventListener('submit',async (event) => {
       }
       delete input.photo_file;
       delete input.task_photo_file;
-      const result = await api(workUrl(),input);
-      await openWork(result.id);
+      if(state.scope!==uploadScope||!form.isConnected||state.page!=='works')return;
+      const result = await api(workUrl('works',uploadScope),input);
+      if(state.scope===uploadScope&&state.page==='works'&&form.isConnected)await openWork(result.id);
     } else {
       const result = await api(form.dataset.action+'?scope='+state.scope,data);
       if (form.dataset.action==='grades') {
@@ -803,7 +936,7 @@ root.addEventListener('submit',async (event) => {
         ? root.querySelector(`[data-request-result="${form.dataset.request}"]`)
         : root.querySelector(`form[data-action="${form.dataset.action}"] .feedback`);
       if (result.link) {
-        updated.append('Демо-приглашение: ');
+        updated.append('Ссылка-приглашение: ');
         appendLink(updated,result.link,'Открыть активацию');
       } else if (result.notificationFailed) {
         updated.textContent = 'Решение сохранено. Письмо можно отправить повторно.';
@@ -822,6 +955,7 @@ async function openWork(id) {
   const [work,data] = await Promise.all([api(workUrl('works/'+id)),api(workUrl())]);
   if (state.page!=='works' || state.scope!==pageScope) return;
   Object.assign(review,{work,data,index:0,marking:null});
+
   showDashboard();
 }
 
@@ -839,11 +973,29 @@ async function reviewClick(button,event) {
   rememberComment();
   const findings = review.work.findings;
   const match = (key) => button.hasAttribute('data-work-'+key);
+  if(match('local-ai')){
+    const status=root.querySelector('[data-work-status]'),cancel=root.querySelector('[data-local-ai-cancel]');
+    const row=review.work,id=row.id,scope=state.scope;
+    if(!window.confirm('Запустить ИИ для фото? На обычном компьютере используется распознавание текста (первая загрузка около 300 МБ), на совместимой видеокарте доступен расширенный анализ (около 2,7 ГБ). Результат нужно проверить. Черновик будет заменён только после подтверждения.'))return;
+    status.textContent='Подготовка фотографий…';cancel.hidden=false;button.disabled=true;
+    try{
+      const images=await reviewImages(row);
+      if(state.scope!==scope||review.work?.id!==id||!button.isConnected)return;
+      const subject=state.user.roles.find(r=>r.id===scope)?.subject_name;
+      const result=await runLocalAI('review',{images,task:row.task,criteria:row.criteria,subject},msg=>status.textContent=msg);
+      if(state.scope!==scope||review.work?.id!==id||!button.isConnected)return;
+      if(!window.confirm('Черновик готов. Заменить им текущие замечания? Оценку и выделения на фото нужно проверить вручную.')){status.textContent='Черновик не заменён.';return;}
+      await api(workUrl('works/'+id+'/local-draft',scope),result);
+      if(state.scope===scope&&review.work?.id===id)await openWork(id);
+    }catch(error){status.textContent=error.message;}finally{cancel.hidden=true;button.disabled=false;}
+    return;
+  }
   if (match('analyze')) {
     const status=root.querySelector('[data-work-status]');
-    if(!review.work.example&&!window.confirm('Фото решения, фото условий и введённый текст (если есть) будут переданы GigaChat для анализа. Убедитесь, что имя, школа, класс и другие личные данные скрыты. Продолжить?'))return;
+    if(review.work.key_available&&review.work.findings.length&&!window.confirm('Заменить текущие замечания результатом сверки с ключом?'))return;
+    if(!review.work.example&&!review.work.key_available&&!window.confirm('Фото решения, фото условий и введённый текст (если есть) будут переданы GigaChat для анализа. Убедитесь, что имя, школа, класс и другие личные данные скрыты. Продолжить?'))return;
     button.disabled=true;
-    status.textContent=review.work.example?'Готовим учебный пример…':'GigaChat готовит разбор…';
+    status.textContent=review.work.example||review.work.key_available?'Сверяем с ключом…':'GigaChat готовит разбор…';
     const id=review.work.id;
     const scope=state.scope;
     try {
@@ -852,7 +1004,7 @@ async function reviewClick(button,event) {
     } catch (error) {status.textContent=error.message;} finally {button.disabled=false;}
     return;
   }
-  if (match('back')) review.work=null;
+  if (match('back')) {cancelLocalAI();review.work=null;}
   if (match('finding')) review.index=Number(button.dataset.workFinding);
   if (match('add')) review.index=findings.push({task:'',skill:'',kind:'manual',comment:'',box:null})-1;
   if (match('remove')) {
@@ -881,7 +1033,9 @@ async function reviewClick(button,event) {
 
 function appendLink(parent,href,title) {
   const link = document.createElement('a');
-  link.href = href;
+  const destination=new URL(href,location.origin);
+  if(state.config?.demoRoom&&destination.origin===location.origin)destination.hash='demo='+state.config.demoRoom;
+  link.href = destination.href;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
   link.textContent = title;
@@ -891,8 +1045,16 @@ function appendLink(parent,href,title) {
 let inviteToken = new URLSearchParams(location.search).get('invite');
 const confirmToken = new URLSearchParams(location.search).get('confirm');
 try {
+  let teamError=null;
+  const incomingCode=new URLSearchParams(location.hash.slice(1)).get('demo');
+  if(incomingCode){
+    try{await api('demo-room',{action:'join',code:incomingCode.toLowerCase()});}
+    catch(error){teamError=error.message;}
+    history.replaceState(null,'',location.pathname+location.search);
+  }
   state.config = await api('config');
-  if (inviteToken) showAuth(await api('invitation?token='+encodeURIComponent(inviteToken)));
+  if(teamError){showAuth();const info=root.querySelector('[data-demo-room-feedback]');if(info){info.textContent=teamError;info.closest('details').open=true;}}
+  else if (inviteToken) showAuth(await api('invitation?token='+encodeURIComponent(inviteToken)));
   else if (confirmToken) showConfirmation();
   else {
     try { await loadDashboard(); }

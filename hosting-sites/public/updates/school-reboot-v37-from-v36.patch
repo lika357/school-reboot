@@ -1,0 +1,311 @@
+diff --git a/hosting-sites/public/app.js b/hosting-sites/public/app.js
+index b868f45b2b06c531df2946026300243b2e82c18b..e892e934480d2e38577bd528561e7a30d58f9513 100644
+--- a/hosting-sites/public/app.js
++++ b/hosting-sites/public/app.js
+@@ -1,7 +1,7 @@
+ import {attachHeroVoice,stopHeroVoice} from './hero-voice.js';
+ import {gameSchool} from './game-school.js';
+ import {practicePanel,practiceStatus,practiceAssignments,practiceHomework} from './practice-ui.js';
+-import { worksPanel, encodeNotebook, updateSharedWorkForm, workListMarkup, assessmentOptions, assessmentCards } from './works-ui.js';
++import { worksPanel, encodeNotebook, updateSharedWorkForm, workListMarkup, assessmentOptions, assessmentCards, teacherDestinations, destinationSubjects } from './works-ui.js';
+ import { gradebookPanel, periodSelect } from './gradebook-ui.js';
+ import {todayPanel,practiceHub,errorsPanel,journalSubnav,pupilPortrait,pupilBalance} from './student-ui.js';
+ 
+@@ -11,7 +11,7 @@ const state = {config:null,user:null,scope:null,data:null,page:'today',menuOpen:
+ let insights=null;
+ const journal = {data:null,period:'',pair:null,editing:null};
+ const review = {data:null,work:null,index:0,marking:null,assessmentId:null};
+-const workUrl = (path='works') => path+'?scope='+state.scope;
++const workUrl = (path='works', scopeId=state.scope) => path+'?scope='+scopeId;
+ const lab={mode:"overview",topic:"",quest:null};
+ const practice={manualDraft:null,data:null,answers:[],skill:'minus',homework:null,filter:''};
+ const game={voice:{},intro:0,room:'classroom',shop:false,profile:false,effect:false,target:null,preview:null,replay:false,world:{}};
+@@ -270,7 +270,7 @@ function showDashboard() {
+   const accountsPanel = box(tabs.accounts,'Роли и учебные назначения',`<div class="scroll"><table><thead><tr><th>Имя</th><th>Логин</th><th>Роли</th></tr></thead><tbody>${accountRows || '<tr><td colspan="3">Записей пока нет</td></tr>'}</tbody></table></div>`);
+   let content = current === 'grades' ? gradebookPanel(journal.data,scope,journal,html) : '';
+   if (current === 'grades' && student) content += practiceStatus(practice.data,html);
+-  if (current === 'works') content = worksPanel(review,scope,subjects,html);
++  if (current === 'works') content = worksPanel(review,scope,subjects,html,roles);
+ 
+   if(current==='today'&&student){
+     content=todayPanel(practice.data,account,scope,html,journal.data);
+@@ -436,6 +436,12 @@ root.addEventListener('keydown',(event) => {
+ 
+ root.addEventListener('change',async (event) => {
+   const el = event.target;
++  if(el.matches('[data-destination-class]')){
++    const subject=el.form.querySelector('[data-destination-scope]');
++    const roles=teacherDestinations(state.user.roles,state.data.scope);
++    subject.innerHTML=destinationSubjects(roles,el.value,html,null);
++    return;
++  }
+   if(el.matches('[data-shared-assessment]')){
+     review.assessmentId=el.value?Number(el.value):null;
+     const assessment=review.data?.assessments?.find(a=>a.id===review.assessmentId);
+@@ -755,11 +761,25 @@ root.addEventListener('submit',async (event) => {
+       if ((data.work_type==='control'||original?.work_type==='control')&&!String(data.task||'').trim()&&!hasPhoto&&!original?.task_photo)throw new Error('Введите условия или приложите фото контрольной.');
+       const input={action:updating?'update-assessment':'create-assessment',assessment_id:data.assessment_id,work_type:data.work_type,title:data.title,task:data.task,criteria:data.criteria};
+       if(hasPhoto)input.task_photo=await encodeNotebook(data.task_photo_file);
+-      const result=await api(workUrl(),input);
++      const destination=updating?state.user.roles.find(r=>r.id===state.scope):state.user.roles.find(r=>r.role==='teacher'&&r.id===Number(data.destination_scope)&&r.class_id===Number(data.destination_class));
++      if(!destination||destination.role!=='teacher')throw Error('Выберите свой класс и предмет.');
++      const initialScope=state.scope;
++      const result=await api(workUrl('works',destination.id),input);
++      if(state.scope!==initialScope||state.page!=='works')return;
+       review.assessmentId=result.assessment_id;
+-      review.data=await api(workUrl());
+-      showDashboard();
+-      root.querySelector('[data-shared-assessment]')?.scrollIntoView({block:'center'});
++      review.work=null;
++      if(destination.id!==initialScope){
++        state.scope=destination.id;
++        practice.data=null;practice.manualDraft=null;state.classId=null;
++        Object.assign(journal,{data:null,period:'',pair:null,editing:null});
++        await loadDashboard();
++      }else{
++        review.data=await api(workUrl());
++        showDashboard();
++      }
++      const message=root.querySelector('[data-assessment-feedback]');
++      if(message)message.textContent=updating?'Условия сохранены.':'Работа отправлена: '+destination.class_name+' · '+destination.subject_name;
++      message?.scrollIntoView({block:'center',behavior:'smooth'});
+     } else if (form.dataset.action==='works') {
+       const input = data.example==='true' ? {example:true,student_id:data.student_id} : {...data};
+       if (!input.example) {
+diff --git a/hosting-sites/public/style.css b/hosting-sites/public/style.css
+index 9f501a226970f3e9f21d8eb3c7ef3527374c02db..9ae9b5a68950cd3c4063433a328fd074ae1d4925 100644
+--- a/hosting-sites/public/style.css
++++ b/hosting-sites/public/style.css
+@@ -1510,3 +1510,6 @@ html.school-play,html.school-play body{overflow:hidden;overscroll-behavior:none;
+ 
+ /* Teacher-defined work cards and grouped submission queue */
+ .shared-assessment-list{display:grid;gap:12px}.shared-card{padding:10px;border:1px solid #d5e0d0;border-radius:14px;background:#fafbf4}.assessment-edit{margin:8px 4px 2px;color:#246947}.assessment-edit summary{cursor:pointer;font-size:.86rem;font-weight:650}.assessment-edit form{margin-top:10px}.work-group{display:grid;gap:8px;padding:10px;border:1px solid #dbe3d3;border-radius:14px;background:#fafbf5}.work-group header{display:grid;gap:3px;padding:2px 3px 6px}.work-group header small{font-size:.77rem;color:#59745c}.work-group+.work-group{margin-top:12px}
++
++/* Target class and subject for homework assignment */
++.work-destination{border:1px solid #c8dcca;background:#f2f7ec;border-radius:12px;padding:12px;min-width:0;margin:0}.work-destination legend{font-weight:700;color:#285d3b;padding:0 6px}.work-destination-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.work-destination p{font-size:.83rem;margin:10px 0 0}.work-destination select{width:100%;min-width:0}.work-destination-fields label{min-width:0}@media(max-width:420px){.work-destination-fields{grid-template-columns:minmax(0,1fr)}}
+diff --git a/hosting-sites/public/works-ui.js b/hosting-sites/public/works-ui.js
+index b953cdd249ac82c4e71b9b5989511be72dbda34a..98b19537bfbd75969297901e9c19c511b12557d3 100644
+--- a/hosting-sites/public/works-ui.js
++++ b/hosting-sites/public/works-ui.js
+@@ -45,15 +45,26 @@ function sharedCard(a,subjects,html){
+ }
+ export function assessmentCards(data,subjects,html){return (data.assessments||[]).map(a=>sharedCard(a,subjects,html)).join('')||'<p class="muted">Пока нет общих работ.</p>';}
+ 
+-export function worksPanel(state, scope, subjects, html) {
++export function teacherDestinations(roles,scope){
++ return (roles||[scope]).filter(r=>r.role==='teacher'&&r.class_id&&r.subject_id);
++}
++export function destinationSubjects(roles,classId,html,selected){
++ return roles.filter(r=>String(r.class_id)===String(classId)).map(r=>`<option value="${r.id}" ${String(r.id)===String(selected)?'selected':''}>${html(r.subject_name||'Предмет')}</option>`).join('');
++}
++function destinationFields(roles,scope,html){
++ const destinations=teacherDestinations(roles,scope);
++ const classes=[...new Map(destinations.map(r=>[r.class_id,r.class_name])).entries()];
++ return `<fieldset class="work-destination"><legend>Кому отправить работу</legend><div class="work-destination-fields"><label>Класс<select name="destination_class" data-destination-class required>${classes.map(([id,name])=>`<option value="${id}" ${id===scope.class_id?'selected':''}>${html(name||'Класс')}</option>`).join('')}</select></label><label>Предмет<select name="destination_scope" data-destination-scope required>${destinationSubjects(destinations,scope.class_id,html,scope.id)}</select></label></div><p class="muted">Форму увидят только ученики выбранного класса.</p></fieldset>`;
++}
++export function worksPanel(state, scope, subjects, html, roles=[scope]) {
+   if (!state.data) return '<section class="panel">Загружаем работы…</section>';
+   const {works,students,mode,assessments=[]} = state.data;
+   const teacher = scope.role === 'teacher';
+   const shared=assessments.find(a=>String(a.id)===String(state.assessmentId)&&(teacher||!a.submitted_count));
+   if (!state.work) return `<div class="works-layout ${teacher?'teacher-works':'student-works'}">${teacher?`<section class="panel shared-works-panel">
+-    <div><p class="pupil-kicker">ОДНА КАРТОЧКА НА ВЕСЬ КЛАСС</p><h2>Работы класса</h2><p class="muted">Задайте название ДЗ или контрольной. Условия и критерии можно добавить здесь один раз для всех учеников.</p></div>
+-    <details class="create-assessment" ${assessments.length?'':'open'}><summary>＋ Создать карточку работы</summary><form data-action="assessment" class="work-upload"><label>Тип работы<select name="work_type"><option value="homework">Домашняя работа</option><option value="control">Контрольная</option></select></label><label>Название работы<input name="title" maxlength="100" required placeholder="Например, ДЗ № 12 · Линейные уравнения"></label>${taskFields()}<label>Критерии и ключ ответов (видит только учитель)<textarea name="criteria" maxlength="1600" rows="2"></textarea></label><button>Создать для всего класса</button><p class="feedback" aria-live="polite"></p></form></details>
+-    <div class="shared-assessment-list" data-assessment-cards>${assessmentCards(state.data,subjects,html)}</div>
++    <div><p class="pupil-kicker">ОДНА КАРТОЧКА НА ВЕСЬ КЛАСС</p><h2>Работы класса · ${html(scope.class_name||'Класс')}</h2><p class="muted">Задайте название ДЗ или контрольной. Условия и критерии можно добавить здесь один раз для всех учеников.</p></div>
++    <details class="create-assessment" ${assessments.length?'':'open'}><summary>＋ Создать карточку работы</summary><form data-action="assessment" class="work-upload">${destinationFields(roles,scope,html)}<label>Тип работы<select name="work_type"><option value="homework">Домашняя работа</option><option value="control">Контрольная</option></select></label><label>Название работы<input name="title" maxlength="100" required placeholder="Например, ДЗ № 12 · Линейные уравнения"></label>${taskFields()}<label>Критерии и ключ ответов (видит только учитель)<textarea name="criteria" maxlength="1600" rows="2"></textarea></label><button>Отправить выбранному классу</button><p class="feedback" aria-live="polite"></p></form></details>
++    <p class="feedback" data-assessment-feedback aria-live="polite"></p><div class="shared-assessment-list" data-assessment-cards>${assessmentCards(state.data,subjects,html)}</div>
+     </section>`:''}<section class="panel works-queue">
+     <div class="work-queue-head"><div><h2>${teacher?'Работы на проверку':'Мои работы'}</h2><p class="muted">${teacher?'Решения учеников сгруппированы по карточкам работ.':'Здесь появятся результаты ДЗ и контрольных от учителя.'}</p></div><button type="button" class="secondary" data-work-refresh>Обновить</button></div>
+     <p class="muted" data-work-count aria-live="polite">${works.filter(w=>w.status!=='published').length} на проверке</p>
+diff --git a/public/app.js b/public/app.js
+index b868f45b2b06c531df2946026300243b2e82c18b..e892e934480d2e38577bd528561e7a30d58f9513 100644
+--- a/public/app.js
++++ b/public/app.js
+@@ -1,7 +1,7 @@
+ import {attachHeroVoice,stopHeroVoice} from './hero-voice.js';
+ import {gameSchool} from './game-school.js';
+ import {practicePanel,practiceStatus,practiceAssignments,practiceHomework} from './practice-ui.js';
+-import { worksPanel, encodeNotebook, updateSharedWorkForm, workListMarkup, assessmentOptions, assessmentCards } from './works-ui.js';
++import { worksPanel, encodeNotebook, updateSharedWorkForm, workListMarkup, assessmentOptions, assessmentCards, teacherDestinations, destinationSubjects } from './works-ui.js';
+ import { gradebookPanel, periodSelect } from './gradebook-ui.js';
+ import {todayPanel,practiceHub,errorsPanel,journalSubnav,pupilPortrait,pupilBalance} from './student-ui.js';
+ 
+@@ -11,7 +11,7 @@ const state = {config:null,user:null,scope:null,data:null,page:'today',menuOpen:
+ let insights=null;
+ const journal = {data:null,period:'',pair:null,editing:null};
+ const review = {data:null,work:null,index:0,marking:null,assessmentId:null};
+-const workUrl = (path='works') => path+'?scope='+state.scope;
++const workUrl = (path='works', scopeId=state.scope) => path+'?scope='+scopeId;
+ const lab={mode:"overview",topic:"",quest:null};
+ const practice={manualDraft:null,data:null,answers:[],skill:'minus',homework:null,filter:''};
+ const game={voice:{},intro:0,room:'classroom',shop:false,profile:false,effect:false,target:null,preview:null,replay:false,world:{}};
+@@ -270,7 +270,7 @@ function showDashboard() {
+   const accountsPanel = box(tabs.accounts,'Роли и учебные назначения',`<div class="scroll"><table><thead><tr><th>Имя</th><th>Логин</th><th>Роли</th></tr></thead><tbody>${accountRows || '<tr><td colspan="3">Записей пока нет</td></tr>'}</tbody></table></div>`);
+   let content = current === 'grades' ? gradebookPanel(journal.data,scope,journal,html) : '';
+   if (current === 'grades' && student) content += practiceStatus(practice.data,html);
+-  if (current === 'works') content = worksPanel(review,scope,subjects,html);
++  if (current === 'works') content = worksPanel(review,scope,subjects,html,roles);
+ 
+   if(current==='today'&&student){
+     content=todayPanel(practice.data,account,scope,html,journal.data);
+@@ -436,6 +436,12 @@ root.addEventListener('keydown',(event) => {
+ 
+ root.addEventListener('change',async (event) => {
+   const el = event.target;
++  if(el.matches('[data-destination-class]')){
++    const subject=el.form.querySelector('[data-destination-scope]');
++    const roles=teacherDestinations(state.user.roles,state.data.scope);
++    subject.innerHTML=destinationSubjects(roles,el.value,html,null);
++    return;
++  }
+   if(el.matches('[data-shared-assessment]')){
+     review.assessmentId=el.value?Number(el.value):null;
+     const assessment=review.data?.assessments?.find(a=>a.id===review.assessmentId);
+@@ -755,11 +761,25 @@ root.addEventListener('submit',async (event) => {
+       if ((data.work_type==='control'||original?.work_type==='control')&&!String(data.task||'').trim()&&!hasPhoto&&!original?.task_photo)throw new Error('Введите условия или приложите фото контрольной.');
+       const input={action:updating?'update-assessment':'create-assessment',assessment_id:data.assessment_id,work_type:data.work_type,title:data.title,task:data.task,criteria:data.criteria};
+       if(hasPhoto)input.task_photo=await encodeNotebook(data.task_photo_file);
+-      const result=await api(workUrl(),input);
++      const destination=updating?state.user.roles.find(r=>r.id===state.scope):state.user.roles.find(r=>r.role==='teacher'&&r.id===Number(data.destination_scope)&&r.class_id===Number(data.destination_class));
++      if(!destination||destination.role!=='teacher')throw Error('Выберите свой класс и предмет.');
++      const initialScope=state.scope;
++      const result=await api(workUrl('works',destination.id),input);
++      if(state.scope!==initialScope||state.page!=='works')return;
+       review.assessmentId=result.assessment_id;
+-      review.data=await api(workUrl());
+-      showDashboard();
+-      root.querySelector('[data-shared-assessment]')?.scrollIntoView({block:'center'});
++      review.work=null;
++      if(destination.id!==initialScope){
++        state.scope=destination.id;
++        practice.data=null;practice.manualDraft=null;state.classId=null;
++        Object.assign(journal,{data:null,period:'',pair:null,editing:null});
++        await loadDashboard();
++      }else{
++        review.data=await api(workUrl());
++        showDashboard();
++      }
++      const message=root.querySelector('[data-assessment-feedback]');
++      if(message)message.textContent=updating?'Условия сохранены.':'Работа отправлена: '+destination.class_name+' · '+destination.subject_name;
++      message?.scrollIntoView({block:'center',behavior:'smooth'});
+     } else if (form.dataset.action==='works') {
+       const input = data.example==='true' ? {example:true,student_id:data.student_id} : {...data};
+       if (!input.example) {
+diff --git a/public/style.css b/public/style.css
+index 9f501a226970f3e9f21d8eb3c7ef3527374c02db..9ae9b5a68950cd3c4063433a328fd074ae1d4925 100644
+--- a/public/style.css
++++ b/public/style.css
+@@ -1510,3 +1510,6 @@ html.school-play,html.school-play body{overflow:hidden;overscroll-behavior:none;
+ 
+ /* Teacher-defined work cards and grouped submission queue */
+ .shared-assessment-list{display:grid;gap:12px}.shared-card{padding:10px;border:1px solid #d5e0d0;border-radius:14px;background:#fafbf4}.assessment-edit{margin:8px 4px 2px;color:#246947}.assessment-edit summary{cursor:pointer;font-size:.86rem;font-weight:650}.assessment-edit form{margin-top:10px}.work-group{display:grid;gap:8px;padding:10px;border:1px solid #dbe3d3;border-radius:14px;background:#fafbf5}.work-group header{display:grid;gap:3px;padding:2px 3px 6px}.work-group header small{font-size:.77rem;color:#59745c}.work-group+.work-group{margin-top:12px}
++
++/* Target class and subject for homework assignment */
++.work-destination{border:1px solid #c8dcca;background:#f2f7ec;border-radius:12px;padding:12px;min-width:0;margin:0}.work-destination legend{font-weight:700;color:#285d3b;padding:0 6px}.work-destination-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.work-destination p{font-size:.83rem;margin:10px 0 0}.work-destination select{width:100%;min-width:0}.work-destination-fields label{min-width:0}@media(max-width:420px){.work-destination-fields{grid-template-columns:minmax(0,1fr)}}
+diff --git a/public/works-ui.js b/public/works-ui.js
+index b953cdd249ac82c4e71b9b5989511be72dbda34a..98b19537bfbd75969297901e9c19c511b12557d3 100644
+--- a/public/works-ui.js
++++ b/public/works-ui.js
+@@ -45,15 +45,26 @@ function sharedCard(a,subjects,html){
+ }
+ export function assessmentCards(data,subjects,html){return (data.assessments||[]).map(a=>sharedCard(a,subjects,html)).join('')||'<p class="muted">Пока нет общих работ.</p>';}
+ 
+-export function worksPanel(state, scope, subjects, html) {
++export function teacherDestinations(roles,scope){
++ return (roles||[scope]).filter(r=>r.role==='teacher'&&r.class_id&&r.subject_id);
++}
++export function destinationSubjects(roles,classId,html,selected){
++ return roles.filter(r=>String(r.class_id)===String(classId)).map(r=>`<option value="${r.id}" ${String(r.id)===String(selected)?'selected':''}>${html(r.subject_name||'Предмет')}</option>`).join('');
++}
++function destinationFields(roles,scope,html){
++ const destinations=teacherDestinations(roles,scope);
++ const classes=[...new Map(destinations.map(r=>[r.class_id,r.class_name])).entries()];
++ return `<fieldset class="work-destination"><legend>Кому отправить работу</legend><div class="work-destination-fields"><label>Класс<select name="destination_class" data-destination-class required>${classes.map(([id,name])=>`<option value="${id}" ${id===scope.class_id?'selected':''}>${html(name||'Класс')}</option>`).join('')}</select></label><label>Предмет<select name="destination_scope" data-destination-scope required>${destinationSubjects(destinations,scope.class_id,html,scope.id)}</select></label></div><p class="muted">Форму увидят только ученики выбранного класса.</p></fieldset>`;
++}
++export function worksPanel(state, scope, subjects, html, roles=[scope]) {
+   if (!state.data) return '<section class="panel">Загружаем работы…</section>';
+   const {works,students,mode,assessments=[]} = state.data;
+   const teacher = scope.role === 'teacher';
+   const shared=assessments.find(a=>String(a.id)===String(state.assessmentId)&&(teacher||!a.submitted_count));
+   if (!state.work) return `<div class="works-layout ${teacher?'teacher-works':'student-works'}">${teacher?`<section class="panel shared-works-panel">
+-    <div><p class="pupil-kicker">ОДНА КАРТОЧКА НА ВЕСЬ КЛАСС</p><h2>Работы класса</h2><p class="muted">Задайте название ДЗ или контрольной. Условия и критерии можно добавить здесь один раз для всех учеников.</p></div>
+-    <details class="create-assessment" ${assessments.length?'':'open'}><summary>＋ Создать карточку работы</summary><form data-action="assessment" class="work-upload"><label>Тип работы<select name="work_type"><option value="homework">Домашняя работа</option><option value="control">Контрольная</option></select></label><label>Название работы<input name="title" maxlength="100" required placeholder="Например, ДЗ № 12 · Линейные уравнения"></label>${taskFields()}<label>Критерии и ключ ответов (видит только учитель)<textarea name="criteria" maxlength="1600" rows="2"></textarea></label><button>Создать для всего класса</button><p class="feedback" aria-live="polite"></p></form></details>
+-    <div class="shared-assessment-list" data-assessment-cards>${assessmentCards(state.data,subjects,html)}</div>
++    <div><p class="pupil-kicker">ОДНА КАРТОЧКА НА ВЕСЬ КЛАСС</p><h2>Работы класса · ${html(scope.class_name||'Класс')}</h2><p class="muted">Задайте название ДЗ или контрольной. Условия и критерии можно добавить здесь один раз для всех учеников.</p></div>
++    <details class="create-assessment" ${assessments.length?'':'open'}><summary>＋ Создать карточку работы</summary><form data-action="assessment" class="work-upload">${destinationFields(roles,scope,html)}<label>Тип работы<select name="work_type"><option value="homework">Домашняя работа</option><option value="control">Контрольная</option></select></label><label>Название работы<input name="title" maxlength="100" required placeholder="Например, ДЗ № 12 · Линейные уравнения"></label>${taskFields()}<label>Критерии и ключ ответов (видит только учитель)<textarea name="criteria" maxlength="1600" rows="2"></textarea></label><button>Отправить выбранному классу</button><p class="feedback" aria-live="polite"></p></form></details>
++    <p class="feedback" data-assessment-feedback aria-live="polite"></p><div class="shared-assessment-list" data-assessment-cards>${assessmentCards(state.data,subjects,html)}</div>
+     </section>`:''}<section class="panel works-queue">
+     <div class="work-queue-head"><div><h2>${teacher?'Работы на проверку':'Мои работы'}</h2><p class="muted">${teacher?'Решения учеников сгруппированы по карточкам работ.':'Здесь появятся результаты ДЗ и контрольных от учителя.'}</p></div><button type="button" class="secondary" data-work-refresh>Обновить</button></div>
+     <p class="muted" data-work-count aria-live="polite">${works.filter(w=>w.status!=='published').length} на проверке</p>
+diff --git a/tests/cloud-smoke.mjs b/tests/cloud-smoke.mjs
+index ecd74f985c71239b34ec40e91f9966c61369904b..1ee3b3466703c267ff3eb8a015b4c4ad9b420ae3 100644
+--- a/tests/cloud-smoke.mjs
++++ b/tests/cloud-smoke.mjs
+@@ -82,4 +82,19 @@ const topics=(await teacher('practice?scope='+scope)).errorTopics;assert.ok(topi
+ const teacherHw=await teacher('works?scope='+scope,{work_type:'homework',student_id:5,title:'ДЗ от учителя',photo:jpeg},201);
+ assert.equal((await student('works?scope='+studentScope)).works.find(w=>w.id===teacherHw.id).source_role,'teacher');
+ await other('works/'+hw.id+'?scope='+otherScope,undefined,404);
++
++const maxim=createClient('visitor-1');
++await maxim('login',{login:'maxim',password:'SchoolDemo2026!'});
++const maxScope=(await maxim('me')).roles.find(r=>r.role==='student').id;
++const otherClass=(await teacher('me')).roles.find(r=>r.role==='teacher'&&r.class_id===2);
++assert.ok(otherClass);
++const classCard=await teacher('works?scope='+otherClass.id,{action:'create-assessment',work_type:'homework',title:'ДЗ только для 7Б',task:'Реши задачу'},201);
++assert.ok((await maxim('works?scope='+maxScope)).assessments.some(a=>a.id===classCard.assessment_id));
++assert.ok(!(await student('works?scope='+studentScope)).assessments.some(a=>a.id===classCard.assessment_id));
++assert.ok(!(await teacher('works?scope='+scope)).assessments.some(a=>a.id===classCard.assessment_id));
++await student('works?scope='+studentScope,{assessment_id:classCard.assessment_id,photo:jpeg},403);
++await teacher('works?scope='+maxScope,{action:'create-assessment',work_type:'homework',title:'Чужая роль'},403);
++const classSubmission=await maxim('works?scope='+maxScope,{assessment_id:classCard.assessment_id,photo:jpeg},201);
++assert.ok((await teacher('works?scope='+otherClass.id)).works.some(w=>w.id===classSubmission.id&&w.subject_id===otherClass.subject_id));
++await teacher('works/'+classSubmission.id+'?scope='+scope,undefined,404);
+ console.log('OK: cloud Worker, assignment, isolated demo visitors, 3D assets.');
+diff --git a/tests/focused-workflow.mjs b/tests/focused-workflow.mjs
+index 080f2b2f80b81a3838ed8f5cd4b2a9e0300c6638..293fa311ff0a2c672559b08391661a2e47da617a 100644
+--- a/tests/focused-workflow.mjs
++++ b/tests/focused-workflow.mjs
+@@ -16,3 +16,16 @@ assert.deepEqual(allStations(sample,'lab'),[q]);assert.deepEqual(allStations(sam
+ assert.doesNotMatch(errorsPanel(sample,html,null),/Пробные задания|Тренировать навыки/);
+ assert.deepEqual(classErrorTopics([{status:'published',student_id:5,findings:[{kind:'error',skill:'Орфография'}]},{status:'draft',student_id:4,findings:[{kind:'error',skill:'Орфография'}]}]),[{title:'Орфография',count:1,studentIds:[5]}]);
+ console.log('OK: focused roles, confirmed errors across subjects, assigned tests in 217, no legacy clutter');
++
++import {worksPanel,teacherDestinations,destinationSubjects} from '../public/works-ui.js';
++const r1={id:5,role:'teacher',class_id:1,class_name:'7А',subject_id:1,subject_name:'Алгебра'};
++const r2={id:6,role:'teacher',class_id:2,class_name:'7Б',subject_id:1,subject_name:'Алгебра'};
++const r3={id:9,role:'teacher',class_id:2,class_name:'7Б',subject_id:3,subject_name:'История'};
++const all=[r1,r2,r3,{id:20,role:'director'}];
++const scopeOptions=teacherDestinations(all,r1);
++assert.equal(scopeOptions.length,3);
++assert.match(destinationSubjects(scopeOptions,2,html),/История/);
++assert.doesNotMatch(destinationSubjects(scopeOptions,1,html),/История/);
++const form=worksPanel({data:{works:[],students:[],assessments:[],mode:'manual'}},r1,[],html,all);
++assert.match(form,/Отправить выбранному классу/);assert.match(form,/7Б/);assert.match(form,/name="destination_scope"/);
++console.log('OK: separate class and subject choice, only authorized teacher scopes');
+diff --git a/tests/smoke.mjs b/tests/smoke.mjs
+index fdc7d1ca9321322f568d87935e8ecce4ab414b5e..ef0abe3089b047c40620fe7aceb25dab076c873f 100644
+--- a/tests/smoke.mjs
++++ b/tests/smoke.mjs
+@@ -129,6 +129,21 @@ const topics=(await teacher('practice?scope='+t)).errorTopics;assert.ok(topics.s
+ const teacherHw=await teacher('works?scope='+t,{work_type:'homework',student_id:5,title:'ДЗ от учителя',photo:jpeg},201);
+ assert.equal((await student('works?scope='+s)).works.find(w=>w.id===teacherHw.id).source_role,'teacher');
+ await other('works/'+hw.id+'?scope='+o,undefined,404);
++
++const maxim=client();
++await maxim('login',{login:'vera@example.com',password:'SchoolDemo2026!'});
++const maxScope=(await maxim('me')).roles.find(r=>r.role==='student').id;
++const otherClass=(await teacher('me')).roles.find(r=>r.role==='teacher'&&r.class_id===2);
++assert.ok(otherClass);
++const classCard=await teacher('works?scope='+otherClass.id,{action:'create-assessment',work_type:'homework',title:'ДЗ только для 7Б',task:'Реши задачу'},201);
++assert.ok((await maxim('works?scope='+maxScope)).assessments.some(a=>a.id===classCard.assessment_id));
++assert.ok(!(await student('works?scope='+s)).assessments.some(a=>a.id===classCard.assessment_id));
++assert.ok(!(await teacher('works?scope='+t)).assessments.some(a=>a.id===classCard.assessment_id));
++await student('works?scope='+s,{assessment_id:classCard.assessment_id,photo:jpeg},403);
++await teacher('works?scope='+maxScope,{action:'create-assessment',work_type:'homework',title:'Чужая роль'},403);
++const classSubmission=await maxim('works?scope='+maxScope,{assessment_id:classCard.assessment_id,photo:jpeg},201);
++assert.ok((await teacher('works?scope='+otherClass.id)).works.some(w=>w.id===classSubmission.id&&w.subject_id===otherClass.subject_id));
++await teacher('works/'+classSubmission.id+'?scope='+t,undefined,404);
+  console.log('OK: '+count+' API-запросов; оценки, назначения, тренировки, опрос, ДЗ, тьютор, покупки, двери, изоляция.');
+ }finally{
+  server.kill();await once(server,'exit').catch(()=>{});await rm(directory,{force:true,recursive:true});

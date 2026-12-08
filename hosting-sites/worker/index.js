@@ -1,11 +1,15 @@
 import { gigachatHomework,gigachatCase,gigachatStatus } from './gigachat.js';
 import {emptyPractice,practiceEndpoint,assignWorkSkills,bankHomework,normalizeGeneratedHomework,normalizeGeneratedCase} from './practice.js';
 import { workEndpoint,classErrorTopics,assessmentType } from './work-review.js';
+import { seedLearningScenario } from './demo-scenario.js';
 import { assets } from './assets.js';
 import { gradebookView, gradeDetails, sampleGrades, staffInsights } from './gradebook.js';
 
 const roles = {director:'Директор',deputy:'Завуч',homeroom:'Классный руководитель',teacher:'Учитель',student:'Ученик'};
-const cookieName = '__Host-school_demo';
+const cookieName = '__Host-school_demo_v40';
+const guestCookieName = '__Host-school_guest_v40';
+const demoRoomCookieName = '__Host-school_room_v41';
+const cookieFlags = '; Secure; HttpOnly; SameSite=None; Partitioned; Path=/; Max-Age=';
 const json = (body,status=200,headers={}) => Response.json(body,{status,headers:{'Cache-Control':'no-store',...headers}});
 const valid = (value,status,message) => {
   if (!value) throw Object.assign(new Error(message),{status});
@@ -60,6 +64,12 @@ async function load(db,userId) {
       .map(([student_id,class_id,subject_id,value,title,date,teacher_id],index)=>
         ({id:index+1,student_id,class_id,subject_id,value,title,date,teacher_id}));
   }
+  if(seedLearningScenario(data)){
+    const migrated=await db.prepare('UPDATE demo_journals SET document=?,revision=revision+1 WHERE user_id=? AND revision=?')
+      .bind(JSON.stringify(data),userId,row.revision).run();
+    if(migrated.meta.changes!==1)return load(db,userId);
+    return {revision:row.revision+1,data};
+  }
   return {revision:row.revision,data};
 }
 async function save(db,userId,record) {
@@ -88,8 +98,46 @@ function giveRole(data,account_id,proposed) {
   valid(!duplicate,409,'Такое назначение уже есть');
   data.assignments.push({id:next(data.assignments),account_id,...proposed});
 }
-function cookie(request){
-  return request.headers.get('Cookie')?.match(/(?:^|;\s*)__Host-school_demo=([a-f0-9]{64})(?:;|$)/)?.[1];
+function readCookie(request,name,pattern=/^[a-f0-9]{64}$/){
+  return request.headers.get('Cookie')?.split(';').map(value=>value.trim()).find(value=>value.startsWith(name+'='))?.split('=')[1]?.match(pattern)?.[0];
+}
+function cookie(request){return readCookie(request,cookieName);}
+function guestCookie(request){return readCookie(request,guestCookieName);}
+function roomCookie(request){return readCookie(request,demoRoomCookieName,/^[a-f0-9]{32}$/);}
+async function roomKey(code){return 'shared-demo:'+await digest(code);}
+async function findDemoRoom(env,code){
+  if(!code||!/^[a-f0-9]{32}$/.test(code))return null;
+  const key=await roomKey(code);
+  const row=await env.DB.prepare('SELECT revision FROM demo_journals WHERE user_id=?').bind(key).first();
+  return row?key:null;
+}
+async function demoRoomAction(request,env){
+  const origin=request.headers.get('Origin');
+  valid(!origin||origin===new URL(request.url).origin,403,'Недопустимый источник запроса');
+  valid(request.method==='POST',405,'Действие недоступно');
+  valid(Number(request.headers.get('Content-Length'))<=1024,413,'Запрос слишком большой');
+  const body=await request.text();valid(body.length<=1024,413,'Запрос слишком большой');
+  let input;
+  try{input=JSON.parse(body);}catch{valid(false,400,'Некорректный запрос');}
+  const action=input?.action;
+  if(action==='leave'){
+    const response=json({ok:true});
+    response.headers.append('Set-Cookie',demoRoomCookieName+'='+cookieFlags+'0');
+    response.headers.append('Set-Cookie',cookieName+'='+cookieFlags+'0');
+    return response;
+  }
+  let code;
+  if(action==='create'){
+    code=token().slice(0,32);
+    await load(env.DB,await roomKey(code));
+  } else if(action==='join'){
+    code=text(input.code).toLowerCase();
+    valid(await findDemoRoom(env,code),404,'Ссылка на демошколу не найдена. Проверьте код.');
+  } else valid(false,400,'Выберите действие');
+  const response=json({ok:true,code});
+  response.headers.append('Set-Cookie',demoRoomCookieName+'='+code+cookieFlags+'604800');
+  if(roomCookie(request)!==code)response.headers.append('Set-Cookie',cookieName+'='+cookieFlags+'0');
+  return response;
 }
 function scopeView(data,person,scope) {
   const wide=['director','deputy'].includes(scope.role);
@@ -98,7 +146,7 @@ function scopeView(data,person,scope) {
     classes:data.classes.filter(row=>wide||row.id===scope.class_id),
     subjects:data.subjects.filter(row=>scope.role!=='teacher'||row.id===scope.subject_id),
     accounts:data.accounts.filter(row=>wide||(scope.role==='student'?row.id===person.id:roster.includes(row.id)))
-      .map(row=>({id:row.id,name:row.name,login:wide||scope.role==='student'?row.login:undefined,
+      .map(row=>({id:row.id,name:row.name,login:wide||['student','teacher','homeroom'].includes(scope.role)?row.login:undefined,
         assignments:accountRoles(data,row.id).filter(role=>wide||scope.role==='student'||role.role==='student')})),
     scope
   };
@@ -140,11 +188,12 @@ async function reserveAiOperation(env, userId) {
     valid(update.meta.changes===1,429,message);
   }
 }
-async function api(request, env, userId) {
+const aiEnabled=env=>env.GIGACHAT_ENABLED==='true'&&Boolean(env.GIGACHAT_AUTH_KEY?.trim());
+async function api(request, env, userId, guest=false, demoRoom=null) {
   const url=new URL(request.url);
   const method=request.method;
   const path=url.pathname;
-  if(method==='GET'&&path==='/api/config')return json({demo:true,smtp:false,hostedDemo:true,gigaConfigured:Boolean(env.GIGACHAT_AUTH_KEY?.trim()),roleNames:roles});
+  if(method==='GET'&&path==='/api/config')return json({demo:true,smtp:false,hostedDemo:true,guestDemo:guest,demoRoom,gigaConfigured:aiEnabled(env),roleNames:roles});
   const record=await load(env.DB,userId);
   const data=record.data;
   const commit=async (result,status=200,headers={})=>{
@@ -171,7 +220,7 @@ async function api(request, env, userId) {
     const previousHash=previous?await digest(previous):null;
     data.sessions=data.sessions.filter(row=>row.expires>Date.now()&&row.token!==previousHash);
     data.sessions.push({token:await digest(raw),account:account.id,expires:Date.now()+86400000});
-    return commit({ok:true},200,{'Set-Cookie':cookieName+'='+raw+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=86400'});
+    return commit({ok:true},200,{'Set-Cookie':cookieName+'='+raw+cookieFlags+'86400'});
   }
   if(method==='POST'&&path==='/api/register'){
     const email=exampleEmail(input.email);
@@ -210,21 +259,28 @@ async function api(request, env, userId) {
   valid(person,401,'Войдите в аккаунт');
   if(path==='/api/logout'&&method==='POST'){
     data.sessions=data.sessions.filter(row=>row!==session);
-    return commit({ok:true},200,{'Set-Cookie':cookieName+'=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0'});
+    return commit({ok:true},200,{'Set-Cookie':cookieName+'='+cookieFlags+'0'});
   }
   const ownRoles=accountRoles(data,person.id);
   if(path==='/api/me'&&method==='GET'){
-    return json({account:{id:person.id,name:person.name,login:person.login,school:'Демонстрационная школа'},roles:ownRoles,roleNames:roles});
+    return json({account:{id:person.id,name:person.name,login:person.login,school:'Учебная школа'},roles:ownRoles,roleNames:roles});
   }
   const scope=ownRoles.find(row=>row.id===Number(url.searchParams.get('scope')));
   valid(scope,403,'У этого аккаунта нет доступа к выбранной роли');
-  if (/^\/api\/works(?:\/\d+(?:\/(?:analyze|publish))?)?$/.test(path) && ['GET','POST'].includes(method)) {
+  if (/^\/api\/works(?:\/\d+(?:\/(?:analyze|publish|local-draft))?)?$/.test(path) && ['GET','POST'].includes(method)) {
     const works = data.works ||= [];
     const assessments = data.assessments ||= [];
     const usedMedia=()=>works.reduce((size,row)=>size+(row.photo?.length||0)+(row.task_photo?.length||0),0)+assessments.reduce((size,row)=>size+(row.task_photo?.length||0),0);
     const saveAssessment=async (item,prev)=>{
-      valid((prev||assessments.length<40)&&usedMedia()-(prev?.task_photo?.length||0)+(item.task_photo?.length||0)<=700000,413,'Хранилище фото демоверсии заполнено');
-      if(prev)assessments[assessments.indexOf(prev)]=item;
+      valid((prev||assessments.length<40)&&usedMedia()-(prev?.task_photo?.length||0)+(item.task_photo?.length||0)<=700000,413,'Хранилище фотографий заполнено');
+      if(prev){
+        assessments[assessments.indexOf(prev)]=item;
+        if(prev.task!==item.task||prev.task_photo!==item.task_photo||prev.criteria!==item.criteria){
+          for(const w of works.filter(w=>w.assessment_id===prev.id&&w.status==='draft')){
+            Object.assign(w,{status:'submitted',findings:[],model:null,suggested_value:null});
+          }
+        }
+      }
       else {item.id=next(assessments);assessments.push(item);}
       await save(env.DB,userId,record);return item.id;
     };
@@ -241,8 +297,8 @@ async function api(request, env, userId) {
     }
     const saveWork = async (item, prev) => {
       if (!prev) {
-        valid(works.length<30 && usedMedia()+(item.photo?.length||0)+(item.task_photo?.length||0)<=700000,
-          413,'В облачном демо заполнено хранилище фото. Используйте локальную версию для новых загрузок.');
+        valid(works.filter(w=>!w.catalog_id).length<30 && works.length<60 && usedMedia()+(item.photo?.length||0)+(item.task_photo?.length||0)<=700000,
+          413,'Хранилище фотографий заполнено. Не удалось сохранить новую работу.');
         item.id=next(works);
         works.push(item);
       } else {
@@ -256,11 +312,12 @@ async function api(request, env, userId) {
       await save(env.DB,userId,record);
       return item.id;
     };
-    const result = await workEndpoint({path,method,input,scope,user:person.id,works,students,assessments,saveAssessment,save:saveWork,env,demo:true,check:valid,reserveAI:()=>reserveAiOperation(env,userId)});
+    const result = await workEndpoint({path,method,input,scope,user:person.id,works,students,assessments,saveAssessment,save:saveWork,env,demo:true,aiEnabled:aiEnabled(env),catalogAssets:assets,check:valid,reserveAI:()=>reserveAiOperation(env,userId)});
     return json(result.data,result.status||200);
   }
   if(path==='/api/case-generate'&&method==='POST'){
     valid(scope.role==='teacher',403,'Генерация доступна учителю');
+    valid(aiEnabled(env),503,'GigaChat пока выключен. Используйте готовые задания.');
     valid(typeof input.topic==='string'&&input.topic.trim()&&input.topic.length<=120,400,'Введите тему');
     await reserveAiOperation(env,userId);
     try{return json(normalizeGeneratedCase(await gigachatCase({topic:input.topic,group:scope.class_name},env),valid));}
@@ -271,6 +328,7 @@ async function api(request, env, userId) {
     const count=Number(input.count);
     valid(Number.isInteger(count)&&count>=1&&count<=10&&typeof input.topic==='string'&&input.topic.trim()&&input.topic.length<=3000&&['basic','medium','advanced'].includes(input.difficulty),400,'Заполните параметры задания');
     if(input.generator!=='gigachat')return json(bankHomework(input,scope,valid));
+    valid(aiEnabled(env),503,'GigaChat пока выключен. Используйте готовые задания.');
     await reserveAiOperation(env,userId);
     try{
       const draft=await gigachatHomework({topic:input.topic,subject:scope.subject_name,group:scope.class_name,count,difficulty:input.difficulty},env);
@@ -282,14 +340,17 @@ async function api(request, env, userId) {
     const students=scope.role==='teacher'?scopeView(data,person,scope).accounts:[];
     const result=practiceEndpoint({input,scope,user:person.id,students,doc:data.practice||=emptyPractice(),check:valid,available,subjectName:scope.subject_name,demoStudent:person.demo&&['student','polina'].includes(person.login)?person.login:null});
     if(scope.role==='teacher'){
-      result.gigaConfigured=Boolean(env.GIGACHAT_AUTH_KEY?.trim());
-      result.errorTopics=classErrorTopics((data.works||[]).filter(w=>w.class_id===scope.class_id&&w.subject_id===scope.subject_id));
+      result.gigaConfigured=aiEnabled(env);
+      result.className=scope.class_name;
+      result.reviewedWorks=(data.works||[]).filter(w=>w.class_id===scope.class_id&&w.subject_id===scope.subject_id&&w.status==='published').length;
+      result.errorTopics=classErrorTopics((data.works||[]).filter(w=>w.class_id===scope.class_id&&w.subject_id===scope.subject_id),data.practice?.assigned||[]);
     }
     return method==='POST'?commit(result):json(result);
   }
   if(path==='/api/overview'&&method==='GET')return json(scopeView(data,person,scope));
   if(path==='/api/ai-status'&&method==='POST'){
     valid(['director','deputy','teacher'].includes(scope.role),403,'Проверка подключения доступна сотрудникам');
+    if(!aiEnabled(env))return json({configured:false,reachable:false,modelAvailable:false});
     await reserveAiOperation(env,userId);
     try{return json(await gigachatStatus(env));}catch(error){valid(false,502,error.gigachatHint||'Не удалось проверить подключение');}
   }
@@ -334,6 +395,17 @@ async function api(request, env, userId) {
       return commit(result);
     }
   }
+  if(method==='POST'&&path==='/api/students'){
+    valid(['teacher','homeroom'].includes(scope.role)&&scope.class_id,403,'Учеников добавляет учитель своего класса');
+    const label=name(input.name);
+    const roster=data.assignments.filter(row=>row.role==='student'&&row.class_id===scope.class_id);
+    valid(roster.length<60,400,'В демоверсии класс ограничен 60 учениками');
+    valid(!roster.some(row=>data.accounts.find(a=>a.id===row.account_id)?.name.toLocaleLowerCase('ru-RU')===label.toLocaleLowerCase('ru-RU')),409,'Ученик с таким именем уже есть в этом классе');
+    const id=next(data.accounts),login='pupil-'+id+'-'+token().slice(0,6)+'@example.com',password=token().slice(0,16);
+    data.accounts.push({id,name:label,login,password:await passwordHash(password)});
+    giveRole(data,id,{role:'student',class_id:scope.class_id,subject_id:null});
+    return commit({id,name:label,login,password,class_name:scope.class_name},201);
+  }
   if(method==='POST'&&['/api/classes','/api/subjects'].includes(path)){
     valid(['director','deputy'].includes(scope.role),403,'Недостаточно прав');
     const rows=path==='/api/classes'?data.classes:data.subjects;
@@ -356,17 +428,38 @@ async function api(request, env, userId) {
 export default {
   async fetch(request,env){
     const path=new URL(request.url).pathname;
-    const userId=request.headers.get('oai-authenticated-user-id');
-    if(!userId)return path.startsWith('/api/')?json({error:'Войдите через ChatGPT'},401):
-      Response.redirect(new URL('/signin-with-chatgpt?return_to=%2F',request.url),302);
+    const authenticatedId=request.headers.get('oai-authenticated-user-id');
+    // Only this public, fictional demo uses a private per-browser guest namespace.
+    // The guest identifier cannot identify or access a signed-in visitor's records.
+    const guest=!authenticatedId;
     if(path.startsWith('/api/')){
-      try{return await api(request,env,userId);}
+      try{
+        if(path==='/api/demo-room')return await demoRoomAction(request,env);
+        const code=roomCookie(request),sharedKey=await findDemoRoom(env,code);
+        if(path==='/api/config'&&request.method==='GET')return await api(request,env,authenticatedId,guest,sharedKey?code:null);
+        if(sharedKey)return await api(request,env,sharedKey,guest,code);
+        let rawGuest=guest?guestCookie(request):null,newGuest=false;
+        if(guest&&!rawGuest){
+          if(request.method!=='POST'||!['/api/login','/api/register'].includes(path))return json({error:'Выберите демонстрационную роль'},401);
+          // Don't allocate a record for cross-site requests.
+          const origin=request.headers.get('Origin');
+          if(origin&&origin!==new URL(request.url).origin)return json({error:'Недопустимый источник запроса'},403);
+          rawGuest=token();newGuest=true;
+        }
+        const userId=guest?'guest:'+await digest(rawGuest):authenticatedId;
+        const response=await api(request,env,userId,guest);
+        if(newGuest&&response.ok)response.headers.append('Set-Cookie',guestCookieName+'='+rawGuest+cookieFlags+'86400');
+        return response;
+      }
       catch(error){if(!error.status)console.error(error);return json({error:error.status?error.message:'Не удалось выполнить запрос'},error.status||500);}
     }
     const asset=Object.hasOwn(assets,path)?assets[path]:null;
     if(!asset||request.method!=='GET')return new Response('Не найдено',{status:404});
-    const headers={'Content-Type':asset.mime,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
-    if(path==='/')headers['Content-Security-Policy']="default-src 'self'; img-src 'self' data:; base-uri 'self'; form-action 'self'";
+    const headers={'Content-Type':asset.mime,'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cache-Control':'no-cache, must-revalidate'};
+    if(path.startsWith('/updates/'))headers['Content-Disposition']='attachment; filename="'+path.split('/').pop()+'"';
+    if(path==='/setup-gigachat')headers['Content-Security-Policy']="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
+    if(path==='/local-ai-worker.js')headers['Content-Security-Policy']="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net blob: 'wasm-unsafe-eval'; connect-src https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; worker-src 'self' blob:; img-src blob: data:";
+    if(path==='/')headers['Content-Security-Policy']="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' data: blob:; connect-src 'self' blob:; base-uri 'self'; form-action 'self'";
     return new Response(asset.base64?Uint8Array.from(atob(asset.body),c=>c.charCodeAt(0)):asset.body,{headers});
   }
 };

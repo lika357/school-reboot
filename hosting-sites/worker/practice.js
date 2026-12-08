@@ -55,7 +55,7 @@ export const schoolItems = [
   {id:'hat',name:'Новогодняя шуба',cost:5,kind:'wardrobe'},
   {id:'scarf',name:'Уютный свитер',cost:5,kind:'wardrobe'},
   {id:'bag',name:'Лабораторный костюм',cost:10,kind:'wardrobe',pet:'ginger'},
-  {id:'sport',name:'Спортивный костюм',cost:10,kind:'wardrobe',pet:'ginger'},
+  {id:'sport',name:'Спортивный костюм',cost:10,kind:'wardrobe',pet:'gray'},
 ];
 export function skillId(value) {
   const clean=String(value||'').trim().toLowerCase().replace(/ё/g,'е');
@@ -249,6 +249,7 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
       if(!row){check(doc.homeworks.filter(allowed).length<100,400,'Хранилище наборов заполнено');row={id:pId(),class_id:scope.class_id,subject_id:subject,status:'draft',created_at:pNow()};doc.homeworks.push(row);}
       Object.assign(row,validated);
     } else if(input.action==='homework-publish'){
+      check(input.confirm===true,400,'Подтвердите проверку вопросов и правильных ответов');
       const row=doc.homeworks.find(row=>allowed(row)&&row.id===input.id&&row.status==='draft');
       check(row,404,'Черновик не найден');
       Object.assign(row,pValidateHomework(input,check));
@@ -257,7 +258,15 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
     } else check(false,400,'Неизвестное действие');
   } else {
     doc.profiles[user]=profile;
-    if(input.action==='reset') {
+    if(input.action==='restart-game') {
+      // Restart only the cosmetic game. Do not clear attempts, assigned work,
+      // homework, reward flags, or the teacher's records. Refund each owned
+      // item once; the introductory reward cannot be earned on every restart.
+      const refunded=schoolItems.filter(item=>(profile.items||[]).includes(item.id)).reduce((sum,item)=>sum+item.cost,0);
+      profile.introBonusAwarded=Boolean(profile.introBonusAwarded||profile.introDone);
+      Object.assign(profile,{items:[],equipped:null,pet:'gray',petChosen:false,introDone:false,room:'classroom'});
+      if(refunded)movePoints(refunded,'Возврат очков за игровой сброс');
+    } else if(input.action==='reset') {
       check(demoStudent,403,'Сброс доступен только тестовым ученикам');
       doc.profiles[user]=newProfile();
       doc.attempts=doc.attempts.filter(row=>row.student!==user);
@@ -333,7 +342,7 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
       const row=ownHomework().find(row=>row.id===input.id);
       check(row,404,'Домашнее задание не найдено');
       if(input.action==='homework-step'){
-        check(profile.introDone&&['lab','cases'].includes(profile.room),400,'Открой кабинет назначенных тестов');
+        check(profile.introDone&&['lab','cases','library'].includes(profile.room),400,'Открой кабинет назначенных тестов');
         check(!profile.homeworkResults?.[row.id]?.passed,409,'Домашнее задание уже зачтено');
         const drafts=profile.homeworkDrafts||={},answers=drafts[row.id]||=[];
         check(input.step===answers.length+1&&answers.length<row.questions.length&&Number.isInteger(input.answer)&&input.answer>=0&&input.answer<3,409,'Задание изменилось. Открой его заново.');
@@ -359,14 +368,13 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
       results[task.id]=result;
     } else if(input.action==='room'){
       check(profile.introDone&&['classroom','library','lab','cases'].includes(input.room),400,'Выберите кабинет');
-      check(input.room!=='library'||classroomRepairs.every(id=>profile.items.includes(id)),400,'Сначала восстановите кабинет 214');
       profile.room=input.room;
     } else if(input.action==='buy'||input.action==='equip'){
       const item=schoolItems.find(row=>row.id===input.item);
-      check(item&&(!item.pet||item.pet===profile.pet),400,'Этот образ недоступен для выбранного героя');
+      check(item&&(!item.pet||item.pet===profile.pet||input.action==='equip'&&profile.equipped===item.id),400,'Этот образ недоступен для выбранного героя');
       if(input.action==='buy'){
         check(profile.introDone,400,'Сначала познакомьтесь со школой');
-        const dependencies={books:classroomRepairs,reading:[...classroomRepairs,'books'],study:['board','desk'], 'media-desk':classroomRepairs,pc1:[...classroomRepairs,'media-desk'],pc2:[...classroomRepairs,'media-desk'],pc3:[...classroomRepairs,'media-desk']};
+        const dependencies={reading:['books'],study:['board','desk'],pc1:['media-desk'],pc2:['media-desk'],pc3:['media-desk']};
         check((dependencies[item.id]||[]).every(id=>profile.items.includes(id)),400,'Сначала завершите предыдущие улучшения');
         check(!profile.items.includes(item.id),409,'Уже приобретено');
         check(profile.balance>=item.cost,400,'Недостаточно очков знаний');
@@ -377,7 +385,7 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
       }
     } else if(input.action==='intro'){
       check(profile.petChosen,400,'Сначала выберите котика');
-      if(!profile.introDone){profile.introDone=true;movePoints(25,'Знакомство со школой');}
+      if(!profile.introDone){profile.introDone=true;if(!profile.introBonusAwarded){profile.introBonusAwarded=true;movePoints(25,'Знакомство со школой');}}
     } else if(input.action==='pet'){
       check(['gray','ginger'].includes(input.pet),400,'Выберите котика');
       profile.pet=input.pet;
@@ -421,7 +429,7 @@ export function bankHomework(input,scope,check){
     const correct=i%3,options=[...raw];options[0]=raw[correct];options[correct]=raw[0];
     questions.push({question,options,correct,explanation});
   }
-  return pValidateHomework({title:topic+' · '+bank.title,questions},check);
+  return pValidateHomework({title:topic.toLocaleLowerCase('ru-RU').includes(bank.title.toLocaleLowerCase('ru-RU'))?topic:topic+' · '+bank.title,questions},check);
 }
 export function normalizeGeneratedHomework(value,expected,check){
   const draft=pValidateHomework(value||{},check);

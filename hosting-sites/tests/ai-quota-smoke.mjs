@@ -1,10 +1,12 @@
+import {demoWorksheet} from '../worker/demo-work-bank.js';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFile} from 'node:fs/promises';
 const root=new URL('../',import.meta.url);
+const uploadFixture={student_id:5,work_type:'control',title:'Раскрытие скобок',task:demoWorksheet.task,photo:'data:image/jpeg;base64,'+(await readFile(new URL('../public/assets/demo-works/work-01.jpg',import.meta.url))).toString('base64')};
 const db=new DatabaseSync(':memory:');
 db.exec(await readFile(new URL('drizzle/0000_journals.sql',root),'utf8'));
-const env={DB:{prepare(sql){const stmt=db.prepare(sql);return {bind(...args){return {first:async()=>stmt.get(...args),run:async()=>({meta:{changes:Number(stmt.run(...args).changes)}})};}}}},GIGACHAT_AUTH_KEY:'FAKE_KEY_FOR_TESTS',GIGACHAT_DAILY_LIMIT:'3',GIGACHAT_VISITOR_LIMIT:'2'};
+const env={DB:{prepare(sql){const stmt=db.prepare(sql);return {bind(...args){return {first:async()=>stmt.get(...args),run:async()=>({meta:{changes:Number(stmt.run(...args).changes)}})};}}}},GIGACHAT_ENABLED:'true',GIGACHAT_AUTH_KEY:'FAKE_KEY_FOR_TESTS',GIGACHAT_DAILY_LIMIT:'3',GIGACHAT_VISITOR_LIMIT:'2'};
 const worker=(await import(new URL('dist/server/index.js',root))).default;
 let actual=0;
 const original=globalThis.fetch;
@@ -33,7 +35,7 @@ try{
  await a.status(429);assert.equal(actual,2);
  await b.status();assert.equal(actual,3);
  await c.status(429);assert.equal(actual,3);
- const w=await a.req('works?scope='+a.scope,{example:true,student_id:5},201);
+ const w=await a.req('works?scope='+a.scope,uploadFixture,201);
  await a.req('works/'+w.id+'/analyze?scope='+a.scope,{});
  assert.equal(actual,3);
  delete env.GIGACHAT_AUTH_KEY;
