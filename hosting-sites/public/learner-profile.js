@@ -7,6 +7,6 @@ export function learnerProfileMarkup(data,html){
 export function teacherClassCards(roles,active,html){
  return `<nav class="learner-class-cards" aria-label="Выбор класса и предмета">${roles.filter(r=>r.role==='teacher').map(r=>`<button type="button" class="secondary" data-profile-scope="${r.id}" aria-pressed="${r.id===active}"><strong>${html(r.class_name)}</strong><small>${html(r.subject_name)} · ${r.id===active?'Открыт':'Посмотреть'}</small></button>`).join('')}</nav>`;
 }
-export function learnerRoster(groups,html){
- return groups.map(g=>`<details class="panel learner-group"><summary><strong>${html(g.scope.class_name)} · ${html(g.scope.subject_name)}</strong><small>${g.accounts.length} учеников</small></summary>${g.accounts.map(p=>`<button type="button" class="secondary learner-pupil" data-pupil-profile="${p.id}" data-pupil-scope="${g.scope.id}">${html(p.name)} <span>Карта знаний →</span></button>`).join('')}</details>`).join('');
+export function learnerRoster(groups,html,active){
+ return groups.map(g=>`<details class="panel learner-group"><summary><strong>${html(g.scope.class_name)} · ${html(g.scope.subject_name)}</strong><small>${g.accounts.length} учеников</small></summary><button type="button" class="secondary" data-teacher-scope="${g.scope.id}" ${g.scope.id===active?'disabled':''}>${g.scope.id===active?'Текущий класс':'Выбрать рабочим классом'}</button>${g.accounts.map(p=>`<button type="button" class="secondary learner-pupil" data-pupil-profile="${p.id}" data-pupil-scope="${g.scope.id}">${html(p.name)} <span>Карта знаний →</span></button>`).join('')}</details>`).join('');
 }

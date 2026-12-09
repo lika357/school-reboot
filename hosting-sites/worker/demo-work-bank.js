@@ -279,3 +279,77 @@ export const demoWorkEntries = [
     "value": 3
   }
 ];
+
+// V65: exact fictional images, not AI-generated feedback at runtime.
+export const linearWorksheet = {task:"1. Реши уравнение: x + 7 = 12.\n2. Реши уравнение: 3x + 4 = 19.\n3. Реши уравнение: 2(x − 3) = 10.\n4. Реши уравнение: −(x − 4) = 9.",criteria:"Каждое полностью верное решение — 1 балл. 4 балла — 5; 3 — 4; 2 — 3; 0–1 — 2. Учитывать эквивалентные преобразования. Правильные корни: №1 x=5; №2 x=5; №3 x=8; №4 x=−5."};
+export const linearEntries = [
+  {
+    "id": "linear_no_errors",
+    "value": 5,
+    "findings": []
+  },
+  {
+    "id": "linear_one_error",
+    "value": 4,
+    "findings": [
+      {
+        "task": "3",
+        "skill": "Решение линейного уравнения",
+        "skill_id": "linear",
+        "comment": "Умножь на 2 оба слагаемых: 2(x − 3) = 2x − 6. Тогда 2x = 16, x = 8.",
+        "kind": "error",
+        "box": [
+          0.17,
+          0.6,
+          0.28,
+          0.05
+        ]
+      }
+    ]
+  },
+  {
+    "id": "linear_many_errors",
+    "value": 2,
+    "findings": [
+      {
+        "task": "1",
+        "skill": "Знаки при переносе",
+        "skill_id": "transfer",
+        "comment": "Вычти 7 из обеих частей: x = 12 − 7 = 5, а не 19.",
+        "kind": "error",
+        "box": [
+          0.17,
+          0.206,
+          0.24,
+          0.048
+        ]
+      },
+      {
+        "task": "2",
+        "skill": "Решение линейного уравнения",
+        "skill_id": "linear",
+        "comment": "Раздели обе части 3x = 15 на 3: x = 5.",
+        "kind": "error",
+        "box": [
+          0.17,
+          0.49,
+          0.18,
+          0.04
+        ]
+      },
+      {
+        "task": "4",
+        "skill": "Минус перед скобками",
+        "skill_id": "minus",
+        "comment": "Минус меняет оба знака: −(x − 4) = −x + 4. Тогда −x = 5, x = −5.",
+        "kind": "error",
+        "box": [
+          0.17,
+          0.804,
+          0.25,
+          0.04
+        ]
+      }
+    ]
+  }
+];

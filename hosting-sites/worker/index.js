@@ -352,7 +352,7 @@ async function api(request, env, userId, guest=false, demoRoom=null) {
       await save(env.DB,userId,record);
       return item.id;
     };
-    const result = await workEndpoint({path,method,input,scope,user:person.id,works,students,assessments,practiceAssignments:data.practice?.assigned||[],saveAssessment,save:saveWork,env,demo:true,aiEnabled:aiEnabled(env),catalogAssets:assets,check:valid,reserveAI:()=>reserveAiOperation(env,userId,request)});
+    const result = await workEndpoint({path,method,input,scope,user:person.id,works,students,assessments,practiceAssignments:data.practice?.assigned||[],saveAssessment,save:saveWork,env,demo:true,aiEnabled:aiEnabled(env),catalogAssets:assets,linearSubjectId:data.subjects.find(s=>s.name==='Алгебра')?.id,check:valid,reserveAI:()=>reserveAiOperation(env,userId,request)});
     return json(result.data,result.status||200);
   }
   if(path==='/api/case-generate'&&method==='POST'){

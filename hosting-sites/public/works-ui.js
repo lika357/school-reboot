@@ -2,7 +2,7 @@ import { currentSchoolDate } from './gradebook-ui.js';
 
 const linearDemoTask="1. Реши уравнение: x + 7 = 12.\n2. Реши уравнение: 3x + 4 = 19.\n3. Реши уравнение: 2(x − 3) = 10.\n4. Реши уравнение: −(x − 4) = 9.";
 const linearDemoCriteria="Каждое полностью верное решение — 1 балл. 4 балла — 5; 3 — 4; 2 — 3; 0–1 — 2. Учитывать эквивалентные преобразования. Правильные корни: №1 x=5; №2 x=5; №3 x=8; №4 x=−5.";
-const isLinearDemo=a=>a?.task?.trim()===linearDemoTask;
+const isLinearDemo=a=>a?.linear_bank===true;
 const safeText=str=>String(str??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const reviewSkills=[['minus','Минус перед скобками'],['transfer','Знаки при переносе'],['like','Приведение подобных слагаемых'],['linear','Решение линейного уравнения']];
 const states = {submitted:'На проверке',draft:'Черновик проверки',published:'Проверено',returned:'На доработке'};
@@ -47,7 +47,7 @@ export function updateSharedWorkForm(form,assessment,subjects,html){
   if(student?.selectedOptions[0]?.disabled)student.value='';
   if(submit&&form.querySelector('[data-shared-assessment]')?.required)submit.disabled=!assessment||Boolean(assessment.submitted_count);
   const reason=form.querySelector('[data-shared-preview]');if(reason&&assessment?.submission_status==='returned')reason.insertAdjacentHTML('beforeend','<small>Работа возвращена. Можно отправить исправление.</small>');
-  const samples=form.querySelector('[data-linear-examples]');if(samples){const subject=subjects.find(s=>s.id===assessment?.subject_id)?.name;samples.hidden=!(assessment&&subject==='Алгебра'&&isLinearDemo(assessment));samples.querySelector('select').disabled=samples.hidden;if(samples.hidden){samples.querySelector('select').value='';form.querySelector('[name=photo_file]').required=true;}}
+  const samples=form.querySelector('[data-linear-examples]');if(samples){samples.hidden=assessment?!isLinearDemo(assessment):samples.dataset.standalone!=='true';const select=samples.querySelector('select');select.disabled=samples.hidden;select.value='';const preview=samples.querySelector('img');if(preview){preview.hidden=true;preview.removeAttribute('src');}form.querySelector('[name=photo_file]').required=true;}
 }
 function sharedCard(a,subjects,html,students=[]){
  const pending=a.submitted_count-a.published_count;
@@ -81,7 +81,7 @@ export function worksPanel(state, scope, subjects, html, roles=[scope]) {
       <label>${teacher?'Карточка работы':'Какая это работа?'}<select name="assessment_id" data-shared-assessment ${teacher?'':'required'}>${assessmentOptions(state.data,teacher,subjects,html,shared?.id)}</select></label>
       <div data-shared-preview>${sharedPreview(shared,html,subjects)}</div>
       ${teacher?`<label>Ученик${field('student_id',students,html)}</label><fieldset class="work-manual" data-work-manual ${shared?'hidden disabled':''}><label>Тип работы<select name="work_type"><option value="control">Контрольная</option><option value="homework">Домашняя работа</option></select></label><label>Название<input name="title" maxlength="100" placeholder="Например, раскрытие скобок" required></label>${taskFields(null,false)}</fieldset>`:''}
-      <fieldset data-linear-examples ${shared&&subjects.find(s=>s.id===shared.subject_id)?.name==='Алгебра'&&isLinearDemo(shared)?'':'hidden'}><legend>Учебные образцы</legend><label>Готовое фото<select name="linear_example"><option value="">Загрузить своё фото</option><option value="linear_no_errors">Образец 1 · без ошибок</option><option value="linear_one_error">Образец 2 · одна ошибка</option><option value="linear_many_errors">Образец 3 · несколько ошибок</option></select></label><small>Вымышленные работы; используются только с соответствующими условиями.</small></fieldset><label class="photo-upload">Файл решения<input name="photo_file" type="file" accept="image/jpeg,image/png,image/webp" required><small>Одна страница · JPG, PNG или WebP · до 15 МБ. Без имён и личных данных.</small></label>
+      <fieldset data-linear-examples data-standalone="${teacher&&scope.subject_name==='Алгебра'}" ${shared?isLinearDemo(shared)?'':'hidden':teacher&&scope.subject_name==='Алгебра'?'':'hidden'}><legend>Банк готовых работ · без GigaChat</legend><label>Готовое фото<select name="linear_example" data-task="${safeText(linearDemoTask)}"><option value="">Загрузить своё фото</option><option value="linear_no_errors">Образец 1 · без ошибок</option><option value="linear_one_error">Образец 2 · одна ошибка</option><option value="linear_many_errors">Образец 3 · несколько ошибок</option></select></label><small>Вымышленные работы. Проверка по заранее подготовленному ключу; не расходует запросы ИИ.</small><img data-linear-preview hidden alt="Предпросмотр образца" style="max-width:180px;width:100%;height:auto;border-radius:8px"></fieldset><label class="photo-upload">Файл решения<input name="photo_file" type="file" accept="image/jpeg,image/png,image/webp" required><small>Одна страница · JPG, PNG или WebP · до 15 МБ. Без имён и личных данных.</small></label>
       <button data-submit-work ${!teacher&&!shared?'disabled':''}>${teacher?'Загрузить работу':'Отправить учителю'}</button><p class="feedback" aria-live="polite"></p>
     </form>
     ${!teacher&&!assessments.some(a=>!a.closed_at&&!a.submitted_count)?'<p class="muted">Нет новых работ для сдачи. Учитель создаст карточку, и она появится в списке.</p>':''}
@@ -95,14 +95,14 @@ export function worksPanel(state, scope, subjects, html, roles=[scope]) {
     const qtabs=[['submitted','Новые'],['draft','Черновики'],['returned','На доработке'],['published','Проверенные']];
     const qcard=assessments.find(a=>String(a.id)===String(state.queueAssessment));
     const queuePanel=`<section class="panel works-queue teacher-queue"><div class="teacher-section-heading"><div><p class="pupil-kicker">ПРОВЕРКА РЕШЕНИЙ</p><h2>${qcard?html(qcard.title):'Работы учеников'}</h2></div><button class="secondary" data-work-refresh>Обновить</button></div>${qcard?'<button class="secondary" data-queue-clear>← Все карточки</button>':''}<div class="teacher-segments" aria-label="Статус проверки">${qtabs.map(([id,label])=>`<button class="${queue===id?'active':'secondary'}" data-work-queue="${id}" aria-pressed="${queue===id}">${label} <b>${works.filter(w=>w.status===id&&(!qcard||w.assessment_id===qcard.id)).length}</b></button>`).join('')}</div><div class="works-list" data-works-live>${workListMarkup(state.data,true,subjects,html,queue,qcard?.id||null)}</div></section>`;
-    return `<div class="teacher-work-space">${nav}${view==='create'?create:view==='upload'?upload:view==='queue'?queuePanel:cards}</div>`;
+    return `<div class="teacher-work-space"><section class="panel"><strong>${mode==='gigachat'?'GigaChat настроен':'Демонстрационный режим · без GigaChat'}</strong><p class="muted">Банк готовых работ работает независимо от подключения. ${mode==='gigachat'?'Свои фото проверяются через GigaChat только после вашего подтверждения.':'Свои фото можно проверить вручную.'}</p>${mode==='gigachat'?'<button type="button" class="secondary" data-ai-status-check>Проверить подключение GigaChat</button><p class="feedback" data-ai-status aria-live="polite"></p>':''}</section>${nav}${view==='create'?create:view==='upload'?upload:view==='queue'?queuePanel:cards}</div>`;
   }
 
   const row=state.work;
   const editable=teacher && ['submitted','draft'].includes(row.status);
   const index=Math.max(0,Math.min(state.index,row.findings.length-1));
   const active=row.findings[index];
-  const photo=row.catalog_id?'/assets/demo-works/'+encodeURIComponent(row.catalog_id)+'.jpg':row.example?'/assets/notebook-demo.svg':row.photo?'data:image/jpeg;base64,'+row.photo:'';
+  const photo=row.catalog_id?'/assets/'+(row.catalog_id.startsWith('linear_')?'linear-demo':'demo-works')+'/'+encodeURIComponent(row.catalog_id)+'.jpg':row.example?'/assets/notebook-demo.svg':row.photo?'data:image/jpeg;base64,'+row.photo:'';
   const date=new Intl.DateTimeFormat('ru-RU',{dateStyle:'medium',timeZone:'Europe/Moscow'}).format(new Date(row.created_at||currentSchoolDate()));
   return `<section class="panel review-shell">
     <div class="work-toolbar"><button type="button" class="secondary" data-work-back>← Работы</button><strong>${html(row.title)} · ${typeLabel(row)}</strong><span class="work-status ${row.status}">${teacher&&row.status==='draft'?'Черновик':states[row.status]}</span></div>
@@ -127,12 +127,12 @@ export function worksPanel(state, scope, subjects, html, roles=[scope]) {
         <div class="finding-actions"><button type="button" class="secondary" data-work-mark>${state.marking?'Отменить выделение':'Выделить на фото'}</button>
         ${active.box?'<button type="button" class="secondary" data-work-clear>Убрать рамку</button>':''}
         <button type="button" class="secondary" data-work-remove>Удалить замечание</button></div>`:`<p>${html(active.comment)}</p>${!teacher&&row.status==='published'&&active.kind==='error'&&active.skill_id?`<button type="button" class="mock-primary" data-work-skill="${html(active.skill_id)}" data-source-work="${html(row.id)}">Работа над этой ошибкой</button>`: ''}`}</div>`
-        :row.model==='gigachat'?'<div class="catalog-review-note"><strong>GigaChat завершил анализ, но не нашёл замечаний.</strong><small>Это не гарантирует, что ошибок нет. Сверьте каждое решение с условиями, повторите анализ или добавьте замечание вручную.</small></div>':'<p class="muted">Замечаний пока нет.</p>'}
+        :row.model==='catalog'?'<p class="muted">По ключу ошибок нет. Подтвердите отметку после сверки.</p>':row.model==='gigachat'?'<div class="catalog-review-note"><strong>GigaChat завершил анализ, но не нашёл замечаний.</strong><small>Это не гарантирует, что ошибок нет. Сверьте каждое решение с условиями, повторите анализ или добавьте замечание вручную.</small></div>':'<p class="muted">Замечаний пока нет.</p>'}
       ${state.marking?'<p class="mark-hint" role="status">Зажмите мышь или приложите палец к одному углу ошибки и протяните рамку до противоположного угла.</p>':''}
       ${row.status==='returned'?`<div class="return-notice"><strong>На доработке</strong><p>${html(row.return_reason||'Исправьте решение')}</p>${!teacher?`<button type="button" data-assessment-pick="${row.assessment_id}">Загрузить исправление</button>`:''}</div>`:''}
       ${editable?`<div class="finding-actions review-primary-actions">
         ${row.assessment_id?'<button type="button" class="secondary" data-return-work>Вернуть на доработку</button>':''}
-        ${row.key_available?'<button type="button" data-work-analyze>Сверить по ключу</button>':mode==='gigachat'&&!row.example?'<button type="button" data-work-analyze>Разобрать с GigaChat</button>':''}
+        ${row.key_available?'<button type="button" data-work-analyze>Сверить по ключу</button>':mode==='gigachat'&&!row.example?'<button type="button" data-work-analyze>Разобрать с GigaChat</button>':'<small class="muted">GigaChat отключён. Свои фотографии можно проверить вручную.</small>'}
         <button type="button" class="secondary" data-work-add ${row.findings.length>=12?'disabled':''}>Добавить замечание</button>
         </div>
       <p class="feedback review-live-status" data-work-status role="status" aria-live="polite"></p>

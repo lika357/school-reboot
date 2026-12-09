@@ -1,9 +1,9 @@
 import {attachHeroVoice,stopHeroVoice} from './hero-voice.js';
 import {gameSchool} from './game-school.js?v=64';
 import {practicePanel,practiceStatus,practiceAssignments,practiceHomework} from './practice-ui.js?v=64';
-import { worksPanel, encodeNotebook, updateSharedWorkForm, workListMarkup, assessmentOptions, assessmentCards, teacherDestinations, destinationSubjects } from './works-ui.js?v=64';
+import { worksPanel, encodeNotebook, updateSharedWorkForm, workListMarkup, assessmentOptions, assessmentCards, teacherDestinations, destinationSubjects } from './works-ui.js?v=65';
 import { gradebookPanel, periodSelect } from './gradebook-ui.js';
-import { learnerProfileMarkup, teacherClassCards, learnerRoster } from './learner-profile.js';
+import { learnerProfileMarkup, teacherClassCards, learnerRoster } from './learner-profile.js?v=65';
 let learnerGroups=[],learnerCurrent=null;
 import {todayPanel,practiceHub,errorsPanel,journalSubnav,pupilPortrait,pupilBalance} from './student-ui.js?v=64';
 
@@ -313,7 +313,7 @@ function showDashboard() {
   const manage = director || scope.role === 'deputy';
   const student = scope.role === 'student';
   const gradeTab = student?'Мои оценки':manage?'Оценки по школе':scope.role==='homeroom'?'Оценки класса':'Журнал оценок';
-  const tabs = student ? {grades:gradeTab,classes:'Мой класс',profile:'Мои навыки'} : {grades:gradeTab,classes:'Классы',subjects:'Предметы',accounts:manage?'Аккаунты':'Ученики'};
+  const tabs = student ? {grades:gradeTab,classes:'Мой класс',profile:'Мои навыки'} : scope.role==='teacher'?{grades:gradeTab,accounts:'Классы и ученики',subjects:'Предметы'}:{grades:gradeTab,classes:'Классы',subjects:'Предметы',accounts:manage?'Аккаунты':'Ученики'};
   if (['teacher','student'].includes(scope.role)) tabs.works = student?'Мои работы':'Проверка работ';
   const sections = {today:'Сегодня',...tabs,...(student?{practice:'Практика',school:'Игра'}:scope.role==='teacher'?{tests:'Создать тест',diagnosis:'Разбор класса'}:{})};
   Object.assign(tabs,sections);
@@ -384,10 +384,7 @@ function showDashboard() {
     else if(lab.mode==='algebra')content=overview+practicePanel(current,practice.data,practice.answers,html,practice);
     else content=overview;
   }
-  if (current === 'classes'&&scope.role==='teacher') {
-    const own=roles.filter(r=>r.role==='teacher'), groupIds=[...new Set(own.map(r=>r.class_id))];
-    content=box('Мои классы','Выберите класс и предмет, который вы ведёте.',`<div class="teacher-card-grid">${groupIds.map(id=>{const list=own.filter(r=>r.class_id===id);return `<article class="teacher-assessment"><h3>${html(list[0].class_name)}</h3><div class="teacher-subject-links">${list.map(r=>`<button class="${r.id===scope.id?'active':'secondary'}" data-teacher-scope="${r.id}">${html(r.subject_name)}${r.id===scope.id?' · Выбран':''}</button>`).join('')}</div></article>`;}).join('')}</div>`)+box('Ученики · '+html(scope.class_name),'Состав выбранного класса',`<div class="scroll"><table><thead><tr><th>Имя</th><th>Логин</th></tr></thead><tbody>${accounts.map(p=>`<tr><td>${html(p.name)}</td><td>${html(p.login)}</td></tr>`).join('')}</tbody></table></div>`)+addStudentForm();
-  } else if (current === 'classes') {
+  if (current === 'classes') {
     content = box(student?'Мой класс':'Классы школы',html(scope.subject_name ? 'Предмет: '+scope.subject_name : account.school),
       `<div class="class-grid">${classes.map((group) => {
         const count = accounts.filter((person) => person.assignments.some((role) => role.role==='student' && role.class_id===group.id)).length;
@@ -412,7 +409,7 @@ function showDashboard() {
   if(scope.role==='teacher'&&['grades','diagnosis','works','tests'].includes(current))content=teacherClassCards(roles,scope.id,html)+content;
   if(student&&current==='profile')content=learnerProfileMarkup(learnerCurrent,html);
   if (current === 'accounts') {
-    content = scope.role==='teacher'?(learnerCurrent?'<button type="button" class="secondary" data-close-pupil>← Все ученики</button>'+learnerProfileMarkup(learnerCurrent,html):learnerRoster(learnerGroups,html)):accountsPanel;
+    content = scope.role==='teacher'?(learnerCurrent?'<button type="button" class="secondary" data-close-pupil>← Все ученики</button>'+learnerProfileMarkup(learnerCurrent,html):box('Классы и ученики','Откройте класс, выберите ученика или переключите рабочий класс.',learnerRoster(learnerGroups,html,scope.id))):accountsPanel;
     if(canAddStudent)content+=addStudentForm();
     if (director) content += `<div class="forms">${form('Пригласить в школу',state.config.smtp?'Получатель задаст пароль по ссылке из письма.':'Ссылка появится после создания приглашения. Письмо не отправляется.', 'invitations',
       '<label>Имя<input name="name" required></label><label>Электронная почта<input name="email" type="email" required></label>'+roleFields(),'Создать приглашение')}
@@ -497,6 +494,7 @@ async function loadDashboard() {
   const role = state.user.roles.find((value) => value.id === state.scope) || state.user.roles[0];
   if(state.scope!==role.id){practice.manualDraft=null;practice.recommendation=null;}
   state.scope = role.id;
+  if(role.role==='teacher'&&state.page==='classes')state.page='accounts';
   state.data = await api('overview?scope='+state.scope);
   learnerCurrent=null;
   if(role.role==='teacher'&&state.page==='accounts')learnerGroups=await Promise.all(state.user.roles.filter(r=>r.role==='teacher').map(r=>api('overview?scope='+r.id)));
@@ -563,8 +561,8 @@ root.addEventListener('change',async (event) => {
     return;
   }
   if(el.matches('[data-destination-scope]')){const primary=state.user.roles.find(r=>r.id===Number(el.value));const extra=el.form.querySelector('[data-multi-targets]');const sample=el.form.querySelector('[data-linear-fill]');if(sample)sample.hidden=primary?.subject_name!=='Алгебра';if(extra&&primary)extra.innerHTML='<p class="muted">Дополнительно отправить:</p>'+state.user.roles.filter(r=>r.role==='teacher'&&r.subject_id===primary.subject_id&&r.class_id!==primary.class_id).map(r=>`<label class="work-confirm"><input type="checkbox" name="extra_scope" value="${r.id}">${html(r.class_name)} · ${html(r.subject_name)}</label>`).join('');return;}
-  if(el.name==='linear_example'){const file=el.form.querySelector('[name=photo_file]');file.required=!el.value;if(el.value)file.value='';return;}
-  if(el.name==='photo_file'&&el.files?.length){const sample=el.form.querySelector('[name=linear_example]');if(sample)sample.value='';el.required=true;return;}
+  if(el.name==='linear_example'){const form=el.form,file=form.querySelector('[name=photo_file]');file.required=!el.value;if(el.value){file.value='';if(!form.elements.assessment_id.value&&form.elements.title){form.elements.title.value='Линейные уравнения';form.elements.task.value=el.dataset.task;form.elements.task_photo_file.value='';}}const preview=form.querySelector('[data-linear-preview]');if(preview){preview.hidden=!el.value;if(el.value)preview.src='/assets/linear-demo/'+el.value+'.jpg';else preview.removeAttribute('src');}return;}
+  if(el.name==='photo_file'&&el.files?.length){const sample=el.form.querySelector('[name=linear_example]');if(sample){sample.value='';sample.dispatchEvent(new Event('change',{bubbles:true}));}el.required=true;return;}
   if(el.matches('[data-shared-assessment]')){
     review.assessmentId=el.value?Number(el.value):null;
     const assessment=review.data?.assessments?.find(a=>a.id===review.assessmentId);
@@ -1030,8 +1028,7 @@ root.addEventListener('submit',async (event) => {
       {
         const hasTaskPhoto = Boolean(data.task_photo_file?.size);
         if (data.work_type!=='homework' && !data.assessment_id && !String(data.task||'').trim() && !hasTaskPhoto) throw new Error('Введите условия заданий или прикрепите их фото.');
-        if(['linear_no_errors','linear_one_error','linear_many_errors'].includes(data.linear_example)){const response=await fetch('/assets/linear-demo/'+data.linear_example+'.jpg');if(!response.ok)throw Error('Образец недоступен');const blob=await response.blob();input.photo=await encodeNotebook(new File([blob],'sample.jpg',{type:'image/jpeg'}));}else input.photo=await encodeNotebook(data.photo_file);
-        delete input.linear_example;
+        if(data.linear_example){delete input.photo;}else {delete input.linear_example;input.photo=await encodeNotebook(data.photo_file);}
         if (hasTaskPhoto) input.task_photo=await encodeNotebook(data.task_photo_file);
       }
       delete input.photo_file;
@@ -1130,7 +1127,7 @@ async function reviewClick(button,event) {
     const scope=state.scope;
     try {
       await api(workUrl('works/'+id+'/analyze'),{confirmPrivacy:true});
-      if (state.scope===scope && review.work?.id===id){await openWork(id);const feedback=root.querySelector('[data-work-status]');if(feedback)feedback.textContent=review.work.findings.length?'Проверка завершена · замечаний: '+review.work.findings.length+'. Проверьте их перед публикацией.':'Проверка завершена. Замечаний нет в ответе ИИ; необходима сверка учителем.';}
+      if (state.scope===scope && review.work?.id===id){await openWork(id);const feedback=root.querySelector('[data-work-status]');if(feedback)feedback.textContent=review.work.model==='catalog'?'Сверка с ключом завершена · замечаний: '+review.work.findings.length+'. Подтвердите результат.':review.work.findings.length?'Проверка завершена · замечаний: '+review.work.findings.length+'. Проверьте их перед публикацией.':'Проверка завершена. Замечаний нет в ответе ИИ; необходима сверка учителем.';}
     } catch (error) {status.textContent=error.message;} finally {controls.forEach(b=>b.disabled=false);button.textContent=originalLabel;}
     return;
   }

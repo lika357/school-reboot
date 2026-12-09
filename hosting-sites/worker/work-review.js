@@ -1,6 +1,6 @@
 import { gigachatReview } from './gigachat.js';
 import { skillId } from './practice.js';
-import {demoWorksheet,demoWorkEntries} from './demo-work-bank.js';
+import {demoWorksheet,demoWorkEntries,linearWorksheet,linearEntries} from './demo-work-bank.js';
 export const workRoles = ['teacher', 'student'];
 export const photoLimit = 350_000;
 export const assessmentType = a => a?.work_type==='homework'?'homework':'control';
@@ -155,7 +155,7 @@ export function demoReview() {
     box:[.13,.36,.61,.16]}];
 }
 
-export async function workEndpoint({path,method,input,scope,user,works,students,assessments=[],practiceAssignments=[],saveAssessment,save,env,demo,aiEnabled=Boolean(env.GIGACHAT_AUTH_KEY?.trim()),catalogAssets={},check,reserveAI}) {
+export async function workEndpoint({path,method,input,scope,user,works,students,assessments=[],practiceAssignments=[],saveAssessment,save,env,demo,aiEnabled=Boolean(env.GIGACHAT_AUTH_KEY?.trim()),catalogAssets={},linearSubjectId=null,check,reserveAI}) {
   check(workRoles.includes(scope.role),403,'Роль не открывает этот раздел');
   const mode = aiEnabled ? 'gigachat' : 'local';
   const visible = works.filter(row=>workAccess(row,scope,user));
@@ -164,9 +164,11 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
   // paired with the original worksheet. Legacy records can still be displayed.
   const keyEntry=demoWorkEntries.find(e=>e.id==='work-01');
   const catalogEnabled=Boolean(demo&&(scope.role==='teacher'?scope.subject_name==='Алгебра':shared.some(a=>assessmentType(a)==='homework'&&a.task===demoWorksheet.task)));
-  const catalogUrl=id=>'/assets/demo-works/'+id+'.jpg';
+  const catalogUrl=id=>'/assets/'+(linearEntries.some(e=>e.id===id)?'linear-demo':'demo-works')+'/'+id+'.jpg';
+  const linearMatch=a=>Boolean(demo&&a&&a.subject_id===linearSubjectId&&a.task===linearWorksheet.task&&!a.task_photo&&(!a.criteria||a.criteria===linearWorksheet.criteria));
   const assessmentFor = work => shared.find(row=>row.id===work.assessment_id);
-  const keyAvailable=work=>Boolean(keyEntry&&work.catalog_id===keyEntry.id&&work.task===demoWorksheet.task&&!work.task_photo&&(!work.criteria||work.criteria===demoWorksheet.criteria));
+  const keyFor=work=>linearMatch(work)?linearEntries.find(e=>e.id===work.catalog_id&&catalogAssets[catalogUrl(e.id)]?.body):keyEntry&&work.catalog_id===keyEntry.id&&work.task===demoWorksheet.task&&!work.task_photo&&(!work.criteria||work.criteria===demoWorksheet.criteria)?keyEntry:null;
+  const keyAvailable=work=>Boolean(keyFor(work));
   const expanded = work => {
     const a=assessmentFor(work), typed={...work,work_type:workType(work)};
     const full=a?{...typed,task:a.task,task_photo:a.task_photo,...(scope.role==='teacher'?{criteria:a.criteria}: {})}:typed;
@@ -175,7 +177,7 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
   const sharedViews = shared.map(a=>{
     const submissions=visible.filter(w=>w.assessment_id===a.id);
     const {criteria,...publicAssessment}=a;
-    return {...(scope.role==='teacher'?a:publicAssessment),work_type:assessmentType(a),has_conditions:Boolean(a.task||a.task_photo),submitted_count:submissions.filter(w=>w.status!=='returned').length,submission_status:scope.role==='teacher'?submissions.map(w=>({student_id:w.student_id,status:w.status})):submissions[0]?.status||null,published_count:submissions.filter(w=>w.status==='published').length,
+    return {...(scope.role==='teacher'?a:publicAssessment),work_type:assessmentType(a),linear_bank:linearMatch(a),has_conditions:Boolean(a.task||a.task_photo),submitted_count:submissions.filter(w=>w.status!=='returned').length,submission_status:scope.role==='teacher'?submissions.map(w=>({student_id:w.student_id,status:w.status})):submissions[0]?.status||null,published_count:submissions.filter(w=>w.status==='published').length,
       returned_count:submissions.filter(w=>w.status==='returned').length,student_count:scope.role==='teacher'?students.length:1};
   }).reverse();
   if (method === 'GET') {
@@ -226,9 +228,17 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
     const student = scope.role === 'teacher' ? Number(input.student_id) : user;
     const subject = assessment?.subject_id || (scope.role === 'teacher' ? scope.subject_id : Number(input.subject_id));
     const rawPhoto=workPhoto(input.photo);
-    const entry=catalogEnabled&&rawPhoto&&keyEntry&&
+    const legacyEntry=catalogEnabled&&rawPhoto&&keyEntry&&
       (assessment?assessment.task===demoWorksheet.task&&!assessment.task_photo&&(!assessment.criteria||assessment.criteria===demoWorksheet.criteria):workText(input.task,1200)===demoWorksheet.task&&!input.task_photo)&&
       catalogAssets[catalogUrl(keyEntry.id)]?.body===rawPhoto ? keyEntry:null;
+    let selectedEntry=null;
+    if(input.linear_example){
+      check(typeof input.linear_example==='string'&&!input.photo&&!input.task_photo,400,'Выберите либо образец, либо собственное фото');
+      selectedEntry=linearEntries.find(e=>e.id===input.linear_example);
+      check(selectedEntry&&catalogAssets[catalogUrl(selectedEntry.id)]?.body,400,'Образец не найден');
+      check(linearMatch(assessment||{subject_id:subject,task:workText(input.task,1200),criteria:input.criteria,task_photo:null}),400,'Образец подходит только к готовому набору линейных уравнений');
+    }
+    const entry=selectedEntry||legacyEntry;
     const title = assessment?.title || workText(input.title,100);
     const task = assessment?assessment.task:workText(input.task,1200);
     const photo = entry?null:rawPhoto;
@@ -238,11 +248,11 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
     check(subject,400,'Выберите предмет');
     check(title && (work_type==='homework'||task||taskPhoto),400,'Укажите название работы и введите условия текстом или приложите фото');
     check(entry || photo,400,'Прикрепите читаемое фото страницы');
-    const previous=assessment?works.find(w=>w.assessment_id===assessment.id&&w.student_id===student):null;
+    const previous=assessment?works.find(w=>w.assessment_id===assessment.id&&w.student_id===student):selectedEntry?works.find(w=>!w.assessment_id&&w.student_id===student&&w.class_id===scope.class_id&&w.subject_id===subject&&w.title===title&&w.task===task&&w.catalog_id===selectedEntry.id):null;
     check(!previous||previous.status==='returned',409,'Работа этого ученика уже загружена. Откройте её в списке.');
     const row = {student_id:student,subject_id:subject,class_id:scope.class_id,title,task:assessment?'':task,photo,task_photo:assessment?null:taskPhoto,assessment_id:assessment?.id||null,
       work_type,source_role:scope.role,example:false,catalog_id:entry?.id||null,status:'submitted',findings:[],model:null,value:null,created_at:new Date().toISOString()};
-    if (entry) Object.assign(row,{status:'draft',findings:structuredClone(entry.findings),model:'catalog',suggested_value:entry.value});
+    if (legacyEntry) Object.assign(row,{status:'draft',findings:structuredClone(entry.findings),model:'catalog',suggested_value:entry.value});
     if(previous){row.id=previous.id;row.versions=[...(previous.versions||[]),{photo:previous.photo,catalog_id:previous.catalog_id,created_at:previous.created_at,return_reason:previous.return_reason}];}
     return {status:201,data:{id:await save(row,previous||undefined)}};
   }
@@ -262,13 +272,13 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
   check(!linked||linked.task||linked.task_photo,400,'Сначала добавьте условия в карточку общей работы');
   if (match[2]==='analyze') {
     const full=expanded(row);
-    const entry=keyAvailable(full)?keyEntry:null;
+    const entry=keyFor(full);
     if(entry){
       await save({...row,status:'draft',findings:structuredClone(entry.findings),model:'catalog',suggested_value:entry.value,grade_advice:null,review_checks:[]},row);
       return {data:{id:row.id}};
     }
     // The seeded fictional worksheets retain an asset reference rather than storing JPEG bytes in D1.
-    const referenced=demo&&demoWorkEntries.some(e=>e.id===row.catalog_id)?catalogAssets[catalogUrl(row.catalog_id)]:null;
+    const referenced=demo&&[...demoWorkEntries,...linearEntries].some(e=>e.id===row.catalog_id)?catalogAssets[catalogUrl(row.catalog_id)]:null;
     const image=full.photo||(referenced?.mime==='image/jpeg'&&referenced.base64?referenced.body:null);
     check(!row.example&&mode==='gigachat'&&image,503,'GigaChat недоступен. Проверьте соединение или разберите работу вручную.');
     check(input.confirmPrivacy===true,400,'Подтвердите, что фото и условие не содержат личных данных перед отправкой в GigaChat');
