@@ -64,7 +64,8 @@ for(const key of mascotKeys){
  const reshaped=a.g.getObjectByName('ImportedMesh').geometry;
  const changed=reshaped.attributes.position;
  const repaired=['ginger','ginger-hat','ginger-glasses'].includes(key);
- for(let i=0;i<position.count;i++){assert.ok(Math.abs(changed.getX(i)-position.getX(i))<1e-6&&Math.abs(changed.getY(i)-position.getY(i))<1e-6,'front proportions preserved');}
+ for(let i=0;i<position.count;i++){const tail=key==='ginger-glasses'&&position.getX(i)<-.035&&position.getZ(i)<-.195&&position.getY(i)>.45&&position.getY(i)<.77;assert.ok(Math.abs(changed.getX(i)-position.getX(i)-(tail?.065:0))<1e-6&&Math.abs(changed.getY(i)-position.getY(i))<1e-6,'front proportions preserved outside tail repair');}
+ if(!['ginger','ginger-glasses'].includes(key)){const tail=worldRoot.getObjectByName('RoundedTail');assert.ok(tail?.isMesh&&tail.parent.name==='Tail'&&tail.geometry.attributes.position.count>400);}
  if(repaired){const depth=geometry=>{const p=geometry.attributes.position;let min=Infinity,max=-Infinity;for(let i=0;i<p.count;i++)if(p.getY(i)>1.12&&p.getY(i)<1.40){min=Math.min(min,p.getZ(i));max=Math.max(max,p.getZ(i));}return max-min;};assert.ok(depth(reshaped)>depth(mesh.geometry)*1.5,'locally fuller head '+key);}
 
  const aMesh=a.g.getObjectByName('ImportedMesh'),bMesh=b.g.getObjectByName('ImportedMesh');
@@ -94,5 +95,5 @@ for(const key of mascotKeys){
  console.log('OK:',key,bytes.length,'bytes,',position.count,'vertices, real skinned mesh and independent pose');
 }
 assert.equal(sha.size,7);assert.equal(mascotKey('ginger','bag'),'ginger-glasses');assert.equal(mascotKey('gray','sport'),'gray-sport');
-assert.equal(mascotKey('ginger','sport'),'ginger');assert.equal(mascotKey('gray','scarf'),'gray');
+assert.equal(mascotKey('ginger','sport'),'ginger-glasses');assert.equal(mascotKey('ginger',null),'ginger-glasses');assert.equal(mascotKey('ginger','scarf'),'ginger');assert.equal(mascotKey('gray','scarf'),'gray');
 console.log('OK: all seven distinct supplied source assets, Draco textures, pose isolation, old wardrobe aliases.');

@@ -47,7 +47,7 @@ export function staffInsights(data,accountId,scope,practice={},works=[]){
   const stats=(grades,tasks,items)=>({
     grades:grades.length, average:grades.length?Math.round(grades.reduce((sum,g)=>sum+Number(g.value),0)/grades.length*100)/100:null,
     assigned:tasks.length,completed:tasks.filter(row=>row.completed_at).length,
-    awaiting:items.filter(row=>row.status!=='published').length,published:items.filter(row=>row.status==='published').length,
+    awaiting:items.filter(row=>['submitted','draft'].includes(row.status)).length,published:items.filter(row=>row.status==='published').length,
     corrections:tasks.filter(row=>row.sourceWork!=null&&!row.completed_at).length,
   });
   const result={students:roster.size,classes:view.classes.length,...stats(view.grades,assignments,reviews),

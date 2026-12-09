@@ -1,7 +1,7 @@
 import {isLearningRoom,hasStations,isTestRoom,stationPage,roomTitle,roomDestination,mountStudyDialog} from './lab-game.js';
 import * as T from './vendor/three.module.min.js';
 import {RoundedBoxGeometry} from './vendor/geometries/RoundedBoxGeometry.js';
-import {createMascot as createCat,hasMascot,prepareMascot,frameMascotCamera} from './mascots.js?v=62';
+import {createMascot as createCat,hasMascot,prepareMascot,frameMascotCamera} from './mascots.js?v=64';
 export {prepareMascot};
 
 const FIRST=['board','desk','window','cabinet','study'];

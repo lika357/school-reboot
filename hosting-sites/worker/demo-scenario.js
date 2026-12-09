@@ -1,5 +1,5 @@
 import {demoWorksheet,demoWorkEntries} from './demo-work-bank.js';
-import {emptyPractice,assignWorkSkills,practiceEndpoint,bankHomework} from './practice.js';
+import {emptyPractice,assignWorkSkills,practiceEndpoint,bankHomework,skillBanks} from './practice.js';
 
 // Add a fictional class once, without touching saved users, purchases or assignments.
 export function seedLearningScenario(data){
@@ -48,5 +48,32 @@ export function seedLearningScenario(data){
   }
   }
   data.demoScenarioVersion=1;
+  return true;
+}
+
+// Fictional history, seeded once. Existing academic or game progress is never overwritten.
+export function seedLearningProfiles(data){
+  if(data.demoLearningProfilesVersion>=1||!data.demoScenarioVersion)return false;
+  const maxId=rows=>Math.max(0,...rows.map(row=>Number(row.id)||0))+1;
+  const teacher=data.accounts.find(a=>a.demo&&a.login==='teacher');
+  if(!teacher||!data.assignments.some(a=>a.account_id===teacher.id&&a.role==='teacher'&&a.class_id===2&&a.subject_id===1))return false;
+  let maria=data.accounts.find(a=>a.login==='maria');
+  if(!maria){maria={id:maxId(data.accounts),name:'Мария Орлова',login:'maria',demo:true};data.accounts.push(maria);data.assignments.push({id:maxId(data.assignments),account_id:maria.id,role:'student',class_id:2,subject_id:null});}
+  const history=data.demoSkillHistory||=[],grades=data.grades||=[];
+  const examples=[['student',[2,3,3,4],[2,3,3,4]],['polina',[3,4,4,5],[2,4,4,5]],['maxim',[3,3,4,4],[4,2,3,4]],['maria',[4,5,5,5],[4,5,5,4]]];
+  const titles=['ДЗ · Раскрытие скобок','Самостоятельная · Перенос слагаемых','ДЗ · Подобные слагаемые','Контрольная · Линейные уравнения'];
+  for(const [login,values,scores] of examples){
+    const pupil=data.accounts.find(a=>a.demo&&a.login===login),scope=pupil&&data.assignments.find(a=>a.role==='student'&&a.account_id===pupil.id);
+    if(!scope)continue;
+    for(let i=0;i<titles.length;i++){
+      const date='2026-'+['11-18','11-22','11-26','11-30'][i],bank=skillBanks[i],score=scores[i];
+      if(!grades.some(g=>g.student_id===pupil.id&&g.subject_id===1&&g.title===titles[i]&&g.date===date))grades.push({id:maxId(grades),student_id:pupil.id,class_id:scope.class_id,subject_id:1,teacher_id:teacher.id,value:values[i],title:titles[i],date,demo_history:true});
+      if(!history.some(a=>a.student===pupil.id&&a.class_id===scope.class_id&&a.subject_id===1&&a.skill===bank.id)){
+        const answers=bank.questions.map((q,j)=>j<score?q[2]:(q[2]+1)%q[1].length),at=date+'T10:00:00.000Z';
+        history.push({student:pupil.id,class_id:scope.class_id,subject_id:1,skill:bank.id,score,answers,updated_at:at,demo_history:true});
+      }
+    }
+  }
+  data.demoLearningProfilesVersion=1;
   return true;
 }

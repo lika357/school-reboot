@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {DRACOLoader} from './vendor/loaders/DRACOLoader.js';
-import {mascotKey,mascotPortrait} from './mascot-assets.js?v=59';
+import {mascotKey,mascotPortrait} from './mascot-assets.js?v=64';
 
 const cache=new Map(),pending=new Map();
 let loader;
@@ -17,7 +17,7 @@ export async function prepareMascot(pet,gear){
  const id=mascotKey(pet,gear);
  if(cache.has(id))return true;
  if(!pending.has(id)){
-   pending.set(id,modelLoader().loadAsync('/assets/mascot-'+id+'.glb?v=62').then(gltf=>{
+   pending.set(id,modelLoader().loadAsync('/assets/mascot-'+id+'.glb?v=64').then(gltf=>{
      const root=gltf.scene.getObjectByName('MascotRoot'),mesh=root?.getObjectByName('ImportedMesh');
      if(!root||!mesh?.isSkinnedMesh||names.some(name=>!root.getObjectByName(name))||!root.getObjectByName('HandSocket'))throw Error('Missing supplied mascot rig');
      cache.set(id,{root,restPose:gltf.parser.json.extras?.restPose||'wave',sourceModel:gltf.parser.json.extras?.sourceModel});return true;
@@ -94,20 +94,27 @@ export function createRiggedMascot(source,pose=controls(),g=new T.Group(),option
      const x=position.getX(i),y=position.getY(i),z=position.getZ(i);
      const blend=smooth(neck-.02,neck+.22,y);
      const top=1-smooth(1.47,1.70,y);
-     const bodyDepth=kind==='glasses'?1.04:1.28;
-     const skullDepth=kind==='hat'?2.65:kind==='glasses'?3.0:3.85;
-     const factor=T.MathUtils.lerp(bodyDepth,skullDepth,blend*top);
-     let depth=(z-center)*factor+center-.035*blend*top;
-     // Original ginger scan contains the indentation of an extra face on its
-     // back. Give that rear-only surface a smooth rounded skull.
-     if(kind==='base'){
-       const core=smooth(.99,1.08,y)*(1-smooth(1.40,1.49,y))*(1-smooth(.34,.48,Math.abs(x-.025)));
-       const rear=core*(1-smooth(center+.028,center+.054,z));
-       const ellipse=Math.sqrt(Math.max(.02,1-Math.pow((x-.025)/.55,2)-Math.pow((y-1.245)/.36,2)));
-       const dome=center-.40*ellipse;
-       depth=T.MathUtils.lerp(depth,dome,rear);rearWeights[i]=rear;
+     let depth;
+     if(kind==='glasses'){
+       const factor=T.MathUtils.lerp(1.04,3.0,blend*top);
+       depth=(z-center)*factor+center-.035*blend*top;
+     }else{
+       // Inflate the head shell smoothly along its depth instead of multiplying
+       // nose/eye relief. The target roundness comes from the scientist model.
+       const classic=kind==='base',cx=classic?.06:.035,cy=classic?1.22:1.15,rx=classic?.47:.49,ry=classic?.36:.35;
+       const core=smooth(neck+.02,neck+.17,y)*(1-smooth(1.43,1.65,y));
+       const ell=Math.sqrt(Math.max(0,1-Math.pow((x-cx)/rx,2)-Math.pow((y-cy)/ry,2)));
+       depth=center+(z-center)*1.13+core*(classic?.175:.10)*ell*Math.tanh((z-center)/.035)-.025*core;
+       if(classic){
+         const rear=core*(1-smooth(center-.035,center+.005,z))*(1-smooth(.70,1.03,Math.abs((x-cx)/rx)));
+         depth=T.MathUtils.lerp(depth,center-.275*ell-.025,rear);rearWeights[i]=rear;
+       }
      }
      position.setXYZ(i,x,y,depth);
+     // The scientist's original tail is a disconnected mesh island. Seat its root in the coat.
+     if(kind==='glasses'&&x<-.035&&z<-.195&&y>.45&&y<.77){
+       position.setX(i,x+.065);position.setZ(i,depth+.115);
+     }
    }
    position.needsUpdate=true;
    mesh.geometry.computeVertexNormals();
@@ -118,7 +125,7 @@ export function createRiggedMascot(source,pose=controls(),g=new T.Group(),option
      for(let i=0;i<position.count;i++){
        const w=rearWeights[i];if(w<.001)continue;
        originalNormal.fromBufferAttribute(normals,i);
-       rounded.set((position.getX(i)-.025)/(.55*.55),(position.getY(i)-1.245)/(.36*.36),(position.getZ(i)-center)/(.40*.40)).normalize();
+       rounded.set((position.getX(i)-.06)/(.47*.47),(position.getY(i)-1.22)/(.36*.36),(position.getZ(i)-center+.025)/(.275*.275)).normalize();
        originalNormal.lerp(rounded,w).normalize();normals.setXYZ(i,originalNormal.x,originalNormal.y,originalNormal.z);
      }
      normals.needsUpdate=true;
@@ -137,6 +144,7 @@ export function createRiggedMascot(source,pose=controls(),g=new T.Group(),option
  mesh.material=Array.isArray(mesh.material)?mesh.material.map(copyMaterial):copyMaterial(mesh.material);
  mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;
  const bones=Object.fromEntries(names.map(name=>[name,root.getObjectByName(name)]));
+ if(source.sourceModel!==2&&source.sourceModel!==5)addRoundedTail(root,bones.Tail,source.sourceModel);
  const rest=Object.fromEntries(names.map(name=>[name,{p:bones[name].position.clone(),q:bones[name].quaternion.clone()}]));
  const tablet=source.restPose==='tablet';
  const q=new T.Quaternion(),e=new T.Euler();
@@ -167,5 +175,27 @@ export function createRiggedMascot(source,pose=controls(),g=new T.Group(),option
    drive('LegR',pose.legs[1],.53,.25,.25,.68);
    drive('Tail',pose.tailPivot,.35,.4,.35,.23);
  };
- return {g,...pose,silhouetteWidth,handSocket:root.getObjectByName('HandSocket'),applyPose};
+ return {g,...pose,silhouetteWidth:Math.max(silhouetteWidth,1.05),handSocket:root.getObjectByName('HandSocket'),applyPose};
+}
+
+// One gently curved, tapered tail silhouette in the same scale as the scientist.
+// The base starts inside the coat, and the whole tail follows its existing rig joint.
+function addRoundedTail(root,bone,model){
+ root.updateMatrixWorld(true);
+ const origin=root.worldToLocal(bone.getWorldPosition(new T.Vector3()));
+ const ginger=model===7,back=model===6||model===3?-.29:model===4?-.24:-.16;
+ const points=[[0,.43,back+.08],[0,.43,back-.08],[-.07,.46,back-.23],[-.19,.58,back-.31],[-.31,.72,back-.27],[-.39,.76,back-.16]];
+ const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(...p).sub(origin)),false,'centripetal');
+ const segments=32,sides=16,frames=curve.computeFrenetFrames(segments,false),vertices=[],indices=[],uv=[];
+ for(let i=0;i<=segments;i++){
+   const t=i/segments,center=curve.getPointAt(t),r=.068*(1-.28*t)*Math.sqrt(Math.max(.001,1-Math.pow(Math.max(0,(t-.82)/.18),2)));
+   for(let j=0;j<=sides;j++){
+     const a=j/sides*Math.PI*2,v=center.clone().addScaledVector(frames.normals[i],Math.cos(a)*r).addScaledVector(frames.binormals[i],Math.sin(a)*r);
+     vertices.push(v.x,v.y,v.z);uv.push(j/sides,t);
+     if(i<segments&&j<sides){const k=i*(sides+1)+j,l=k+sides+1;indices.push(k,l,k+1,l,l+1,k+1);}
+   }
+ }
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(indices);geo.computeVertexNormals();
+ const mesh=new T.Mesh(geo,new T.MeshStandardMaterial({color:ginger?'#db936b':model===4?'#858ba4':model===1?'#8c8d94':'#a6a8b5',roughness:.84,side:T.DoubleSide}));
+ mesh.name='RoundedTail';mesh.castShadow=true;mesh.receiveShadow=true;bone.add(mesh);
 }

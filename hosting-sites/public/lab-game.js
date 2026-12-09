@@ -4,9 +4,9 @@ export const isTestRoom=room=>room==='library'||room==='cases';
 export const hasStations=room=>isLearningRoom(room)||room==='library';
 export const allStations=(data,room=data.room)=>isTestRoom(room)?(data.labHomeworks||[]).slice().sort((a,b)=>Number(a.done)-Number(b.done)):room==='lab'?(data.labQuests||[]).filter(q=>!q.demo).sort((a,b)=>Number(a.done)-Number(b.done)):[];
 export function stationPage(data,session={},room=data.room){
- const list=allStations(data,room),size=room==='library'?3:4,total=Math.max(1,Math.ceil(list.length/size));
+ const list=allStations(data,room),active=list.filter(q=>!q.done),size=room==='library'?3:4,total=Math.max(1,Math.ceil(active.length/size));
  const page=Math.min(total-1,Math.max(0,Number(session.labPage)||0));
- return {list,items:list.slice(page*size,page*size+size),page,total};
+ return {list,items:active.slice(page*size,page*size+size),page,total};
 }
 export function roomTitle(room){return {classroom:'Кабинет 214',library:'Медиакабинет 215',lab:'Работа над ошибками · 216',cases:'Назначенные тесты · 217'}[room]||'Кабинет 214';}
 export const roomDestination=(room,id)=>id==='lab-door'?(room==='lab'?'library':'lab'):room==='classroom'?'library':'classroom';

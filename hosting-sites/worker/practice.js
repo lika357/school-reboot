@@ -53,7 +53,7 @@ export const schoolItems = [
   {id:'pc3',name:'Установить компьютер № 3',cost:15,kind:'room'},
   {id:'glasses',name:'Образ исследователя',cost:10,kind:'wardrobe'},
   {id:'hat',name:'Новогодняя шуба',cost:5,kind:'wardrobe'},
-  {id:'scarf',name:'Уютный свитер',cost:5,kind:'wardrobe'},
+  {id:'scarf',name:'Классический образ · уютный свитер',cost:5,kind:'wardrobe',pet:'ginger'},
   {id:'bag',name:'Лабораторный костюм',cost:10,kind:'wardrobe',pet:'ginger'},
   {id:'sport',name:'Спортивный костюм',cost:10,kind:'wardrobe',pet:'gray'},
 ];
@@ -86,7 +86,7 @@ const pNormalize=(doc)=>{
   return doc;
 };
 function pAssign(doc,{student,class_id,subject_id,kind='skill',target,sourceWork=null}) {
-  const previous=doc.assigned.find(row=>row.student===student&&row.class_id===class_id&&row.subject_id===subject_id&&row.kind===kind&&row.target===target&&((sourceWork!==null&&row.sourceWork===sourceWork)||(sourceWork===null&&!row.completed_at)));
+  const previous=doc.assigned.find(row=>row.student===student&&row.class_id===class_id&&row.subject_id===subject_id&&row.kind===kind&&row.target===target&&((sourceWork!==null&&row.sourceWork===sourceWork)||(sourceWork===null&&(kind==='homework'||!row.completed_at))));
   if(previous)return previous;
   const completedCase=kind==='case'&&doc.profiles[student]?.caseResults?.[target]?.rewarded;
   const row={id:pId(),student,class_id,subject_id,kind,target,sourceWork,created_at:pNow(),completed_at:completedCase?pNow():null};
@@ -112,11 +112,36 @@ function pValidateHomework(input,check) {
     check(question&&options.length===3&&options.every(Boolean)&&new Set(options).size===3&&Number.isInteger(correct)&&correct>=0&&correct<3,400,'У каждого задания нужны три разных варианта и верный ответ');
     return {question,options,correct,explanation:pText(item.explanation,400)};
   });
-  return {title,questions};
+  const tagged=Object.hasOwn(input,'skill_id')?skillId(input.skill_id):undefined;
+  check(!input.skill_id||tagged,400,'Выберите известный навык');
+  return {title,questions,...(tagged!==undefined?{skill_id:tagged}:{})};
+}
+export function publishHomeworkAcrossClasses(doc,input,sourceScope,targets,check){
+  pNormalize(doc);
+  check(input.confirm===true&&input.student==='all',400,'Подтвердите проверку и выберите весь класс');
+  const content=pValidateHomework(input,check);
+  const origin=doc.homeworks.find(h=>h.id===input.id&&h.class_id===sourceScope.class_id&&h.subject_id===sourceScope.subject_id&&['draft','published','merged'].includes(h.status));
+  check(origin,404,'Черновик не найден');
+  check(!origin.recommendedStudent&&!origin.sourceWork,400,'Персональный тест нельзя отправлять нескольким классам');
+  const same=h=>h.title===content.title&&JSON.stringify(h.questions)===JSON.stringify(content.questions)&&(h.skill_id||null)===(content.skill_id||null)&&!h.sourceWork&&!h.recommendedStudent;
+  check(origin.status==='draft'||same(origin)||origin.status==='merged'&&doc.homeworks.some(h=>h.id===origin.merged_into&&same(h)),409,'Опубликованный тест нельзя изменить');
+  let created=0,existing=0;
+  for(const {scope,students} of targets){
+    check(students.length,400,'В одном из классов нет учеников');
+    const group=h=>h.class_id===scope.class_id&&h.subject_id===scope.subject_id;
+    let h=doc.homeworks.find(h=>group(h)&&h.status==='published'&&same(h));
+    if(!h){
+      if(group(origin)){h=origin;}else{check(doc.homeworks.filter(group).length<100,400,'Хранилище наборов заполнено');h={id:pId(),class_id:scope.class_id,subject_id:scope.subject_id,created_at:pNow()};doc.homeworks.push(h);}
+      Object.assign(h,content,{status:'published',published_at:pNow()});
+    }else if(group(origin)&&origin!==h&&origin.status==='draft'){origin.status='merged';origin.merged_into=h.id;}
+    for(const student of students){const size=doc.assigned.length;pAssign(doc,{student:student.id,class_id:scope.class_id,subject_id:scope.subject_id,kind:'homework',target:h.id});if(doc.assigned.length>size)created++;else existing++;}
+  }
+  return {created,existing};
 }
 export function practiceEndpoint({input,scope,user,students,doc,check,available,subjectName,demoStudent=null,works=[]}) {
   check(['student','teacher'].includes(scope.role),403,'Практика доступна ученику и учителю');
   pNormalize(doc);
+  let savedHomeworkId;
   const teacher=scope.role==='teacher';
   const subject=teacher?scope.subject_id:available;
   const allowed=row=>row.class_id===scope.class_id&&row.subject_id===subject;
@@ -124,6 +149,8 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
   const matches=(row,id)=>allowed(row)&&row.student===id;
   const newProfile=()=>({balance:demoStudent==='polina'?1000:0,items:[],equipped:null,pet:'gray',history:[]});
   const profile=teacher?null:doc.profiles[user]||newProfile();
+  const normalizeGingerLook=()=>{if(profile?.pet==='ginger'&&['glasses','bag'].includes(profile.equipped))profile.equipped=null;};
+  normalizeGingerLook();
   const catalog=skillBanks.map(({id,title,hint,questions})=>({id,title,hint,questions:questions.map(pPublicQuestion)}));
   const visibleCustom=()=>doc.customCases.filter(row=>teacher?allowed(row):row.class_id===scope.class_id&&row.status==='published'&&doc.assigned.some(a=>own(a)&&a.kind==='case'&&a.target===row.id));
   const allCases=()=>[...editorialCases,...visibleCustom().filter(row=>row.status==='published').map(row=>({id:row.id,title:row.title,name:row.title,category:'history',prompt:row.title+': проверь факты в тексте.',lines:row.lines.map(x=>x.text),targets:row.lines.map(x=>x.target),key:row.lines.flatMap((x,i)=>x.wrong?[i]:[]),notes:row.lines.filter(x=>x.wrong).map(x=>x.explanation),sources:row.sources,details:row.lines.filter(x=>x.wrong).map(x=>({text:x.text,explanation:x.explanation}))}))];
@@ -246,6 +273,7 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
       const validated=pValidateHomework(input,check);
       let row=doc.homeworks.find(row=>allowed(row)&&row.id===input.id&&row.status==='draft');
       check(!input.id||row,404,'Черновик не найден');
+      if(!row&&!input.id){row=doc.homeworks.find(h=>allowed(h)&&h.status==='draft'&&h.title===validated.title&&JSON.stringify(h.questions)===JSON.stringify(validated.questions)&&(h.skill_id||null)===(validated.skill_id||null)&&(h.sourceWork||null)===(Number(input.sourceWork)||null)&&(h.recommendedStudent||null)===(Number(input.recommendedStudent)||null));}
       if(!row){check(doc.homeworks.filter(allowed).length<100,400,'Хранилище наборов заполнено');row={id:pId(),class_id:scope.class_id,subject_id:subject,status:'draft',created_at:pNow()};doc.homeworks.push(row);}
       Object.assign(row,validated);
       if(input.sourceWork){
@@ -254,13 +282,22 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
         check(source&&topic&&students.some(s=>s.id===source.student_id)&&source.findings.some(f=>f.kind==='error'&&pText(f.skill,100).toLocaleLowerCase('ru-RU')===topic),400,'Рекомендация больше недоступна');
         Object.assign(row,{sourceWork:source.id,sourceTopic:topic,recommendedStudent:source.student_id});
       }
+      savedHomeworkId=row.id;
     } else if(input.action==='homework-publish'){
       check(input.confirm===true,400,'Подтвердите проверку вопросов и правильных ответов');
-      const row=doc.homeworks.find(row=>allowed(row)&&row.id===input.id&&row.status==='draft');
+      let row=doc.homeworks.find(row=>allowed(row)&&row.id===input.id&&['draft','published','merged'].includes(row.status));
       check(row,404,'Черновик не найден');
-      Object.assign(row,pValidateHomework(input,check));
+      const content=pValidateHomework(input,check);
+      if(row.status==='merged')row=doc.homeworks.find(h=>allowed(h)&&h.id===row.merged_into&&h.status==='published');
+      check(row,404,'Тест не найден');
+      const same=h=>h.title===content.title&&JSON.stringify(h.questions)===JSON.stringify(content.questions)&&(h.skill_id||null)===(content.skill_id||null);
+      check(row.status==='draft'||same(row),409,'Опубликованный тест нельзя изменить');
       const recipients=allIds(input.student);
       check(!row.recommendedStudent||(recipients.length===1&&recipients[0]===row.recommendedStudent),400,'Персональный тест предназначен только этому ученику');
+      if(row.status==='draft'){
+        const identical=doc.homeworks.find(h=>h!==row&&allowed(h)&&h.status==='published'&&same(h)&&(h.sourceWork||null)===(row.sourceWork||null)&&(h.sourceTopic||null)===(row.sourceTopic||null)&&(h.recommendedStudent||null)===(row.recommendedStudent||null));
+        if(identical){row.status='merged';row.merged_into=identical.id;row=identical;}else Object.assign(row,content);
+      }
       for(const student of recipients){
         const assignment=pAssign(doc,{student,class_id:scope.class_id,subject_id:subject,kind:'homework',target:row.id,sourceWork:row.sourceWork||null});
         if(row.sourceTopic)assignment.sourceTopic=row.sourceTopic;
@@ -389,6 +426,7 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
       const item=schoolItems.find(row=>row.id===input.item);
       check(item&&(!item.pet||item.pet===profile.pet||input.action==='equip'&&profile.equipped===item.id),400,'Этот образ недоступен для выбранного героя');
       if(input.action==='buy'){
+        check(profile.pet!=='ginger'||!['glasses','bag'].includes(item.id),400,'Образ учёной уже доступен бесплатно');
         check(profile.introDone,400,'Сначала познакомьтесь со школой');
         const dependencies={reading:['books'],study:['board','desk'],pc1:['media-desk'],pc2:['media-desk'],pc3:['media-desk']};
         check((dependencies[item.id]||[]).every(id=>profile.items.includes(id)),400,'Сначала завершите предыдущие улучшения');
@@ -398,6 +436,7 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
       }else{
         check(item.kind==='wardrobe'&&profile.items.includes(item.id),400,'Сначала приобретите аксессуар');
         profile.equipped=profile.equipped===item.id?null:item.id;
+        normalizeGingerLook();
       }
     } else if(input.action==='intro'){
       check(profile.petChosen,400,'Сначала выберите котика');
@@ -405,11 +444,13 @@ export function practiceEndpoint({input,scope,user,students,doc,check,available,
     } else if(input.action==='pet'){
       check(['gray','ginger'].includes(input.pet),400,'Выберите котика');
       profile.pet=input.pet;
+      normalizeGingerLook();
       if(schoolItems.some(item=>item.id===profile.equipped&&item.pet&&item.pet!==profile.pet))profile.equipped=null;
       profile.petChosen=true;
     } else check(false,400,'Неизвестное действие');
   }
-  return view();
+  const response=view();
+  return savedHomeworkId?{...response,savedHomeworkId}:response;
 }
 export function emptyPractice(){return {attempts:[],assigned:[],pulse:[],profiles:{},homeworks:[],customCases:[],proposals:[]};}
 
@@ -445,7 +486,7 @@ export function bankHomework(input,scope,check){
     const correct=i%3,options=[...raw];options[0]=raw[correct];options[correct]=raw[0];
     questions.push({question,options,correct,explanation});
   }
-  return pValidateHomework({title:topic.toLocaleLowerCase('ru-RU').includes(bank.title.toLocaleLowerCase('ru-RU'))?topic:topic+' · '+bank.title,questions},check);
+  return pValidateHomework({title:topic.toLocaleLowerCase('ru-RU').includes(bank.title.toLocaleLowerCase('ru-RU'))?topic:topic+' · '+bank.title,questions,skill_id:bank.id},check);
 }
 export function normalizeGeneratedHomework(value,expected,check){
   const plain=v=>typeof v==='string'?v.replace(/\$/g,'').replace(/\\(?:times|cdot)/g,'×').replace(/\\div/g,'÷').replace(/(\d)\s+imes\s*(?=[(\d−-])/g,'$1 × ').replace(/\\left|\\right/g,''):v;

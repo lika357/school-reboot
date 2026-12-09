@@ -4,6 +4,7 @@ import {demoWorksheet,demoWorkEntries} from './demo-work-bank.js';
 export const workRoles = ['teacher', 'student'];
 export const photoLimit = 350_000;
 export const assessmentType = a => a?.work_type==='homework'?'homework':'control';
+export const studentCanSubmit = a => Boolean(a&&(assessmentType(a)==='homework'||a.student_upload===true));
 export function workType(work) {
   return ['homework','control'].includes(work.work_type) ? work.work_type : work.assessment_id ? 'control' : 'work';
 }
@@ -134,7 +135,7 @@ export function classErrorTopics(works,assignments=[]) {
 }
 
 export function workSummary(work) {
-  const {photo,task_photo,findings,error,suggested_value,grade_advice,review_checks,...summary} = work;
+  const {photo,task_photo,findings,error,suggested_value,grade_advice,review_checks,versions,...summary} = work;
   summary.has_task_photo=Boolean(task_photo);
   summary.work_type=workType(work);
   return summary;
@@ -143,7 +144,7 @@ export function workSummary(work) {
 export function workPublic(work, scope) {
   if(scope.role==='student'){
     if(work.status!=='published')return {...workSummary(work),findings:[]};
-    const {grade_advice,suggested_value,review_checks,...published}=work;return published;
+    const {grade_advice,suggested_value,review_checks,versions,...published}=work;return published;
   }
   return work;
 }
@@ -174,8 +175,8 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
   const sharedViews = shared.map(a=>{
     const submissions=visible.filter(w=>w.assessment_id===a.id);
     const {criteria,...publicAssessment}=a;
-    return {...(scope.role==='teacher'?a:publicAssessment),work_type:assessmentType(a),has_conditions:Boolean(a.task||a.task_photo),submitted_count:submissions.length,published_count:submissions.filter(w=>w.status==='published').length,
-      student_count:scope.role==='teacher'?students.length:1};
+    return {...(scope.role==='teacher'?a:publicAssessment),work_type:assessmentType(a),has_conditions:Boolean(a.task||a.task_photo),submitted_count:submissions.filter(w=>w.status!=='returned').length,submission_status:scope.role==='teacher'?submissions.map(w=>({student_id:w.student_id,status:w.status})):submissions[0]?.status||null,published_count:submissions.filter(w=>w.status==='published').length,
+      returned_count:submissions.filter(w=>w.status==='returned').length,student_count:scope.role==='teacher'?students.length:1};
   }).reverse();
   if (method === 'GET') {
     const id = /^\/api\/works\/(\d+)$/.exec(path)?.[1];
@@ -185,7 +186,7 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
       return {data:workPublic(expanded(row),scope)};
     }
     const names = new Map(students.map(item=>[item.id,item.name]));
-    return {data:{mode,students,assessments:scope.role==='teacher'?sharedViews:sharedViews.filter(a=>a.work_type==='homework'&&(!a.closed_at||a.submitted_count)),works:visible.map(row=>({...workSummary(row),name:names.get(row.student_id)})).reverse()}};
+    return {data:{mode,students,assessments:scope.role==='teacher'?sharedViews:sharedViews.filter(a=>studentCanSubmit(a)&&(!a.closed_at||a.submitted_count||a.submission_status==='returned')),works:visible.map(row=>({...workSummary(row),name:names.get(row.student_id)})).reverse()}};
   }
 
   if (path === '/api/works') {
@@ -209,16 +210,16 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
       check(!input.task_photo||taskPhoto,400,'Не удалось прочитать фото условий');
       check(title&&(work_type==='homework'||task||taskPhoto),400,'Укажите название и условия контрольной');
       check(typeof saveAssessment==='function',503,'Хранилище контрольных недоступно');
-      const id=await saveAssessment({...prev,class_id:scope.class_id,subject_id:scope.subject_id,work_type,title,task,criteria:workText(input.criteria,1600),task_photo:taskPhoto,created_at:prev?.created_at||new Date().toISOString()},prev);
+      const student_upload=work_type==='homework'||(Object.hasOwn(input,'student_upload')?input.student_upload===true:prev?.student_upload===true);
+      const id=await saveAssessment({...prev,class_id:scope.class_id,subject_id:scope.subject_id,work_type,student_upload,title,task,criteria:workText(input.criteria,1600),task_photo:taskPhoto,created_at:prev?.created_at||new Date().toISOString()},prev);
       return {status:prev?200:201,data:{assessment_id:id}};
     }
-    check(scope.role==='teacher'||(!input.work_type||input.work_type==='homework'),403,'Ученик может загружать только домашние работы.');
     check(!input.work_type||['homework','control'].includes(input.work_type),400,'Выберите тип работы');
     const assessmentId=input.assessment_id?Number(input.assessment_id):null;
     const assessment=assessmentId?shared.find(a=>a.id===assessmentId):null;
     check(!assessment||!assessment.closed_at,409,'Карточка закрыта. Новые решения не принимаются.');
     check(!input.assessment_id||assessment,404,'Контрольная не найдена в вашем классе или предмете');
-    check(scope.role==='teacher'||(assessment&&assessmentType(assessment)==='homework'),403,'Выберите домашнюю работу, созданную учителем');
+    check(scope.role==='teacher'||studentCanSubmit(assessment),403,'Выберите работу, доступную для самостоятельной сдачи');
     check(!assessment||!input.work_type||input.work_type===assessmentType(assessment),400,'Тип работы не совпадает с карточкой');
     const work_type=assessment?assessmentType(assessment):input.work_type||'control';
     check(!input.example&&!input.catalog_id,400,'Прикрепите файл решения через форму загрузки');
@@ -237,18 +238,26 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
     check(subject,400,'Выберите предмет');
     check(title && (work_type==='homework'||task||taskPhoto),400,'Укажите название работы и введите условия текстом или приложите фото');
     check(entry || photo,400,'Прикрепите читаемое фото страницы');
-    check(!assessment||!works.some(w=>w.assessment_id===assessment.id&&w.student_id===student),409,'Работа этого ученика уже загружена. Откройте её в списке.');
+    const previous=assessment?works.find(w=>w.assessment_id===assessment.id&&w.student_id===student):null;
+    check(!previous||previous.status==='returned',409,'Работа этого ученика уже загружена. Откройте её в списке.');
     const row = {student_id:student,subject_id:subject,class_id:scope.class_id,title,task:assessment?'':task,photo,task_photo:assessment?null:taskPhoto,assessment_id:assessment?.id||null,
       work_type,source_role:scope.role,example:false,catalog_id:entry?.id||null,status:'submitted',findings:[],model:null,value:null,created_at:new Date().toISOString()};
     if (entry) Object.assign(row,{status:'draft',findings:structuredClone(entry.findings),model:'catalog',suggested_value:entry.value});
-    return {status:201,data:{id:await save(row)}};
+    if(previous){row.id=previous.id;row.versions=[...(previous.versions||[]),{photo:previous.photo,catalog_id:previous.catalog_id,created_at:previous.created_at,return_reason:previous.return_reason}];}
+    return {status:201,data:{id:await save(row,previous||undefined)}};
   }
 
-  const match = /^\/api\/works\/(\d+)\/(analyze|publish)$/.exec(path);
+  const match = /^\/api\/works\/(\d+)\/(analyze|publish|return)$/.exec(path);
   check(match && scope.role==='teacher',403,'Проверку выполняет учитель предмета');
   const row = visible.find(item=>item.id===Number(match[1]));
   check(row,404,'Работа не найдена');
   check(row.status!=='published',409,'Работа уже опубликована');
+  if(match[2]==='return'){
+    check(row.assessment_id&&['submitted','draft'].includes(row.status),409,'Возврат возможен для непроверенной общей работы');
+    const reason=workText(input.reason,400);check(reason,400,'Укажите, что нужно исправить');
+    await save({...row,status:'returned',return_reason:reason,returned_at:new Date().toISOString()},row);return {data:{id:row.id}};
+  }
+  check(row.status!=='returned',409,'Ожидается исправленная работа ученика');
   const linked=assessmentFor(row);
   check(!linked||linked.task||linked.task_photo,400,'Сначала добавьте условия в карточку общей работы');
   if (match[2]==='analyze') {

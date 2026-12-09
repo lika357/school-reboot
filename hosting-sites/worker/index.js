@@ -1,7 +1,8 @@
 import { gigachatHomework,gigachatCase,gigachatStatus } from './gigachat.js';
-import {emptyPractice,practiceEndpoint,assignWorkSkills,bankHomework,normalizeGeneratedHomework,normalizeGeneratedCase} from './practice.js';
-import { workEndpoint,classErrorTopics,assessmentType } from './work-review.js';
-import { seedLearningScenario } from './demo-scenario.js';
+import {emptyPractice,practiceEndpoint,assignWorkSkills,bankHomework,normalizeGeneratedHomework,normalizeGeneratedCase,publishHomeworkAcrossClasses} from './practice.js';
+import { workEndpoint,classErrorTopics,assessmentType, studentCanSubmit } from './work-review.js';
+import { seedLearningScenario, seedLearningProfiles } from './demo-scenario.js';
+import { learnerProgress } from './learner-progress.js';
 import { assets } from './assets.js';
 import { gradebookView, gradeDetails, sampleGrades, staffInsights } from './gradebook.js';
 
@@ -64,7 +65,8 @@ async function load(db,userId) {
       .map(([student_id,class_id,subject_id,value,title,date,teacher_id],index)=>
         ({id:index+1,student_id,class_id,subject_id,value,title,date,teacher_id}));
   }
-  if(seedLearningScenario(data)){
+  const scenarioChanged=seedLearningScenario(data),profilesChanged=seedLearningProfiles(data);
+  if(scenarioChanged||profilesChanged){
     const migrated=await db.prepare('UPDATE demo_journals SET document=?,revision=revision+1 WHERE user_id=? AND revision=?')
       .bind(JSON.stringify(data),userId,row.revision).run();
     if(migrated.meta.changes!==1)return load(db,userId);
@@ -285,10 +287,28 @@ async function api(request, env, userId, guest=false, demoRoom=null) {
   }
   const scope=ownRoles.find(row=>row.id===Number(url.searchParams.get('scope')));
   valid(scope,403,'У этого аккаунта нет доступа к выбранной роли');
-  if (/^\/api\/works(?:\/\d+(?:\/(?:analyze|publish|local-draft))?)?$/.test(path) && ['GET','POST'].includes(method)) {
+  if (/^\/api\/works(?:\/\d+(?:\/(?:analyze|publish|local-draft|return))?)?$/.test(path) && ['GET','POST'].includes(method)) {
     const works = data.works ||= [];
     const assessments = data.assessments ||= [];
-    const usedMedia=()=>works.reduce((size,row)=>size+(row.photo?.length||0)+(row.task_photo?.length||0),0)+assessments.reduce((size,row)=>size+(row.task_photo?.length||0),0);
+    const usedMedia=()=>works.reduce((size,row)=>size+(row.photo?.length||0)+(row.task_photo?.length||0)+(row.versions||[]).reduce((n,v)=>n+(v.photo?.length||0),0),0)+assessments.reduce((size,row)=>size+(row.task_photo?.length||0),0);
+    const multiCreate=method==='POST'&&path==='/api/works'&&input.action==='create-assessment'&&Array.isArray(input.destination_scopes);
+    if(multiCreate){
+      valid(scope.role==='teacher',403,'Карточки работ создаёт учитель');
+      const ids=[...new Set(input.destination_scopes.map(Number))];
+      valid(ids.length>0&&ids.length<=20,400,'Выберите классы');
+      const targets=ids.map(id=>ownRoles.find(r=>r.id===id&&r.role==='teacher'&&r.subject_id===scope.subject_id));
+      valid(targets.every(Boolean),403,'Нет доступа к одному из классов или предметов');
+      const created=[],existing=[],destinations=[];
+      for(const destination of targets){
+        await workEndpoint({path,method,input,scope:destination,user:person.id,works,students:[],assessments,saveAssessment:async item=>{
+          const duplicate=assessments.find(a=>a.class_id===item.class_id&&a.subject_id===item.subject_id&&a.work_type===item.work_type&&studentCanSubmit(a)===studentCanSubmit(item)&&a.title===item.title&&a.task===item.task&&a.criteria===item.criteria&&a.task_photo===item.task_photo);
+          if(duplicate){existing.push(duplicate.id);destinations.push({scope:destination.id,id:duplicate.id,created:false});return duplicate.id;}
+          valid(assessments.length<40&&usedMedia()+(item.task_photo?.length||0)<=700000,413,'Хранилище заполнено');
+          item.id=next(assessments);assessments.push(item);created.push(item.id);destinations.push({scope:destination.id,id:item.id,created:true});return item.id;
+        },env,demo:true,check:valid});
+      }
+      return commit({assessment_id:destinations.find(d=>d.scope===scope.id)?.id??destinations[0].id,created,existing,destinations},created.length?201:200);
+    }
     const saveAssessment=async (item,prev)=>{
       valid((prev||assessments.length<40)&&usedMedia()-(prev?.task_photo?.length||0)+(item.task_photo?.length||0)<=700000,413,'Хранилище фотографий заполнено');
       if(prev){
@@ -299,7 +319,7 @@ async function api(request, env, userId, guest=false, demoRoom=null) {
           }
         }
       }
-      else {item.id=next(assessments);assessments.push(item);}
+      else {const same=assessments.find(a=>a.class_id===item.class_id&&a.subject_id===item.subject_id&&a.work_type===item.work_type&&studentCanSubmit(a)===studentCanSubmit(item)&&a.title===item.title&&a.task===item.task&&a.criteria===item.criteria&&a.task_photo===item.task_photo);if(same)return same.id;item.id=next(assessments);assessments.push(item);}
       await save(env.DB,userId,record);return item.id;
     };
     const students=data.assignments.filter(row=>row.role==='student' && row.class_id===scope.class_id &&
@@ -309,7 +329,7 @@ async function api(request, env, userId, guest=false, demoRoom=null) {
     if(method==='POST' && path==='/api/works' && scope.role==='student') {
       valid(!['create-assessment','update-assessment','close-assessment','reopen-assessment'].includes(input.action),403,'Карточки работ создаёт учитель');
       const chosen=assessments.find(a=>a.id===Number(input.assessment_id)&&a.class_id===scope.class_id);
-      valid(chosen&&assessmentType(chosen)==='homework'&&(!input.work_type||input.work_type==='homework'),403,'Выберите домашнюю работу, созданную учителем');
+      valid(studentCanSubmit(chosen)&&(!input.work_type||input.work_type===assessmentType(chosen)),403,'Выберите работу, доступную для самостоятельной сдачи');
       valid(data.assignments.some(row=>row.role==='teacher' && row.class_id===scope.class_id &&
         row.subject_id===(chosen?.subject_id||Number(input.subject_id))),400,'По этому предмету пока нет учителя в вашем классе');
     }
@@ -320,6 +340,8 @@ async function api(request, env, userId, guest=false, demoRoom=null) {
         item.id=next(works);
         works.push(item);
       } else {
+        const mediaSize=w=>(w.photo?.length||0)+(w.task_photo?.length||0)+(w.versions||[]).reduce((n,v)=>n+(v.photo?.length||0),0);
+        valid(usedMedia()-mediaSize(prev)+mediaSize(item)<=700000,413,'Хранилище фотографий заполнено');
         works[works.indexOf(prev)]=item;
         if (item.status==='published') {
           assignWorkSkills(data.practice||=emptyPractice(),item,scope.subject_name);
@@ -361,7 +383,18 @@ async function api(request, env, userId, guest=false, demoRoom=null) {
       data.works=(data.works||[]).filter(w=>w.student_id!==person.id);
       data.grades=data.grades.filter(g=>g.student_id!==person.id);
     }
-    const result=practiceEndpoint({input,scope,user:person.id,students,doc:data.practice||=emptyPractice(),check:valid,available,subjectName:scope.subject_name,works:data.works||[],demoStudent:person.demo&&['student','polina'].includes(person.login)?person.login:null});
+    let delivery;
+    const multiTest=method==='POST'&&input.action==='homework-publish'&&Array.isArray(input.destination_scopes);
+    if(multiTest){
+      valid(scope.role==='teacher',403,'Недоступно');
+      const ids=[...new Set(input.destination_scopes.map(Number))];
+      valid(ids.length>0&&ids.length<=20&&ids.includes(scope.id),400,'Выберите классы');
+      const targetRoles=ids.map(id=>ownRoles.find(r=>r.id===id&&r.role==='teacher'&&r.subject_id===scope.subject_id));
+      valid(targetRoles.every(Boolean),403,'Нет доступа к классу или предмету');
+      delivery=publishHomeworkAcrossClasses(data.practice||=emptyPractice(),input,scope,targetRoles.map(r=>({scope:r,students:scopeView(data,person,r).accounts})),valid);
+    }
+    const result=practiceEndpoint({input:multiTest?undefined:input,scope,user:person.id,students,doc:data.practice||=emptyPractice(),check:valid,available,subjectName:scope.subject_name,works:data.works||[],demoStudent:person.demo&&['student','polina'].includes(person.login)?person.login:null});
+    if(delivery)result.delivery=delivery;
     if(scope.role==='teacher'){
       result.gigaConfigured=aiEnabled(env);
       result.className=scope.class_name;
@@ -370,6 +403,7 @@ async function api(request, env, userId, guest=false, demoRoom=null) {
     }
     return method==='POST'?commit(result):json(result);
   }
+  if(path==='/api/learner-progress'&&method==='GET')return json(learnerProgress(data,person,scope,url.searchParams.get('student'),valid));
   if(path==='/api/overview'&&method==='GET')return json(scopeView(data,person,scope));
   if(path==='/api/ai-access'&&method==='POST'){
     valid(['director','deputy','teacher'].includes(scope.role),403,'Настройки ИИ доступны сотрудникам');

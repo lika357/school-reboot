@@ -60,7 +60,7 @@ function diagnosis(data,html,filter,manualDraft,recommendation,view="diagnosis",
  ${published.length?published.map(h=>{const rows=assigned.filter(a=>a.target===h.id),done=rows.filter(a=>a.completed_at).length;return `<article class="diagnosis-test-result"><div class="diagnosis-heading"><strong>${html(h.title)}</strong><span>${done}/${rows.length} прошли</span></div><progress max="${Math.max(1,rows.length)}" value="${done}"></progress><details><summary>Результаты учеников</summary>${rows.map(a=>`<p class="test-result-person"><span>${html(person(data,a.student))}</span><b>${a.score===undefined?'Не начат':a.score+'/'+h.questions.length+(a.completed_at?' · пройден':' · повторить')}</b></p>`).join('')||'<p class="muted">Пока нет назначений.</p>'}</details></article>`;}).join(''):'<p class="muted">Создайте первый тест и назначьте ученику или классу.</p>'}
  </section>`;
  if(view==='diagnosis')return `<div class="simple-diagnosis analysis-only">${analysis}${results}</div>`;
- const tabs=[['create','Новый тест'],['drafts','Черновики',drafts.length+(manualDraft?1:0)],['sent','Назначенные',published.length]];
+ const tabs=[['create','Новый тест'],['drafts','Черновики',drafts.length+(manualDraft?1:0)],['sent','Отправленные',published.length]];
  return `<div class="teacher-test-space"><div class="teacher-segments" aria-label="Разделы тестов">${tabs.map(([id,label,n])=>`<button type="button" class="${id===testView?'active':'secondary'}" data-test-view="${id}" aria-pressed="${id===testView}">${label}${n===undefined?'':` <b>${n}</b>`}</button>`).join('')}</div>${testView==='drafts'?draftList:testView==='sent'?results:generator}</div>`;
 }
 export function practicePanel(page,data,progress,html,ui={}){

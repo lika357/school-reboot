@@ -1,3 +1,4 @@
+import {mascotPortrait} from './mascot-assets.js?v=64';
 const rooms=[
  ['214','Учебный кабинет','Восстановление','classroom','/assets/classroom-story.webp'],
  ['215','Медиакабинет','Назначенные тесты','library','/assets/classroom-story.webp'],
@@ -6,7 +7,7 @@ const rooms=[
 ];
 const petOf=data=>data?.pet==='ginger'?'ginger':'gray';
 const heroName=data=>petOf(data)==='ginger'?'СберКошка':'СберКот';
-export const pupilPortrait=data=>'/assets/avatar-'+petOf(data)+'.webp?v=51';
+export const pupilPortrait=data=>petOf(data)==='ginger'?mascotPortrait('ginger',data?.equipped):'/assets/avatar-gray.webp?v=64';
 export const pupilBalance=data=>Number(data?.balance)||0;
 const iconPaths={
  book:'M4 19V5a3 3 0 0 1 3-3h13v17H7a3 3 0 0 0 0 6M4 19a3 3 0 0 1 3-3h13',
@@ -26,7 +27,7 @@ function pendingMissions(data){return(data?.labQuests||[]).filter(q=>!q.done&&!q
 function assignedHomework(data){return(data?.homeworks||[]).filter(h=>!h.result?.passed);}
 function pendingWork(data){return (data?.assignments||[]).filter(a=>!a.completed_at&&['skill','homework'].includes(a.kind));}
 export function journalSubnav(current){
- return '<nav class="pupil-subnav" aria-label="Разделы журнала">'+[['grades','Оценки'],['works','Мои работы'],['classes','Мой класс']].map(([id,title])=>'<button type="button" class="secondary" data-page="'+id+'" '+(current===id?'aria-current="page"':'')+'>'+title+'</button>').join('')+'</nav>';
+ return '<nav class="pupil-subnav" aria-label="Разделы журнала">'+[['grades','Оценки'],['works','Мои работы'],['profile','Мои навыки'],['classes','Мой класс']].map(([id,title])=>'<button type="button" class="secondary" data-page="'+id+'" '+(current===id?'aria-current="page"':'')+'>'+title+'</button>').join('')+'</nav>';
 }
 export function todayPanel(data,account,scope,html,grades){
  const p=progress(data),missions=pendingMissions(data),homework=assignedHomework(data),assignments=pendingWork(data),pet=petOf(data);

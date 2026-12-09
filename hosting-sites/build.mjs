@@ -51,6 +51,8 @@ for(const [url,file,mime,base64] of [
   ['/cases-ui.js','cases-ui.js','text/javascript; charset=utf-8',false],
   ['/practice-ui.js','practice-ui.js','text/javascript; charset=utf-8',false],
   ['/works-ui.js','works-ui.js','text/javascript; charset=utf-8',false],
+  ['/learner-profile.js','learner-profile.js','text/javascript; charset=utf-8',false],
+  ...['linear_no_errors','linear_one_error','linear_many_errors'].map(name=>{const file='assets/linear-demo/'+name+'.jpg';return ['/'+file,file,'image/jpeg',true];}),
   ['/assets/notebook-demo.svg','assets/notebook-demo.svg','image/svg+xml',false],
   ...Array.from({length:10},(_,i)=>{const file='assets/demo-works/work-'+String(i+1).padStart(2,'0')+'.jpg';return ['/'+file,file,'image/jpeg',true];}),
   ['/style.css','style.css','text/css; charset=utf-8',false],
@@ -72,7 +74,7 @@ for(const file of ['updates/school-reboot-v44-hosting.zip','updates/school-reboo
 await mkdir('dist/server',{recursive:true});
 await mkdir('dist/.openai',{recursive:true});
 const source=await readFile('worker/index.js','utf8');
-const modules = await Promise.all(['gradebook','gigachat','demo-work-bank','work-review','cases-bank','practice','demo-scenario'].map(name=>readFile('worker/'+name+'.js','utf8')));
+const modules = await Promise.all(['gradebook','gigachat','demo-work-bank','work-review','cases-bank','practice','demo-scenario','learner-progress'].map(name=>readFile('worker/'+name+'.js','utf8')));
 const stripImports = text => text.replace(/^import .+;\r?\n/gm,'');
 await writeFile('dist/server/index.js', 'const assets = '+JSON.stringify(assets)+';\n'+
   [...modules,source].map(stripImports).join('\n'));
