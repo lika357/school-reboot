@@ -1,9 +1,9 @@
 import {attachHeroVoice,stopHeroVoice} from './hero-voice.js';
-import {gameSchool} from './game-school.js?v=64';
+import {gameSchool} from './game-school.js?v=68';
 import {practicePanel,practiceStatus,practiceAssignments,practiceHomework} from './practice-ui.js?v=64';
-import { worksPanel, encodeNotebook, updateSharedWorkForm, workListMarkup, assessmentOptions, assessmentCards, teacherDestinations, destinationSubjects } from './works-ui.js?v=65';
+import { worksPanel, encodeNotebook, updateSharedWorkForm, workListMarkup, assessmentOptions, assessmentCards, teacherDestinations, destinationSubjects } from './works-ui.js?v=64';
 import { gradebookPanel, periodSelect } from './gradebook-ui.js';
-import { learnerProfileMarkup, teacherClassCards, learnerRoster } from './learner-profile.js?v=65';
+import { learnerProfileMarkup, teacherClassCards, learnerRoster } from './learner-profile.js';
 let learnerGroups=[],learnerCurrent=null;
 import {todayPanel,practiceHub,errorsPanel,journalSubnav,pupilPortrait,pupilBalance} from './student-ui.js?v=64';
 
@@ -313,7 +313,8 @@ function showDashboard() {
   const manage = director || scope.role === 'deputy';
   const student = scope.role === 'student';
   const gradeTab = student?'Мои оценки':manage?'Оценки по школе':scope.role==='homeroom'?'Оценки класса':'Журнал оценок';
-  const tabs = student ? {grades:gradeTab,classes:'Мой класс',profile:'Мои навыки'} : scope.role==='teacher'?{grades:gradeTab,accounts:'Классы и ученики',subjects:'Предметы'}:{grades:gradeTab,classes:'Классы',subjects:'Предметы',accounts:manage?'Аккаунты':'Ученики'};
+  const tabs = student ? {grades:gradeTab,classes:'Мой класс',profile:'Мои навыки'} : {grades:gradeTab,classes:'Классы',subjects:'Предметы',accounts:manage?'Аккаунты':'Ученики'};
+  if(scope.role==='teacher'){tabs.classes='Классы и ученики';delete tabs.accounts;if(state.page==='accounts')state.page='classes';}
   if (['teacher','student'].includes(scope.role)) tabs.works = student?'Мои работы':'Проверка работ';
   const sections = {today:'Сегодня',...tabs,...(student?{practice:'Практика',school:'Игра'}:scope.role==='teacher'?{tests:'Создать тест',diagnosis:'Разбор класса'}:{})};
   Object.assign(tabs,sections);
@@ -384,7 +385,9 @@ function showDashboard() {
     else if(lab.mode==='algebra')content=overview+practicePanel(current,practice.data,practice.answers,html,practice);
     else content=overview;
   }
-  if (current === 'classes') {
+  if (current === 'classes'&&scope.role==='teacher') {
+    content=learnerCurrent?'<button type="button" class="secondary" data-close-pupil>← Классы и ученики</button>'+learnerProfileMarkup(learnerCurrent,html):box('Классы и ученики','Откройте класс, выберите ученика или смените рабочий класс.',learnerRoster(learnerGroups,html,scope.id))+addStudentForm();
+  } else if (current === 'classes') {
     content = box(student?'Мой класс':'Классы школы',html(scope.subject_name ? 'Предмет: '+scope.subject_name : account.school),
       `<div class="class-grid">${classes.map((group) => {
         const count = accounts.filter((person) => person.assignments.some((role) => role.role==='student' && role.class_id===group.id)).length;
@@ -409,7 +412,7 @@ function showDashboard() {
   if(scope.role==='teacher'&&['grades','diagnosis','works','tests'].includes(current))content=teacherClassCards(roles,scope.id,html)+content;
   if(student&&current==='profile')content=learnerProfileMarkup(learnerCurrent,html);
   if (current === 'accounts') {
-    content = scope.role==='teacher'?(learnerCurrent?'<button type="button" class="secondary" data-close-pupil>← Все ученики</button>'+learnerProfileMarkup(learnerCurrent,html):box('Классы и ученики','Откройте класс, выберите ученика или переключите рабочий класс.',learnerRoster(learnerGroups,html,scope.id))):accountsPanel;
+    content = scope.role==='teacher'?(learnerCurrent?'<button type="button" class="secondary" data-close-pupil>← Все ученики</button>'+learnerProfileMarkup(learnerCurrent,html):learnerRoster(learnerGroups,html)):accountsPanel;
     if(canAddStudent)content+=addStudentForm();
     if (director) content += `<div class="forms">${form('Пригласить в школу',state.config.smtp?'Получатель задаст пароль по ссылке из письма.':'Ссылка появится после создания приглашения. Письмо не отправляется.', 'invitations',
       '<label>Имя<input name="name" required></label><label>Электронная почта<input name="email" type="email" required></label>'+roleFields(),'Создать приглашение')}
@@ -435,7 +438,7 @@ function showDashboard() {
         ${state.config.demo&&practice.data?.demoStudent&&student?'<button type="button" class="secondary account-reset-button" data-reset-demo>Сбросить весь прогресс</button>':''}
         ${state.config.demo&&Object.hasOwn(demos,account.login)?`<details class="sidebar-demo-switch"><summary>Сменить аккаунт</summary><div class="sidebar-demo-roles">${Object.entries(demos).filter(([id])=>id!==account.login).map(([id,label])=>`<button type="button" class="secondary" data-switch-demo="${id}">${label}</button>`).join('')}</div><p class="feedback" data-demo-feedback aria-live="polite"></p></details>`:''}
       </div>
-      <div class="workspace-mascots">${student?`<div class="pupil-sidebar-progress"><div class="pupil-sidebar-identity"><img src="${pupilPortrait(practice.data)}" alt=""><div><p>Твой герой</p><strong>${practice.data?.petChosen?(practice.data.pet==='ginger'?'СберКошка':'СберКот'):'Выбери персонажа'}</strong></div></div><button class="secondary" data-page="school">Открыть игру →</button>${practice.data?.petChosen?'<button type="button" class="pupil-restart-link" data-game-restart>Начать игру заново</button>':''}</div>`:''}</div>
+      <div class="workspace-mascots">${student?`<div class="pupil-sidebar-progress"><div class="pupil-sidebar-identity"><img src="${pupilPortrait(practice.data)}" alt=""><div><p>Твой герой</p><strong>${practice.data?.petChosen?(practice.data.pet==='ginger'?'СберКошка':'СберКот'):'Выбери персонажа'}</strong></div></div><button class="secondary" data-page="school">Открыть игру →</button><a class="investigation-link" href="/investigation?hero=${practice.data?.pet==='ginger'?'ginger':'gray'}">✦ Тайны заброшенной школы</a>${practice.data?.petChosen?'<button type="button" class="pupil-restart-link" data-game-restart>Начать игру заново</button>':''}</div>`:''}</div>
       <div class="sidebar-profile">
         <span class="profile-avatar" aria-hidden="true">${html(account.name.slice(0,1))}</span>
         <span class="sidebar-name">${html(account.name)}</span>
@@ -494,10 +497,10 @@ async function loadDashboard() {
   const role = state.user.roles.find((value) => value.id === state.scope) || state.user.roles[0];
   if(state.scope!==role.id){practice.manualDraft=null;practice.recommendation=null;}
   state.scope = role.id;
-  if(role.role==='teacher'&&state.page==='classes')state.page='accounts';
   state.data = await api('overview?scope='+state.scope);
   learnerCurrent=null;
-  if(role.role==='teacher'&&state.page==='accounts')learnerGroups=await Promise.all(state.user.roles.filter(r=>r.role==='teacher').map(r=>api('overview?scope='+r.id)));
+  if(role.role==='teacher'&&state.page==='accounts')state.page='classes';
+  if(role.role==='teacher'&&state.page==='classes')learnerGroups=await Promise.all(state.user.roles.filter(r=>r.role==='teacher').map(r=>r.id===state.scope?state.data:api('overview?scope='+r.id)));
   if(role.role==='student'&&state.page==='profile')learnerCurrent=await api('learner-progress?scope='+state.scope);
   if (role.role==='student'||['diagnosis','tests'].includes(state.page)) practice.data=await api('practice?scope='+state.scope);
   if (state.page === 'works') review.data = await api(workUrl());
@@ -561,8 +564,10 @@ root.addEventListener('change',async (event) => {
     return;
   }
   if(el.matches('[data-destination-scope]')){const primary=state.user.roles.find(r=>r.id===Number(el.value));const extra=el.form.querySelector('[data-multi-targets]');const sample=el.form.querySelector('[data-linear-fill]');if(sample)sample.hidden=primary?.subject_name!=='Алгебра';if(extra&&primary)extra.innerHTML='<p class="muted">Дополнительно отправить:</p>'+state.user.roles.filter(r=>r.role==='teacher'&&r.subject_id===primary.subject_id&&r.class_id!==primary.class_id).map(r=>`<label class="work-confirm"><input type="checkbox" name="extra_scope" value="${r.id}">${html(r.class_name)} · ${html(r.subject_name)}</label>`).join('');return;}
-  if(el.name==='linear_example'){const form=el.form,file=form.querySelector('[name=photo_file]');file.required=!el.value;if(el.value){file.value='';if(!form.elements.assessment_id.value&&form.elements.title){form.elements.title.value='Линейные уравнения';form.elements.task.value=el.dataset.task;form.elements.task_photo_file.value='';}}const preview=form.querySelector('[data-linear-preview]');if(preview){preview.hidden=!el.value;if(el.value)preview.src='/assets/linear-demo/'+el.value+'.jpg';else preview.removeAttribute('src');}return;}
-  if(el.name==='photo_file'&&el.files?.length){const sample=el.form.querySelector('[name=linear_example]');if(sample){sample.value='';sample.dispatchEvent(new Event('change',{bubbles:true}));}el.required=true;return;}
+  if(el.name==='linear_example'){
+    const file=el.form.querySelector('[name=photo_file]'), img=el.form.querySelector('[data-linear-preview]');file.required=!el.value;
+    if(el.value){file.value='';if(!el.form.elements.assessment_id.value&&el.form.elements.title){el.form.elements.title.value='Линейные уравнения';el.form.elements.task.value='1. Реши уравнение: x + 7 = 12.\n2. Реши уравнение: 3x + 4 = 19.\n3. Реши уравнение: 2(x − 3) = 10.\n4. Реши уравнение: −(x − 4) = 9.';el.form.elements.task_photo_file.value='';}if(img){img.src='/assets/linear-demo/'+el.value+'.jpg';img.hidden=false;}}else if(img){img.hidden=true;img.removeAttribute('src');}return;}
+  if(el.name==='photo_file'&&el.files?.length){const sample=el.form.querySelector('[name=linear_example]');if(sample)sample.value='';const img=el.form.querySelector('[data-linear-preview]');if(img){img.hidden=true;img.removeAttribute('src');}el.required=true;return;}
   if(el.matches('[data-shared-assessment]')){
     review.assessmentId=el.value?Number(el.value):null;
     const assessment=review.data?.assessments?.find(a=>a.id===review.assessmentId);
@@ -602,7 +607,7 @@ root.addEventListener('click',async (event) => {
     return;
   }
   if(button.hasAttribute('data-close-pupil')){learnerCurrent=null;showDashboard();return;}
-  if(button.dataset.pupilProfile){try{const initial=state.scope;const result=await api('learner-progress?scope='+Number(button.dataset.pupilScope)+'&student='+Number(button.dataset.pupilProfile));if(initial!==state.scope||state.page!=='accounts')return;learnerCurrent=result;showDashboard();}catch(e){alert(e.message);}return;}
+  if(button.dataset.pupilProfile){try{const initial=state.scope;const result=await api('learner-progress?scope='+Number(button.dataset.pupilScope)+'&student='+Number(button.dataset.pupilProfile));if(initial!==state.scope||state.page!=='classes')return;learnerCurrent=result;showDashboard();}catch(e){alert(e.message);}return;}
   if(button.dataset.profileScope||button.dataset.teacherScope){const id=Number(button.dataset.profileScope||button.dataset.teacherScope),dest=state.user.roles.find(r=>r.role==='teacher'&&r.id===id);if(!dest||id===state.scope)return;state.scope=id;state.classId=null;learnerCurrent=null;Object.assign(review,{data:null,work:null,assessmentId:null,queueAssessment:null,view:'cards',queue:'submitted',archived:false});Object.assign(practice,{data:null,manualDraft:null,recommendation:null,topicOverride:'',activeDraft:null,testView:'create',filter:'',homework:null});Object.assign(journal,{data:null,period:'',pair:null,editing:null});try{await loadDashboard();}catch(e){alert(e.message);}return;}
   if(button.hasAttribute('data-linear-fill')){const form=button.closest('form');form.elements.title.value='Линейные уравнения';form.elements.task.value=button.dataset.task;form.elements.criteria.value=button.dataset.criteria;return;}
   if(button.hasAttribute('data-return-work')){const reason=window.prompt('Что ученику нужно исправить?');if(!reason?.trim())return;try{await api(workUrl('works/'+review.work.id+'/return'),{reason});review.work=null;review.view='queue';review.queue='returned';review.data=await api(workUrl());showDashboard();notifySuccess('Работа возвращена','Ученик может загрузить исправление.');}catch(e){const status=root.querySelector('[data-work-status]');if(status)status.textContent=e.message;}return;}
@@ -1028,14 +1033,15 @@ root.addEventListener('submit',async (event) => {
       {
         const hasTaskPhoto = Boolean(data.task_photo_file?.size);
         if (data.work_type!=='homework' && !data.assessment_id && !String(data.task||'').trim() && !hasTaskPhoto) throw new Error('Введите условия заданий или прикрепите их фото.');
-        if(data.linear_example){delete input.photo;}else {delete input.linear_example;input.photo=await encodeNotebook(data.photo_file);}
+        if(['linear_no_errors','linear_one_error','linear_many_errors'].includes(data.linear_example)){const response=await fetch('/assets/linear-demo/'+data.linear_example+'.jpg');if(!response.ok)throw Error('Образец недоступен');const blob=await response.blob();input.photo=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('Не удалось прочитать образец'));reader.readAsDataURL(blob);});}else input.photo=await encodeNotebook(data.photo_file);
+        delete input.linear_example;
         if (hasTaskPhoto) input.task_photo=await encodeNotebook(data.task_photo_file);
       }
       delete input.photo_file;
       delete input.task_photo_file;
       if(state.scope!==uploadScope||!form.isConnected||state.page!=='works')return;
       const result = await api(workUrl('works',uploadScope),input);
-      if(state.scope===uploadScope&&state.page==='works'&&form.isConnected){review.data=await api(workUrl());review.work=null;review.assessmentId=null;review.view=state.data.scope.role==='teacher'?'queue':'cards';review.queue='submitted';showDashboard();notifySuccess('Решение успешно загружено',state.data.scope.role==='teacher'?'Работа в очереди проверки.':'Учитель получил вашу работу.');}
+      if(state.scope===uploadScope&&state.page==='works'&&form.isConnected){review.data=await api(workUrl());review.work=null;review.assessmentId=null;review.view=state.data.scope.role==='teacher'?'queue':'cards';review.queue=result.status==='draft'?'draft':'submitted';showDashboard();notifySuccess('Решение успешно загружено',state.data.scope.role==='teacher'?'Работа в очереди проверки.':'Учитель получил вашу работу.');}
     } else {
       const result = await api(form.dataset.action+'?scope='+state.scope,data);
       if (form.dataset.action==='grades') {
@@ -1117,17 +1123,18 @@ async function reviewClick(button,event) {
   const match = (key) => button.hasAttribute('data-work-'+key);
   if (match('analyze')) {
     const status=root.querySelector('[data-work-status]');
-    if(review.work.key_available&&review.work.findings.length&&!window.confirm('Заменить текущие замечания результатом сверки с ключом?'))return;
-    if(!review.work.example&&!review.work.key_available&&!window.confirm('Фото решения, фото условий и введённый текст (если есть) будут переданы GigaChat для анализа. Убедитесь, что имя, школа, класс и другие личные данные скрыты. Продолжить?'))return;
+    const live=button.dataset.reviewMode==='gigachat';
+    if(!live&&review.work.key_available&&review.work.findings.length&&!window.confirm('Заменить текущие замечания результатом сверки с ключом?'))return;
+    if(!review.work.example&&(live||!review.work.key_available)&&!window.confirm('Фото решения, фото условий и введённый текст (если есть) будут переданы GigaChat для анализа. Убедитесь, что имя, школа, класс и другие личные данные скрыты. Продолжить?'))return;
     const controls=[...root.querySelectorAll('.review-shell [data-work-analyze],.review-shell [data-work-publish] button')];controls.forEach(b=>b.disabled=true);
 
     const originalLabel=button.textContent;button.textContent='Проверяем…';
-    status.textContent=review.work.example||review.work.key_available?'Сверяем с ключом…':'GigaChat проверяет фото. Это может занять до минуты. При пустом результате проводится повторная сверка.';
+    status.textContent=!live&&(review.work.example||review.work.key_available)?'Сверяем с ключом…':'GigaChat проверяет фото. Это может занять до минуты. При пустом результате проводится повторная сверка.';
     const id=review.work.id;
     const scope=state.scope;
     try {
-      await api(workUrl('works/'+id+'/analyze'),{confirmPrivacy:true});
-      if (state.scope===scope && review.work?.id===id){await openWork(id);const feedback=root.querySelector('[data-work-status]');if(feedback)feedback.textContent=review.work.model==='catalog'?'Сверка с ключом завершена · замечаний: '+review.work.findings.length+'. Подтвердите результат.':review.work.findings.length?'Проверка завершена · замечаний: '+review.work.findings.length+'. Проверьте их перед публикацией.':'Проверка завершена. Замечаний нет в ответе ИИ; необходима сверка учителем.';}
+      await api(workUrl('works/'+id+'/analyze'),{confirmPrivacy:true,mode:live?'gigachat':'catalog'});
+      if (state.scope===scope && review.work?.id===id){await openWork(id);const feedback=root.querySelector('[data-work-status]');if(feedback)feedback.textContent=review.work.findings.length?'Проверка завершена · замечаний: '+review.work.findings.length+'. Проверьте их перед публикацией.':review.work.model==='catalog'?'По ключу ошибок нет. Подтвердите результат.':'Проверка завершена. Замечаний нет в ответе ИИ; необходима сверка учителем.';}
     } catch (error) {status.textContent=error.message;} finally {controls.forEach(b=>b.disabled=false);button.textContent=originalLabel;}
     return;
   }

@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import {linearRoots,reviewEvidence,independentLinearEvidence,workEndpoint} from '../worker/work-review.js';
+const task='1. Решите уравнение: x + 9 = 16.\n2. Решите уравнение: 4x − 5 = 19.\n3. Решите уравнение: 3(x + 2) = 21.\n4. Решите уравнение: 5x − 3 = 2x + 12.\nЗапишите все промежуточные преобразования и ответ.';
+const criteria='4 балла — оценка 5.\n3 балла — оценка 4.\n2 балла — оценка 3.\n0–1 балл — оценка 2.';
+const work={task,criteria,id:1,class_id:1,subject_id:1,student_id:5,status:'submitted',title:'Проверка',photo:'/9j/AAAA',findings:[],created_at:'2026-12-09T00:00:00Z'};
+assert.deepEqual([...linearRoots(task).values()],[7,6,5,5]);
+assert.deepEqual([...linearRoots('1) −(x−4)=9\n2) (x+2)/3=4\n3) 2(x−3)=10\n4) 0,5x=1,5').values()].map(v=>Number(v.toPrecision(12))),[-5,10,8,3]);
+for(const unsupported of ['1. x*x=4','1. x=2\n2. Нарисуй график','1. x=x','1. 1/x=2','1. x=1; alert(1)'])assert.equal(linearRoots(unsupported),null);
+const first=values=>({checks:values.map((v,i)=>({task:String(i+1),actual:'x = '+v,expected:'x = '+v,status:'correct'})),findings:[],suggested_value:5,grade_reason:'Все верно'});
+const read=values=>({checks:values.map((v,i)=>({task:String(i+1),actual:'x = '+v,status:'read',box:[.1,.1+i*.2,.2,.08]})),findings:[]});
+const actual=['7','3,5','5','3'];
+const expected=['7','6','5','5'];
+const falsePerfect=reviewEvidence(first(actual),work);
+assert.equal(falsePerfect.advice.value,5);
+let result=independentLinearEvidence(falsePerfect,read(actual),work);
+assert.equal(result.advice.value,3);assert.equal(result.advice.wrong,2);assert.deepEqual(result.findings.map(f=>f.task),['2','4']);assert.ok(result.findings.every(f=>f.box));
+result=independentLinearEvidence(reviewEvidence(first(expected),work),read(actual),work);
+assert.equal(result.advice.value,null);assert.equal(result.advice.uncertain,2);assert.ok(result.findings.every(f=>f.kind==='manual'));
+assert.equal(independentLinearEvidence(falsePerfect,null,work).advice.value,null);
+assert.equal(independentLinearEvidence(reviewEvidence(first(expected),work),read(expected),work).advice.value,5);
+assert.equal(independentLinearEvidence(falsePerfect,read(actual),{...work,criteria:'Особая оценка по решению учителя'}).advice.value,null);
+let calls=0,reserved=0,saved;
+const realFetch=globalThis.fetch;
+globalThis.fetch=async (url,options)=>{const body=JSON.parse(options.body);calls++;if(calls===1){assert.equal(body.reviewVersion,2);return Response.json({ok:true,data:first(actual)});}assert.equal(body.reviewVersion,3);assert.equal(body.task,'');assert.equal(body.criteria,'');assert.equal(body.task_photo,null);return Response.json({ok:true,data:read(actual)});};
+try{await workEndpoint({path:'/api/works/1/analyze',method:'POST',input:{confirmPrivacy:true},scope:{role:'teacher',class_id:1,subject_id:1,subject_name:'Алгебра'},user:3,works:[work],students:[{id:5}],save:async item=>{saved=item;},env:{GIGACHAT_AUTH_KEY:'fake',GIGACHAT_RELAY_URL:'https://relay.example.test'},demo:false,check:(ok,_,msg)=>{if(!ok)throw Error(msg);},reserveAI:async()=>{reserved++;}});assert.equal(calls,2);assert.equal(reserved,2);assert.equal(saved.suggested_value,3);assert.equal(saved.value,undefined);assert.equal(saved.status,'draft');}finally{globalThis.fetch=realFetch;}
+console.log('OK: independent linear equation solver, false perfect grade corrected, separate image-only transcription, disagreement/quota uncertainty, supported rubric, real endpoint with two mocked metered calls.');

@@ -1,6 +1,6 @@
 import { gigachatReview } from './gigachat.js';
 import { skillId } from './practice.js';
-import {demoWorksheet,demoWorkEntries,linearWorksheet,linearEntries} from './demo-work-bank.js';
+import {demoWorksheet,demoWorkEntries,linearWorksheet,linearWorkEntries} from './demo-work-bank.js';
 export const workRoles = ['teacher', 'student'];
 export const photoLimit = 350_000;
 export const assessmentType = a => a?.work_type==='homework'?'homework':'control';
@@ -118,6 +118,75 @@ export function reviewEvidence(result,work){
   return {findings,advice,checks};
 }
 
+// A deliberately small arithmetic parser: only affine expressions in x.
+// Never evaluate source strings as JavaScript. Unsupported syntax stays manual.
+function affineExpression(source){
+  const s=source.replace(/[−–—]/g,'-').replace(/[×·]/g,'*').replace(/÷/g,'/').replace(/,/g,'.').replace(/х/gi,'x').replace(/\s/g,'').toLowerCase();
+  if(!s||s.length>150||!/^[0-9.x()+*/-]+$/.test(s))return null;
+  const tokens=s.match(/\d+(?:\.\d+)?|\.\d+|[x()+*/-]/g)||[];
+  if(tokens.join('')!==s||tokens.length>100)return null;
+  let i=0;
+  function atom(){const t=tokens[i++];if(t==='+'||t==='-'){const q=atom();return t==='-'?q.map(v=>-v):q;}if(t==='('){const q=expr();if(tokens[i++]!==')')throw Error();return q;}if(t==='x')return [1,0];if(t&&/^\d*\.?\d+$/.test(t))return [0,Number(t)];throw Error();}
+  function term(){let a=atom();while(i<tokens.length){let op=tokens[i];if(op==='*'||op==='/')i++;else if(op==='x'||op==='(')op='*';else break;const b=atom();if(op==='/'){if(b[0]!==0||b[1]===0)throw Error();a=a.map(v=>v/b[1]);}else{if(a[0]!==0&&b[0]!==0)throw Error();a=[a[0]*b[1]+a[1]*b[0],a[1]*b[1]];}}return a;}
+  function expr(){let a=term();while(tokens[i]==='+'||tokens[i]==='-'){const sign=tokens[i++]==='+'?1:-1;const b=term();a=[a[0]+sign*b[0],a[1]+sign*b[1]];}return a;}
+  try{const a=expr();return i===tokens.length&&a.every(Number.isFinite)?a:null;}catch{return null;}
+}
+export function linearRoots(task){
+  const rows=[...String(task||'').matchAll(/(?:^|\n)\s*(?:№\s*)?(\d{1,2})[.)]\s*([^\n]+)/g)];
+  if(!rows.length||rows.length>12)return null;
+  const roots=new Map();
+  for(const [,id,raw] of rows){
+    const equation=raw.replace(/^\s*(?:реши(?:те)?\s+уравнение\s*[:.]?\s*)/i,'').replace(/[.;]\s*$/,'').split('=');
+    if(equation.length!==2||roots.has(String(Number(id))))return null;
+    const a=affineExpression(equation[0]),b=affineExpression(equation[1]);
+    if(!a||!b||Math.abs(a[0]-b[0])<1e-12)return null;
+    const root=(b[1]-a[1])/(a[0]-b[0]);if(!Number.isFinite(root))return null;
+    roots.set(String(Number(id)),root);
+  }
+  return roots;
+}
+function readRoot(text){
+  const s=String(text||'').trim().replace(/[−–—]/g,'-').replace(/,/g,'.').replace(/х/gi,'x').replace(/^\s*(?:ответ\s*:\s*)?(?:x\s*=\s*)?/i,'').trim();
+  if(!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:\s*\/\s*[+-]?\d+(?:\.\d+)?)?$/.test(s))return null;
+  const a=s.split('/').map(Number),v=a.length===2?a[0]/a[1]:a[0];return Number.isFinite(v)?v:null;
+}
+function sameRoot(a,b){return a!==null&&b!==null&&Math.abs(a-b)<=1e-9*Math.max(1,Math.abs(a),Math.abs(b));}
+function rootLabel(n){return 'x = '+String(Number(n.toPrecision(12))).replace('.',',');}
+function standardLinearGrade(work,wrong,total){
+  const rubric=String(work.criteria||'');
+  if(/5\s*[−–-]\s*число ошибок/i.test(rubric))return Math.max(1,5-wrong);
+  // Recognize the explicit four-task 4/3/2/0–1-point rubric or the default scale.
+  const standard=!rubric.trim()||total===4&&/4\s*(?:балл\S*\s*)?[—–−-]\s*(?:оценка\s*)?5\b/i.test(rubric)&&/3\s*(?:балл\S*\s*)?[—–−-]\s*(?:оценка\s*)?4\b/i.test(rubric)&&/2\s*(?:балл\S*\s*)?[—–−-]\s*(?:оценка\s*)?3\b/i.test(rubric)&&/0\s*[—–−-]\s*1\s*(?:балл\S*\s*)?[—–−-]\s*(?:оценка\s*)?2\b/i.test(rubric);
+  if(!standard)return null;
+  const ratio=(total-wrong)/total;return ratio===1?5:ratio>=.75?4:ratio>=.5?3:2;
+}
+export function independentLinearEvidence(first,reading,work,roots=linearRoots(work.task)){
+  if(!roots)return first;
+  const raw=Array.isArray(reading?.checks)?reading.checks:[];
+  const checks=[],findings=[];
+  for(const [task,root] of roots){
+    const a=first.checks.filter(c=>c.task===task),b=raw.filter(c=>String(c?.task).trim()===task);
+    const actual=a.length===1?a[0].actual:'',second=b.length===1?workText(b[0].actual,300):'';
+    const ar=readRoot(actual),br=readRoot(second),expected=rootLabel(root);
+    const previous=first.findings.filter(f=>f.task===task);
+    const evidence={task,actual:second||actual,expected,status:'manual'};
+    if(a.length!==1||b.length!==1||a[0].status==='manual'||b[0].status==='manual'||!sameRoot(ar,br)||previous.some(f=>f.kind==='manual')){
+      evidence.actual='Первое чтение: '+(actual||'не прочитано')+'; второе: '+(second||'не прочитано');
+      findings.push({task,kind:'manual',skill:'Сверка ответа',skill_id:null,comment:'Независимые чтения не подтверждают один ответ. '+evidence.actual+'. Вычисленный корень: '+expected+'. Сверьте фото вручную.',box:workBox(b[0]?.box)});
+    }else if(!sameRoot(br,root)){
+      evidence.status='error';findings.push({task,kind:'error',skill:'Линейные уравнения',skill_id:skillId('Линейные уравнения'),comment:'На фото: '+second+'. Вычисленный корень: '+expected+'. Проверьте знаки и преобразования уравнения.',box:workBox(b[0]?.box)||previous.find(f=>f.kind==='error')?.box||null});
+    }else if(previous.some(f=>f.kind==='error')||a[0].status==='error'){
+      // A correct root does not prove that the intermediate steps are correct.
+      evidence.status='manual';findings.push({task,kind:'manual',skill:'Проверка преобразований',skill_id:null,comment:'Итоговый корень верен, но первый разбор отметил ошибку в решении. Сверьте промежуточные строки. '+previous.map(f=>f.comment).join(' '),box:previous.find(f=>f.box)?.box||null});
+    }else evidence.status='correct';
+    checks.push(evidence);
+  }
+  const wrong=checks.filter(c=>c.status==='error').length,uncertain=checks.filter(c=>c.status==='manual').length;
+  const value=uncertain?null:standardLinearGrade(work,wrong,checks.length);
+  const reason=uncertain?'Часть ответов требует ручной сверки. Автоматическая отметка не предлагается.':value===null?'Корни вычислены и ответы сверены. Нестандартные критерии оценки применяет учитель.':'Корни вычислены программой, два чтения фото сопоставлены. Ошибок в ответах: '+wrong+' из '+checks.length+'. Промежуточные преобразования и итоговую отметку подтверждает учитель.';
+  return {checks,findings:workFindings(findings),advice:{value,reason,total:checks.length,wrong,uncertain,basis:value===null?'manual':'linear-independent'}};
+}
+
 export function classErrorTopics(works,assignments=[]) {
   const groups=new Map();
   for(const work of works.filter(w=>w.status==='published')){
@@ -155,7 +224,7 @@ export function demoReview() {
     box:[.13,.36,.61,.16]}];
 }
 
-export async function workEndpoint({path,method,input,scope,user,works,students,assessments=[],practiceAssignments=[],saveAssessment,save,env,demo,aiEnabled=Boolean(env.GIGACHAT_AUTH_KEY?.trim()),catalogAssets={},linearSubjectId=null,check,reserveAI}) {
+export async function workEndpoint({path,method,input,scope,user,works,students,assessments=[],practiceAssignments=[],saveAssessment,save,env,demo,aiEnabled=Boolean(env.GIGACHAT_AUTH_KEY?.trim()),catalogAssets={},check,reserveAI}) {
   check(workRoles.includes(scope.role),403,'Роль не открывает этот раздел');
   const mode = aiEnabled ? 'gigachat' : 'local';
   const visible = works.filter(row=>workAccess(row,scope,user));
@@ -164,11 +233,11 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
   // paired with the original worksheet. Legacy records can still be displayed.
   const keyEntry=demoWorkEntries.find(e=>e.id==='work-01');
   const catalogEnabled=Boolean(demo&&(scope.role==='teacher'?scope.subject_name==='Алгебра':shared.some(a=>assessmentType(a)==='homework'&&a.task===demoWorksheet.task)));
-  const catalogUrl=id=>'/assets/'+(linearEntries.some(e=>e.id===id)?'linear-demo':'demo-works')+'/'+id+'.jpg';
-  const linearMatch=a=>Boolean(demo&&a&&a.subject_id===linearSubjectId&&a.task===linearWorksheet.task&&!a.task_photo&&(!a.criteria||a.criteria===linearWorksheet.criteria));
+  const catalogUrl=id=>'/assets/'+(linearWorkEntries.some(e=>e.id===id)?'linear-demo/':'demo-works/')+id+'.jpg';
+  const linearMatches=(task,photo,criteria)=>task===linearWorksheet.task&&!photo&&(!criteria||criteria===linearWorksheet.criteria);
+  const keyFor=work=>linearMatches(work.task,work.task_photo,work.criteria)?linearWorkEntries.find(e=>e.id===work.catalog_id):keyEntry&&work.catalog_id===keyEntry.id&&work.task===demoWorksheet.task&&!work.task_photo&&(!work.criteria||work.criteria===demoWorksheet.criteria)?keyEntry:null;
   const assessmentFor = work => shared.find(row=>row.id===work.assessment_id);
-  const keyFor=work=>linearMatch(work)?linearEntries.find(e=>e.id===work.catalog_id&&catalogAssets[catalogUrl(e.id)]?.body):keyEntry&&work.catalog_id===keyEntry.id&&work.task===demoWorksheet.task&&!work.task_photo&&(!work.criteria||work.criteria===demoWorksheet.criteria)?keyEntry:null;
-  const keyAvailable=work=>Boolean(keyFor(work));
+  const keyAvailable=work=>Boolean(demo&&keyFor(work));
   const expanded = work => {
     const a=assessmentFor(work), typed={...work,work_type:workType(work)};
     const full=a?{...typed,task:a.task,task_photo:a.task_photo,...(scope.role==='teacher'?{criteria:a.criteria}: {})}:typed;
@@ -177,7 +246,7 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
   const sharedViews = shared.map(a=>{
     const submissions=visible.filter(w=>w.assessment_id===a.id);
     const {criteria,...publicAssessment}=a;
-    return {...(scope.role==='teacher'?a:publicAssessment),work_type:assessmentType(a),linear_bank:linearMatch(a),has_conditions:Boolean(a.task||a.task_photo),submitted_count:submissions.filter(w=>w.status!=='returned').length,submission_status:scope.role==='teacher'?submissions.map(w=>({student_id:w.student_id,status:w.status})):submissions[0]?.status||null,published_count:submissions.filter(w=>w.status==='published').length,
+    return {...(scope.role==='teacher'?a:publicAssessment),work_type:assessmentType(a),has_conditions:Boolean(a.task||a.task_photo),submitted_count:submissions.filter(w=>w.status!=='returned').length,submission_status:scope.role==='teacher'?submissions.map(w=>({student_id:w.student_id,status:w.status})):submissions[0]?.status||null,published_count:submissions.filter(w=>w.status==='published').length,
       returned_count:submissions.filter(w=>w.status==='returned').length,student_count:scope.role==='teacher'?students.length:1};
   }).reverse();
   if (method === 'GET') {
@@ -231,14 +300,8 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
     const legacyEntry=catalogEnabled&&rawPhoto&&keyEntry&&
       (assessment?assessment.task===demoWorksheet.task&&!assessment.task_photo&&(!assessment.criteria||assessment.criteria===demoWorksheet.criteria):workText(input.task,1200)===demoWorksheet.task&&!input.task_photo)&&
       catalogAssets[catalogUrl(keyEntry.id)]?.body===rawPhoto ? keyEntry:null;
-    let selectedEntry=null;
-    if(input.linear_example){
-      check(typeof input.linear_example==='string'&&!input.photo&&!input.task_photo,400,'Выберите либо образец, либо собственное фото');
-      selectedEntry=linearEntries.find(e=>e.id===input.linear_example);
-      check(selectedEntry&&catalogAssets[catalogUrl(selectedEntry.id)]?.body,400,'Образец не найден');
-      check(linearMatch(assessment||{subject_id:subject,task:workText(input.task,1200),criteria:input.criteria,task_photo:null}),400,'Образец подходит только к готовому набору линейных уравнений');
-    }
-    const entry=selectedEntry||legacyEntry;
+    const linearEntry=demo&&rawPhoto&&linearMatches(assessment?.task||workText(input.task,1200),assessment?assessment.task_photo:input.task_photo,assessment?assessment.criteria:workText(input.criteria,1600))&&linearWorkEntries.find(e=>catalogAssets[catalogUrl(e.id)]?.body===rawPhoto);
+    const entry=legacyEntry||linearEntry||null;
     const title = assessment?.title || workText(input.title,100);
     const task = assessment?assessment.task:workText(input.task,1200);
     const photo = entry?null:rawPhoto;
@@ -248,13 +311,13 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
     check(subject,400,'Выберите предмет');
     check(title && (work_type==='homework'||task||taskPhoto),400,'Укажите название работы и введите условия текстом или приложите фото');
     check(entry || photo,400,'Прикрепите читаемое фото страницы');
-    const previous=assessment?works.find(w=>w.assessment_id===assessment.id&&w.student_id===student):selectedEntry?works.find(w=>!w.assessment_id&&w.student_id===student&&w.class_id===scope.class_id&&w.subject_id===subject&&w.title===title&&w.task===task&&w.catalog_id===selectedEntry.id):null;
+    const previous=assessment?works.find(w=>w.assessment_id===assessment.id&&w.student_id===student):null;
     check(!previous||previous.status==='returned',409,'Работа этого ученика уже загружена. Откройте её в списке.');
     const row = {student_id:student,subject_id:subject,class_id:scope.class_id,title,task:assessment?'':task,photo,task_photo:assessment?null:taskPhoto,assessment_id:assessment?.id||null,
       work_type,source_role:scope.role,example:false,catalog_id:entry?.id||null,status:'submitted',findings:[],model:null,value:null,created_at:new Date().toISOString()};
-    if (legacyEntry) Object.assign(row,{status:'draft',findings:structuredClone(entry.findings),model:'catalog',suggested_value:entry.value});
+    if (entry) Object.assign(row,{status:'draft',findings:structuredClone(entry.findings),model:'catalog',suggested_value:entry.value});
     if(previous){row.id=previous.id;row.versions=[...(previous.versions||[]),{photo:previous.photo,catalog_id:previous.catalog_id,created_at:previous.created_at,return_reason:previous.return_reason}];}
-    return {status:201,data:{id:await save(row,previous||undefined)}};
+    return {status:201,data:{id:await save(row,previous||undefined),status:row.status}};
   }
 
   const match = /^\/api\/works\/(\d+)\/(analyze|publish|return)$/.exec(path);
@@ -272,13 +335,13 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
   check(!linked||linked.task||linked.task_photo,400,'Сначала добавьте условия в карточку общей работы');
   if (match[2]==='analyze') {
     const full=expanded(row);
-    const entry=keyFor(full);
+    const entry=keyAvailable(full)&&input.mode!=='gigachat'?keyFor(full):null;
     if(entry){
       await save({...row,status:'draft',findings:structuredClone(entry.findings),model:'catalog',suggested_value:entry.value,grade_advice:null,review_checks:[]},row);
       return {data:{id:row.id}};
     }
     // The seeded fictional worksheets retain an asset reference rather than storing JPEG bytes in D1.
-    const referenced=demo&&[...demoWorkEntries,...linearEntries].some(e=>e.id===row.catalog_id)?catalogAssets[catalogUrl(row.catalog_id)]:null;
+    const referenced=demo&&[...demoWorkEntries,...linearWorkEntries].some(e=>e.id===row.catalog_id)?catalogAssets[catalogUrl(row.catalog_id)]:null;
     const image=full.photo||(referenced?.mime==='image/jpeg'&&referenced.base64?referenced.body:null);
     check(!row.example&&mode==='gigachat'&&image,503,'GigaChat недоступен. Проверьте соединение или разберите работу вручную.');
     check(input.confirmPrivacy===true,400,'Подтвердите, что фото и условие не содержат личных данных перед отправкой в GigaChat');
@@ -290,7 +353,16 @@ export async function workEndpoint({path,method,input,scope,user,works,students,
       const audit='Проверь ВСЕ номера по порядку, не только первые строки. Для каждого номера сначала самостоятельно реши данное условие, затем внимательно прочитай фактический итог ученика на фото и сравни. Особое внимание знакам + и −, свободным членам, коэффициентам и промежуточным равенствам. Не считай ответ верным только потому, что ход решения похож. Если невозможно прочитать ответ, верни manual с номером. В список findings включай только реальные несоответствия и нечитаемые фрагменты.';
       const criteria=(extra)=>[workText(full.criteria,Math.max(0,1599-extra.length)),extra].filter(Boolean).join('\n');
       analysis=reviewEvidence(await gigachatReview({...full,photo:image,criteria:criteria(audit),reviewVersion:2},env),full);findings=analysis.findings;
-      if(!findings.length&&!analysis.advice?.value){
+      const roots=linearRoots(full.task);
+      if(roots){
+        // Independent transcription gets only the solution image, no answer key.
+        let reading=null;
+        try{
+          if(reserveAI)await reserveAI();
+          reading=await gigachatReview({photo:image,task:'',criteria:'',reviewVersion:3},env);
+        }catch(error){/* No second reading: withhold grade, keep manual evidence. */}
+        analysis=independentLinearEvidence(analysis,reading,full,roots);findings=analysis.findings;
+      }else if(!findings.length&&!analysis.advice?.value){
         // A successful yet empty vision result can be a false negative.
         // Spend a separately metered request and never fabricate a finding.
         try{

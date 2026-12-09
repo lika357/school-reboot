@@ -280,76 +280,18 @@ export const demoWorkEntries = [
   }
 ];
 
-// V65: exact fictional images, not AI-generated feedback at runtime.
-export const linearWorksheet = {task:"1. Реши уравнение: x + 7 = 12.\n2. Реши уравнение: 3x + 4 = 19.\n3. Реши уравнение: 2(x − 3) = 10.\n4. Реши уравнение: −(x − 4) = 9.",criteria:"Каждое полностью верное решение — 1 балл. 4 балла — 5; 3 — 4; 2 — 3; 0–1 — 2. Учитывать эквивалентные преобразования. Правильные корни: №1 x=5; №2 x=5; №3 x=8; №4 x=−5."};
-export const linearEntries = [
-  {
-    "id": "linear_no_errors",
-    "value": 5,
-    "findings": []
-  },
-  {
-    "id": "linear_one_error",
-    "value": 4,
-    "findings": [
-      {
-        "task": "3",
-        "skill": "Решение линейного уравнения",
-        "skill_id": "linear",
-        "comment": "Умножь на 2 оба слагаемых: 2(x − 3) = 2x − 6. Тогда 2x = 16, x = 8.",
-        "kind": "error",
-        "box": [
-          0.17,
-          0.6,
-          0.28,
-          0.05
-        ]
-      }
-    ]
-  },
-  {
-    "id": "linear_many_errors",
-    "value": 2,
-    "findings": [
-      {
-        "task": "1",
-        "skill": "Знаки при переносе",
-        "skill_id": "transfer",
-        "comment": "Вычти 7 из обеих частей: x = 12 − 7 = 5, а не 19.",
-        "kind": "error",
-        "box": [
-          0.17,
-          0.206,
-          0.24,
-          0.048
-        ]
-      },
-      {
-        "task": "2",
-        "skill": "Решение линейного уравнения",
-        "skill_id": "linear",
-        "comment": "Раздели обе части 3x = 15 на 3: x = 5.",
-        "kind": "error",
-        "box": [
-          0.17,
-          0.49,
-          0.18,
-          0.04
-        ]
-      },
-      {
-        "task": "4",
-        "skill": "Минус перед скобками",
-        "skill_id": "minus",
-        "comment": "Минус меняет оба знака: −(x − 4) = −x + 4. Тогда −x = 5, x = −5.",
-        "kind": "error",
-        "box": [
-          0.17,
-          0.804,
-          0.25,
-          0.04
-        ]
-      }
-    ]
-  }
+// v65: three synthetic JPEGs with the exact same four linear equations.
+export const linearWorksheet = {
+ title:'Линейные уравнения',
+ task:'1. Реши уравнение: x + 7 = 12.\n2. Реши уравнение: 3x + 4 = 19.\n3. Реши уравнение: 2(x − 3) = 10.\n4. Реши уравнение: −(x − 4) = 9.',
+ criteria:'Каждое полностью верное решение — 1 балл. 4 балла — 5; 3 — 4; 2 — 3; 0–1 — 2. Учитывать эквивалентные преобразования. Правильные корни: №1 x=5; №2 x=5; №3 x=8; №4 x=−5.'
+};
+export const linearWorkEntries = [
+ {id:'linear_no_errors',value:5,findings:[]},
+ {id:'linear_one_error',value:4,findings:[{task:'3',kind:'error',skill:'Раскрытие скобок',skill_id:'linear',comment:'Множитель 2 относится к обоим слагаемым: 2x − 6 = 10, 2x = 16, x = 8. Не 6,5.',box:[.17,.604,.28,.13]}]},
+ {id:'linear_many_errors',value:2,findings:[
+ {task:'1',kind:'error',skill:'Знаки при переносе',skill_id:'transfer',comment:'Вычти 7 из обеих частей: x = 12 − 7 = 5, не 19.',box:[.17,.209,.31,.078]},
+ {task:'2',kind:'error',skill:'Решение линейного уравнения',skill_id:'linear',comment:'Из 3x = 15 следует x = 15 / 3 = 5, не 15.',box:[.17,.495,.21,.048]},
+ {task:'4',kind:'error',skill:'Минус перед скобками',skill_id:'minus',comment:'−(x − 4) = −x + 4. Тогда −x = 5, x = −5, не −13.',box:[.17,.805,.32,.13]}
+ ]}
 ];

@@ -7,6 +7,11 @@ export function learnerProfileMarkup(data,html){
 export function teacherClassCards(roles,active,html){
  return `<nav class="learner-class-cards" aria-label="Выбор класса и предмета">${roles.filter(r=>r.role==='teacher').map(r=>`<button type="button" class="secondary" data-profile-scope="${r.id}" aria-pressed="${r.id===active}"><strong>${html(r.class_name)}</strong><small>${html(r.subject_name)} · ${r.id===active?'Открыт':'Посмотреть'}</small></button>`).join('')}</nav>`;
 }
-export function learnerRoster(groups,html,active){
- return groups.map(g=>`<details class="panel learner-group"><summary><strong>${html(g.scope.class_name)} · ${html(g.scope.subject_name)}</strong><small>${g.accounts.length} учеников</small></summary><button type="button" class="secondary" data-teacher-scope="${g.scope.id}" ${g.scope.id===active?'disabled':''}>${g.scope.id===active?'Текущий класс':'Выбрать рабочим классом'}</button>${g.accounts.map(p=>`<button type="button" class="secondary learner-pupil" data-pupil-profile="${p.id}" data-pupil-scope="${g.scope.id}">${html(p.name)} <span>Карта знаний →</span></button>`).join('')}</details>`).join('');
+export function learnerRoster(groups,html,active=null){
+ const classes=new Map();
+ for(const g of groups){const id=g.scope.class_id;if(!classes.has(id))classes.set(id,[]);classes.get(id).push(g);}
+ return [...classes.values()].map(list=>{
+   const first=list[0], selected=list.find(g=>g.scope.id===active), roster=selected||first;
+   return `<details class="learner-group class-roster" ${selected?'open':''}><summary><strong>${html(first.scope.class_name)}</strong><small>${roster.accounts.length} учеников · ${html(list.map(g=>g.scope.subject_name).join(', '))}${selected?' · Рабочий класс':''}</small></summary>${list.map(g=>`<div class="class-roster-subject"><button type="button" class="secondary" data-profile-scope="${g.scope.id}" aria-pressed="${g.scope.id===active}">${html(g.scope.subject_name)} · ${g.scope.id===active?'Выбран':'Выбрать для журнала и работ'}</button>${g.accounts.map(p=>`<button type="button" class="secondary learner-pupil" data-pupil-profile="${p.id}" data-pupil-scope="${g.scope.id}">${html(p.name)} <span>Карта знаний →</span></button>`).join('')||'<p class="muted">В классе пока нет учеников.</p>'}</div>`).join('')}</details>`;
+ }).join('')||'<p class="muted">Нет назначенных классов.</p>';
 }
