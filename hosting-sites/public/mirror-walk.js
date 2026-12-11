@@ -9,14 +9,23 @@ export function enterRoom(host, school, onAction, onFloor, { initialFloor = 1, r
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(1.75, devicePixelRatio || 1));
   renderer.outputColorSpace = T.SRGBColorSpace;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
   renderer.setClearColor(0, 0);
   renderer.domElement.tabIndex = 0;
   renderer.domElement.setAttribute('aria-label', 'Вид от первого лица. Для движения используй WASD или кнопки на экране');
   host.prepend(renderer.domElement);
   const tint = colors[school];
-  scene.add(new T.HemisphereLight(tint, 0x32304e, 2));
-  const light = new T.DirectionalLight(0xffe6c6, 2);
-  light.position.set(-5, 6, 4);
+  scene.add(new T.HemisphereLight(tint, 0x32304e, school === 'garden' ? 1.95 : 1.18));
+  const light = new T.DirectionalLight(0xffe6c6, 2.35);
+  light.position.set(-5, 7, -9);
+  light.castShadow = true;
+  light.shadow.mapSize.set(1024, 1024);
+  light.shadow.camera.left = -11;
+  light.shadow.camera.right = 11;
+  light.shadow.camera.top = 10;
+  light.shadow.camera.bottom = -10;
+  light.shadow.normalBias = .045;
   scene.add(light);
   const meshes = [];
   const surfaces = new Map();
@@ -27,6 +36,8 @@ export function enterRoom(host, school, onAction, onFloor, { initialFloor = 1, r
   floorTexture.repeat.set(5, 6);
   const wood = loader.load('/assets/investigation-wood.webp');
   wood.colorSpace = T.SRGBColorSpace;
+  const viewOutside = loader.load('/assets/investigation-forest.webp');
+  viewOutside.colorSpace = T.SRGBColorSpace;
   function material(color) {
     if (!surfaces.has(color)) surfaces.set(color, new T.MeshStandardMaterial({ color, roughness: .83, metalness: .17 }));
     return surfaces.get(color);
@@ -34,6 +45,8 @@ export function enterRoom(host, school, onAction, onFloor, { initialFloor = 1, r
   function box(w, h, d, x, y, z, color) {
     const obj = new T.Mesh(new T.BoxGeometry(w, h, d), material(color));
     obj.position.set(x, y, z);
+    obj.castShadow = h > .18;
+    obj.receiveShadow = true;
     scene.add(obj);
     return obj;
   }
@@ -62,14 +75,32 @@ export function enterRoom(host, school, onAction, onFloor, { initialFloor = 1, r
   textured(box(1.45, .87, .87, -3.45, 3.25, -7.6, 0xb2919b), wood);
   if (exhibited) box(.42, .42, .42, -3.45, 3.9, -7.6, tint).rotation.y = .52;
   box(1.3, .81, .78, -.9, 3.22, -7.6, 0x604550);
+  for (const height of [0, 2.8]) {
+    const pane = new T.Mesh(new T.PlaneGeometry(3.2, 2.2), new T.MeshBasicMaterial({ map: viewOutside }));
+    pane.position.set(1.6, height + 1.8, -9.93);
+    scene.add(pane);
+    for (const x of [0, 1.6, 3.2]) textured(box(.105, 2.34, .15, x, height + 1.8, -9.85, 0x7d6a64), wood);
+    for (const y of [.65, 1.8, 2.95]) textured(box(3.4, .105, .16, 1.6, height + y, -9.84, 0x7d6a64), wood);
+    textured(box(3.54, .12, .36, 1.6, height + .6, -9.81, 0xa27871), wood);
+  }
+  for (const x of [-4.6, -2.2, 4.8]) {
+    textured(box(.18, 3.05, .2, x, 1.54, -9.8, 0x93786c), wood);
+    textured(box(.18, 2.8, .2, x, 4.19, -9.8, 0x93786c), wood);
+  }
+  for (const x of [-4.6, -2.7, -.8, 1.1, 3]) {
+    for (const y of [2.91, 3.65]) textured(box(1.9, .06, .08, x, y, -5.12, 0xad8870), wood);
+    textured(box(.07, .78, .08, x - .88, 3.29, -5.12, 0xad8870), wood);
+  }
 
   const points = [
     { action: 'walk:cabinet', label: 'Шкаф', marker: new T.Vector3(-3.65, 1.48, -2.22), floor: 1 },
     { action: 'walk:bench', label: 'Стенд опыта', marker: new T.Vector3(-.5, 1.48, -2.8), floor: 1 },
     { action: 'walk:ascend', label: 'Подняться по лестнице', marker: new T.Vector3(4.1, 1.3, -.62), floor: 1 },
+    { action: 'walk:window', label: 'Посмотреть из окна', marker: new T.Vector3(1.6, 2.12, -9.48), floor: 1 },
     { action: 'walk:museum', label: 'Витрины музея', marker: new T.Vector3(-3.45, 4.35, -7.22), floor: 2 },
     { action: 'walk:museum', label: 'Стол мастерской', marker: new T.Vector3(-.9, 3.98, -7.22), floor: 2 },
     { action: 'walk:descend', label: 'Спуститься по лестнице', marker: new T.Vector3(4.1, 3.9, -5.65), floor: 2 },
+    { action: 'walk:window', label: 'Вид с верхнего этажа', marker: new T.Vector3(1.6, 4.8, -9.48), floor: 2 },
   ];
   points.forEach(point => {
     const element = document.createElement('button');
@@ -188,6 +219,7 @@ export function enterRoom(host, school, onAction, onFloor, { initialFloor = 1, r
     surfaces.forEach(s => s.dispose());
     floorTexture.dispose();
     wood.dispose();
+    viewOutside.dispose();
     renderer.dispose();
     renderer.domElement.remove();
     meshes.forEach(e => e.remove());

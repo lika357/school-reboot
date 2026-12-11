@@ -123,9 +123,9 @@ h2 { letter-spacing: -.025em; }
   transform: translate(-50%,-50%); width: var(--mw); height: 3%; border-radius: 35% 36% 58% 58%;
   background: #492832; box-shadow: inset 0 1px 0 #fbe0d4;
 }
-.portrait-archive .mouth { --mx:55%; --my:36%; --mw:13%; }
-.portrait-garden .mouth { --mx:54%; --my:49%; --mw:13%; }
-.portrait-arcade .mouth { --mx:50%; --my:44%; --mw:8%; background: #161a33; box-shadow: 0 0 5px #93f4fe; }
+.portrait-archive .mouth { --mx:54%; --my:49%; --mw:13%; }
+.portrait-garden .mouth { --mx:50%; --my:42%; --mw:12%; }
+.portrait-arcade .mouth { --mx:51%; --my:37%; --mw:11%; }
 .portrait-atelier .mouth { --mx:49%; --my:43.5%; --mw:10%; }
 .character.speaking .mouth { display: block; animation: speaking .36s steps(3) infinite alternate; }
 @keyframes speaking { from { height: 1%; } to { height: 5%; } }
@@ -204,9 +204,17 @@ textarea { resize: vertical; }
 .walk::before { background: linear-gradient(180deg,#100e172b,#180f2080), var(--room) center/cover; }
 .walk-world { position: relative; min-height: calc(100svh - 120px); }
 .walk-world canvas { position: absolute; inset: 0; outline-offset: -4px; touch-action: none; }
-.walk-title,#walk-help { position: absolute; pointer-events: none; z-index: 1; background: #111a16ed; border: 1px solid var(--edge); border-radius: 9px; left: 18px; padding: 8px 12px; max-width: calc(100% - 36px); }
+.walk-title,#walk-help,#walk-goal { position: absolute; pointer-events: none; z-index: 1; background: #111a16ed; border: 1px solid var(--edge); border-radius: 9px; left: 18px; padding: 8px 12px; max-width: calc(100% - 36px); }
 .walk-title { top: 16px; }
-#walk-help { top: 63px; font-size: 14px; color: var(--muted); }
+#walk-goal { top: 62px; font-size: 14px; color: var(--accent); }
+#walk-help { bottom: 20px; font-size: 13px; color: var(--muted); max-width: calc(100% - 195px); }
+.lore { margin-bottom: 12px; color: var(--muted); font-size: 14px; }
+.lore summary { cursor: pointer; color: var(--accent); }
+.lore p { margin: 6px 0; }
+.museum-quote { margin-top: 15px; color: var(--accent); }
+.window-view { min-height: calc(100svh - 120px); display: grid; align-items: end; padding: clamp(15px,4vw,60px); }
+.window-picture { z-index: -1; position: absolute; inset: 0; border: clamp(12px,4vw,65px) solid #312727; box-shadow: inset 0 0 80px #29231d; background: linear-gradient(90deg,transparent 49%,#312727 49.5% 50.5%,transparent 51%),url('/assets/investigation-forest.webp') center 53%/cover; }
+.window-caption { width: min(390px,100%); }
 .world-marker { position: absolute; top: 0; left: 0; z-index: 2; background: #141d18ed; border: 1px solid var(--accent); border-radius: 22px; color: var(--ink); padding: 7px 10px; white-space: nowrap; font-size: 14px; }
 .walk-controls { position: absolute; z-index: 3; bottom: 20px; right: 20px; display: grid; grid-template-columns: repeat(3,44px); gap: 5px; }
 .walk-controls button { border: 1px solid var(--edge); background: #172019ef; color: var(--ink); border-radius: 7px; height: 44px; touch-action: none; }

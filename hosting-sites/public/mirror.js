@@ -44,9 +44,9 @@ let walkFloor = 1;
 let releaseRoom;
 const artifacts = [
   ['Линза исследователя', 'Сравнивать опыты, меняя одно условие за раз', '◈'],
-  ['Печать сценографа', 'Отличать направление силы от её величины', '✿'],
-  ['Ключ испытателя', 'Проверять прогноз до запуска установки', 'ϟ'],
-  ['Компас наблюдателя', 'Объяснять, что повлияло на разгон', '✦'],
+  ['Королевские весы', 'Сравнивать массы платформ перед запуском', '✿'],
+  ['Пульт испытателя', 'Проверять параметры роботов перед тестом', 'ϟ'],
+  ['Экспедиционная лупа', 'Рассматривать снаряжение и сравнивать его массу', '✦'],
 ];
 
 const btn = (label, action, style = 'primary') => `<button class="${style}" type="button" data-do="${action}">${label}</button>`;
@@ -142,6 +142,7 @@ function navigation() {
     <button class="tab" data-do="floor:stairs" type="button" aria-current="${upstairs ? 'location' : 'false'}">Лестница</button>
     <button class="tab" data-do="floor:museum" type="button">Музей <span>${collection.size} / 4</span></button>
     <button class="tab" data-do="floor:walk" type="button" aria-current="${stage === 'walk' ? 'location' : 'false'}">От первого лица</button>
+    ${stage === 'walk' ? '<button class="tab" data-do="floor:window" type="button">Посмотреть из окна</button>' : ''}
     <button class="avatar" data-do="avatar" type="button"><img alt="" src="/assets/avatar-${avatar}.webp"><span>${avatar === 'ginger' ? 'СберКошка' : 'СберКот'}</span></button>
   </nav>`;
 }
@@ -174,7 +175,7 @@ function mirror() {
         ${track(`Правая · ${setup.mass} кг · ${setup.force} Н`, result?.second.acceleration, result?.second.distance, 'right', showing)}
       </div>
     </div>
-    ${lens ? `<p class="lens-tip"><strong>◈ Линза исследователя.</strong> ${change === 'mass' ? 'Сила одинакова. Отличается только масса.' : change === 'force' ? 'Масса одинакова. Отличается только сила.' : 'Сравни две колонки и выбери, что изменить.'}</p>` : ''}
+    ${lens ? `<p class="lens-tip"><strong>◈ ${artifacts[Object.keys(schools).indexOf(lens)][0]}.</strong> ${change === 'mass' ? 'Сила одинакова. Отличается только масса.' : change === 'force' ? 'Масса одинакова. Отличается только сила.' : 'Сравни две колонки и выбери, что изменить.'}</p>` : ''}
   </section>`;
 }
 
@@ -186,6 +187,7 @@ function experimentPanel() {
   if (stage === 'workshop') {
     return `<div class="step"><p class="kicker">Первое дело</p><h1>Одна сила, две тележки</h1>
       <p>Обе тележки весят 4 кг. На каждую действует 12 Н. Какой опыт рассудит спор?</p>
+      <details class="lore"><summary>Зачем мы проводим опыт</summary><p>${current().lore}</p></details>
       ${notes()}
       <div class="choices">${btn('Открыть шкаф с грузами', 'cabinet', 'choice')}${btn('Усилить правый двигатель', 'choose:force', 'choice')}</div>
     </div>`;
@@ -275,9 +277,11 @@ function upstairs() {
       const [name, skill, icon] = artifacts[index];
       return `<article class="artifact ${unlocked ? 'unlocked' : 'locked'}"><div class="artifact-icon" aria-hidden="true">${unlocked ? icon : '◇'}</div>
         <p class="label">${item.name}</p><h2>${name}</h2><p>${unlocked ? skill : crafted.has(id) ? 'Собрано. Этот предмет можно выставить в музее.' : 'Материалы для предмета можно найти в этой школе.'}</p>
-        ${unlocked && id === 'archive' ? btn(lens ? 'Линза уже в рюкзаке' : 'Взять линзу к стенду', 'lens', 'secondary') : ''}
+        ${unlocked ? btn(lens === id ? 'Прибор уже в рюкзаке' : id === 'archive' ? 'Взять линзу к стенду' : 'Взять прибор к стенду', 'lens:' + id, 'secondary') : ''}
       </article>`;
     }).join('')}</div>
+    ${school === 'garden' ? `<section class="workbench" aria-label="Карта экспедиций"><div><p class="label">Карта экспедиций</p><h2>Куда отправится Мира</h2></div><ul class="parts"><li>Тайны зелёного леса · лупа</li><li>Затерянный остров · компас</li><li>Мир внутри капли · микроскоп</li><li>Выше облаков · метеостанция</li><li>За горизонтом Земли · телескоп</li></ul><div>${placed.has('garden') ? btn('Открыть виды из экспедиции', 'floor:window', 'secondary') : 'Собери первое изобретение, чтобы открыть лес.'}</div></section>` : ''}
+    ${placed.has(school) ? `<p class="museum-quote">«${current().craftLine}»</p>` : ''}
     <div class="museum-actions">${btn('Спуститься по лестнице', 'floor:stairs', 'secondary')}${btn('Выбрать другую школу', 'schools', 'secondary')}</div>
   </section>`;
 }
@@ -286,7 +290,8 @@ function walk() {
   return `<section class="walk stage-surface" aria-label="Прогулка по школе">
     <div class="walk-world">
       <p class="walk-title"><strong id="walk-floor">${walkFloor} этаж</strong> · ${current().name}</p>
-      <p id="walk-help">WASD — ходить. Потяни мышью или пальцем — оглядеться. Нажми метку — открыть предмет.</p>
+      <p id="walk-goal">${walkFloor === 2 ? 'Цель: открой стол мастерской или осмотри витрины.' : collection.has(school) ? 'Цель: поднимись наверх и собери прибор.' : 'Цель: возьми груз в шкафу и проверь догадку на стенде.'}</p>
+      <p id="walk-help">WASD — ходить. Потяни мышью или пальцем — оглядеться. Нажми метку предмета.</p>
       <div class="walk-controls" aria-label="Управление движением">
         <button type="button" data-move="ArrowLeft" aria-label="Повернуть влево">↺</button>
         <button type="button" data-move="KeyW" aria-label="Идти вперёд">↑</button>
@@ -299,6 +304,13 @@ function walk() {
   </section>`;
 }
 
+function windowView() {
+  return `<section class="window-view stage-surface" aria-label="Вид из окна">
+    <div class="window-picture"></div>
+    <div class="window-caption step"><p class="label">${current().name}</p><h1>За окном</h1><p>Свет падает на листву и дорожку. Когда будешь готов, вернись к делу.</p>${btn('Вернуться в школу', 'floor:walk')}</div>
+  </section>`;
+}
+
 function render(focus = false) {
   releaseRoom?.();
   releaseRoom = undefined;
@@ -307,7 +319,7 @@ function render(focus = false) {
   if (page === 'tone') view.innerHTML = tonePicker();
   if (page === 'game') {
     const upper = ['stairs', 'museum'].includes(stage);
-    view.innerHTML = `${navigation()}${stage === 'walk' ? walk() : upper ? upstairs() :
+    view.innerHTML = `${navigation()}${stage === 'walk' ? walk() : stage === 'window' ? windowView() : upper ? upstairs() :
       `<div class="laboratory stage-surface"><div class="lab-left">${mirror()}</div>
       <div class="lab-right">${speaker()}${experimentPanel()}</div></div>`}`;
   }
@@ -319,9 +331,11 @@ function render(focus = false) {
         if (action === 'walk:cabinet') update('cabinet', 'На полке груз на четыре килограмма.');
         else if (action === 'walk:bench') update(result ? 'reflection' : 'workshop');
         else if (action === 'walk:museum') update('museum');
+        else if (action === 'walk:window') update('window');
       }, floor => {
         walkFloor = floor;
         host.querySelector('#walk-floor').textContent = floor + ' этаж';
+        host.querySelector('#walk-goal').textContent = floor === 2 ? 'Цель: открой стол мастерской или осмотри витрины.' : 'Цель: возьми груз в шкафу и проверь догадку на стенде.';
       }, { initialFloor: walkFloor, repaired: collection.has(school), exhibited: placed.has(school) });
     }).catch(() => {
       if (host.isConnected) host.querySelector('#walk-help').textContent = 'Прогулка недоступна на этом устройстве. Стенд, лестница и музей открываются кнопками вверху.';
@@ -394,7 +408,7 @@ view.addEventListener('click', event => {
   if (type === 'floor') {
     if (arg === 'workshop') {
       clearRun();
-      update('workshop', lens ? 'Линза с тобой. Подсветим параметр, который ты поменяешь.' : tones[tone].start);
+      update('workshop', lens ? 'Прибор с тобой. Подсветим параметр, который ты поменяешь.' : tones[tone].start);
     } else update(arg);
   }
   if (type === 'cabinet') { clearRun(); update('cabinet', 'На полке груз на четыре килограмма.'); }
@@ -440,10 +454,10 @@ view.addEventListener('click', event => {
     announcement.textContent = 'Артефакт выставлен в музее.';
     render();
   }
-  if (type === 'lens' && placed.has('archive')) {
-    lens = true;
+  if (type === 'lens' && placed.has(arg)) {
+    lens = arg;
     clearRun();
-    update('workshop', 'Ты взял Линзу исследователя. Она покажет, что ты изменил в установке.');
+    update('workshop', 'Прибор покажет, что ты изменил в установке.');
   }
 });
 
