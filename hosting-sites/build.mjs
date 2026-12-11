@@ -13,6 +13,14 @@ for(const [url,file,mime,base64] of [
   ['/updates/school-reboot-v37-from-v36.patch','updates/school-reboot-v37-from-v36.patch','application/octet-stream',false],
   ['/','index.html','text/html; charset=utf-8',false],
   ['/app.js','app.js','text/javascript; charset=utf-8',false],
+  ['/mirror','mirror.html','text/html; charset=utf-8',false],
+  ['/mirror/','mirror.html','text/html; charset=utf-8',false],
+  ['/mirror.html','mirror.html','text/html; charset=utf-8',false],
+  ['/mirror.css','mirror.css','text/css; charset=utf-8',false],
+  ...['mirror','mirror-lesson','mirror-content','mirror-walk'].map(name=>['/'+name+'.js',name+'.js','text/javascript; charset=utf-8',false]),
+  ...['archive','atelier','arcade','garden','archive-hero','atelier-hero','arcade-hero','garden-hero'].map(name=>{
+    const file='assets/mirror-'+name+'.webp';return ['/'+file,file,'image/webp',true];
+  }),
   ['/investigation','investigation.html','text/html; charset=utf-8',false],
   ['/investigation.html','investigation.html','text/html; charset=utf-8',false],
   ['/investigation.css','investigation.css','text/css; charset=utf-8',false],
