@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('.', import.meta.url)).replace(/[\\/]$/, '');
 const mime = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8', '.webp': 'image/webp' };
+  '.css': 'text/css; charset=utf-8', '.webp': 'image/webp', '.glb': 'model/gltf-binary' };
 const port = Number(process.env.MIRROR_PORT || 4178);
 
 createServer(async (req, res) => {

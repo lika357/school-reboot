@@ -20,12 +20,13 @@ export function calculate({ mass, force }, time = 2) {
   return { acceleration, distance: acceleration * time ** 2 / 2 };
 }
 
-export function runExperiment(change, prediction) {
+export function runExperiment(change, prediction, plan=null) {
   if (!Object.hasOwn(changes, change) || !Object.hasOwn(predictions, prediction)) {
     throw new RangeError('Выбери условие и прогноз');
   }
-  const setup = { ...changes[change] };
-  const first = calculate(base);
+  const initial=plan?{mass:plan.mass,force:plan.force}:base;
+  const setup = plan?(change==='mass'?{mass:plan.mass+plan.weight,force:plan.force}:{mass:plan.mass,force:plan.stronger}):{ ...changes[change] };
+  const first = calculate(initial);
   const second = calculate(setup);
   const observed = second.acceleration < first.acceleration ? 'slower' : 'faster';
   return {

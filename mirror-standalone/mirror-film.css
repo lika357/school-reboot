@@ -1,0 +1,27 @@
+.physics-film { color:#f4f1e7; color-scheme:dark; background:#1b1b18; border:1px solid #e8dfc758; box-shadow:0 24px 95px #000b; border-radius:20px; padding:0; width:min(660px,calc(100vw - 20px)); max-height:calc(100dvh - 16px); overscroll-behavior:contain; }
+.physics-film::backdrop { background:#090909c5; backdrop-filter:blur(4px); }
+.film-inner { padding:clamp(10px,2.4vw,20px); }
+.film-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+.film-head small { color:#cbc8b9; font-size:clamp(9px,2vw,11px); font-weight:750; letter-spacing:.13em; }
+.film-head h2 { font-size:clamp(26px,5vw,39px); margin:0; line-height:1.04; letter-spacing:-.06em; }
+.film-frame { background:#f3f0e5; border-radius:12px; overflow:hidden; }
+.film-sketch { width:100%; display:block; height:auto; max-height:42dvh; }
+.film-drawing-labels { fill:#22221d; font:700 19px/1 system-ui,sans-serif; }
+.film-caption { padding:9px 3px 4px; min-height:94px; }
+.film-caption strong { color:#d5cdb9; font-size:12px; letter-spacing:.07em; text-transform:uppercase; }
+.film-caption p { font-size:clamp(16px,2.8vw,22px); line-height:1.34; margin:4px 0; }
+.film-timeline { display:grid; grid-template-columns:auto minmax(30px,1fr) auto auto; align-items:center; gap:8px; }
+.film-timeline input { width:100%; margin:0; height:44px; accent-color:#e8dfc7; }
+.film-timeline span { font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.film-button { display:inline-grid; place-content:center; min-height:44px; border:1px solid #e8dfc760; border-radius:9px; background:#282822; color:#f4f1e7; padding:6px 10px; font-size:13px; font-weight:700; white-space:nowrap; touch-action:manipulation; }
+.film-button[aria-pressed=true],.film-primary { color:#171713; background:#eee5cf; }
+.film-footer { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:5px; }
+.physics-film [hidden] { display:none; }
+@media (orientation:landscape) and (max-height:520px) {
+  .physics-film { width:min(830px,calc(100vw - 22px)); }
+  .film-inner { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); align-content:center; align-items:center; gap:8px 13px; }
+  .film-head { grid-column:1/-1; margin:0; }
+  .film-sketch { max-height:52dvh; }
+  .film-timeline { grid-column:1/-1; }
+  .film-footer { grid-column:1/-1; margin:0; }
+}

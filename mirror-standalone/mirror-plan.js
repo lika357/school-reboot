@@ -1,0 +1,21 @@
+// A versioned contract between AI, teacher, educational simulation and 3D presentation.
+// A model may choose parameters and narrative; never executable code or answer keys.
+export const catalog = Object.freeze({newton_motion:{title:'Сила, масса и ускорение',keywords:/ньютон|ускорен|равнодейств|f\s*=\s*m\s*a|сила[^.]{0,40}масс|масс[^.]{0,40}сил/i,version:1}});
+export const defaultTopic='Сила, масса и ускорение';
+export const validTopic=s=>typeof s==='string'&&s.trim().length>0&&s.length<=500;
+export const modelFor=topic=>validTopic(topic)&&Object.entries(catalog).find(([,v])=>v.keywords.test(topic))?.[0]||null;
+const inRange=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
+const text=(v,max)=>typeof v==='string'&&v.trim().length>0&&v.length<=max&&!/[<>\u0000-\u001f]/.test(v);
+export function validatePlan(p){
+ if(!p||p.version!==1||p.model!=='newton_motion'||!validTopic(p.topic)||!text(p.title,85)||!text(p.hook,330)||!text(p.clue,230))return false;
+ const {mass,weight,force,stronger,challenge}=p;
+ return inRange(mass,2,6)&&inRange(weight,2,6)&&inRange(force,4,18)&&inRange(stronger,force+1,24)&&force/mass>=1&&force/mass<=3&&stronger/mass<=4&&Number.isInteger(stronger/mass)&&Number.isInteger(force/mass*2)&&Number.isInteger(force/(mass+weight)*4)&&challenge&&inRange(challenge.mass,2,9)&&inRange(challenge.left,1,24)&&inRange(challenge.right,1,24)&&challenge.left!==challenge.right&&Number.isInteger(Math.abs(challenge.right-challenge.left)/challenge.mass)&&['bank','gigachat','demo'].includes(p.source);
+}
+const story={archive:['Пропавший прибор','Профессор обнаружил, что две одинаковые с виду тележки ведут себя по-разному. Нужно проверить их движение и вернуть деталь машины открытий.'],atelier:['Секрет королевского показа','До выставки осталось совсем немного, а одна платформа с нарядами отстаёт! Помоги раскрыть причину и спасти показ.'],arcade:['Баг № 01','Два робомодуля получили одинаковую команду, но один отстаёт. Нужно проверить, что изменилось, и восстановить систему.'],garden:['Тайна тяжёлого рюкзака','Перед экспедицией две тележки везут снаряжение. Одна не успевает за другой. Разберёмся, как отправить команду в путь.']};
+const parameterSets=[{mass:4,weight:4,force:12,stronger:16,challenge:{mass:5,left:5,right:15}},{mass:3,weight:3,force:6,stronger:12,challenge:{mass:4,left:17,right:5}},{mass:2,weight:2,force:6,stronger:8,challenge:{mass:6,left:2,right:20}},{mass:6,weight:2,force:12,stronger:24,challenge:{mass:3,left:12,right:3}}];
+export function defaultPlan({topic=defaultTopic,school='archive',tone='warm',prior=0,source='bank'}={}){const pair=story[school]||story.archive;const i=Math.max(0,Math.floor(Number(prior)||0))%parameterSets.length;const lead=tone==='friend'?'Слушай, тут такое случилось! ':tone==='hero'?'У нас секретная миссия. ':tone==='science'?'Нужно провести контролируемый опыт. ':tone==='funny'?'Кажется, у нас научный переполох. ':tone==='warm'?'Давай разберёмся вместе. ':'';return {version:1,model:'newton_motion',topic,title:pair[0],hook:lead+pair[1],clue:'Сравни две тележки при одинаковых условиях. Сначала меняй только массу, затем только силу.',source,...structuredClone(parameterSets[i])};}
+export function planFromCandidate(raw,context){if(!raw||typeof raw!=='object')return null;const p={version:1,model:'newton_motion',topic:context.topic,title:raw.title,hook:raw.hook,clue:raw.clue,mass:raw.mass,weight:raw.weight,force:raw.force,stronger:raw.stronger,challenge:raw.challenge?{mass:raw.challenge.mass,left:raw.challenge.left,right:raw.challenge.right}:null,source:'gigachat'};return validatePlan(p)?p:null;}
+export function parameters(q){return validatePlan(q?.plan)?q.plan:defaultPlan({source:'demo'});}
+export function independentTask(q,challenge){const p=q?.plan;if(!validatePlan(p))return challenge(q.attempts.length);if(q.attempts.length===0)return {...p.challenge};const t=challenge(q.attempts.length);return {...t};}
+export const routes={understood:'Верное исходное рассуждение',force_only:'Не учёл влияние массы',heavy_faster:'Считает, что масса ускоряет',basics:'Нужны основы',uncertain:'Причина не определена'};
+export function routeSupport(q){return q?.route==='basics'||q?.route==='uncertain'||q?.attempts?.some(a=>!a.passed)?'guided':q?.route==='understood'?'challenge':'experiment';}
