@@ -1,41 +1,59 @@
 import { drawing } from './mirror-film-art.js?v=11';
 
-export const duration = 34;
-export const cuts = [0, 4, 8, 12, 18, 23, 29];
-export const speakers = [0, 1, 0, 1, 0, 1, 0];
+export const duration = 59;
+export const cuts = [0, 4, 8, 12, 17, 22, 27, 33, 39, 45, 50, 55];
+export const speakers = [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1];
 const cast = {
   archive: ['Тим', 'Макс'], atelier: ['Лёша', 'Тим'],
   arcade: ['Макс', 'Ян'], garden: ['Тим', 'Лёша'],
 };
 
 const dialogue = {
-  friend: ['Слушай, спор века! Моя с грузом обгонит твою.', 'Серьёзно? Смотри. Стрелки равны: моторы тянут одинаково.', 'Ладно. Бутылки справа, больше ничего не меняем.', 'Три, два, один… Пуск! Смотри на колёса.', 'Ого! Тяга та же, а пустая быстрее набирает скорость!', 'Вот что такое разгон. При той же тяге большую массу труднее разогнать.', 'А если снять груз? Твой ход. Предскажи и проверь.'],
-  funny: ['Ставлю печеньку: тележка с бутылками победит!', 'Принимаю! Стрелки равны. Секретных турбомоторов нет.', 'Бутылки справа. Печенье грузом не считаем.', 'Три, два, один… Поехали!', 'Моя печенька уехала на пустой тележке. Она разогналась быстрее!', 'Вот и физика. При одинаковой тяге большая масса даёт меньший разгон.', 'Снимешь бутылки? Устрой новый заезд и проверь версию.'],
-  quiet: ['Какая тележка разгонится быстрее?', 'Стрелки показывают одинаковую силу тяги.', 'Бутылки добавляют массу справа. Старт общий.', 'Три, два, один. Пуск.', 'Левая набрала скорость быстрее. Время одинаковое.', 'При одинаковой силе тяжёлая тележка медленнее набирает скорость.', 'Сними груз. Предскажи и проверь.'],
-  warm: ['Как думаешь, груз поможет тележке выиграть?', 'Давай проверим. Обе стрелки показывают одинаковую тягу.', 'Я ставлю бутылки справа. Меняется только масса.', 'Три, два, один… Посмотри, как они стартуют.', 'Левая ушла дальше. Она быстрее набрала скорость.', 'При той же тяге тележке с грузом труднее набирать скорость.', 'Теперь твоя очередь. Убери груз и проверь свою догадку.'],
-  science: ['Гипотеза: груз поможет разогнаться. Проверим?', 'Одинаковые стрелки — одна и та же сила тяги.', 'Бутылки добавляют массу справа. Обе тележки стоят.', 'Три, два, один. Замеряем первые две секунды.', 'Правая набрала за то же время меньше скорости.', 'Ускорение показывает изменение скорости. При той же силе большая масса даёт меньшее ускорение.', 'Снимешь груз? Предскажи и проверь результат на установке.'],
-  hero: ['Срочная миссия! Какая тележка довезёт припасы первой?', 'У моторов одинаковая тяга. Следи за стрелками.', 'Вода справа. Остальное одинаково. Выходим на старт!', 'Три, два, один… Начали!', 'Есть улика! Пустая тележка набирает скорость быстрее.', 'Сила та же. Дополнительная масса мешает набрать скорость так же быстро.', 'Твой ход. Сними груз и проверь свою версию.'],
+  friend: ['Слушай, спор века! Моя с грузом обгонит твою.', 'Серьёзно? Смотри. Стрелки равны: моторы тянут одинаково.', 'Ладно. Бутылки справа, больше ничего не меняем.', 'Три, два, один… Пуск! Смотри на колёса.'],
+  funny: ['Ставлю печеньку: тележка с бутылками победит!', 'Принимаю! Стрелки равны. Секретных турбомоторов нет.', 'Бутылки справа. Печенье грузом не считаем.', 'Три, два, один… Поехали!'],
+  quiet: ['Какая тележка разгонится быстрее?', 'Стрелки показывают одинаковую силу тяги.', 'Бутылки добавляют массу справа. Старт общий.', 'Три, два, один. Пуск.'],
+  warm: ['Как думаешь, груз поможет тележке выиграть?', 'Давай проверим. Обе стрелки показывают одинаковую тягу.', 'Я ставлю бутылки справа. Меняется только масса.', 'Три, два, один… Посмотри, как они стартуют.'],
+  science: ['Гипотеза: груз поможет разогнаться. Проверим?', 'Одинаковые стрелки — одна и та же сила тяги.', 'Бутылки добавляют массу справа. Обе тележки стоят.', 'Три, два, один. Замеряем первые две секунды.'],
+  hero: ['Срочная миссия! Какая тележка довезёт припасы первой?', 'У моторов одинаковая тяга. Следи за стрелками.', 'Вода справа. Остальное одинаково. Выходим на старт!', 'Три, два, один… Начали!'],
 };
 
 const clamp = (value, max = 1) => Math.max(0, Math.min(max, value));
-const clock = seconds => `0:${String(Math.floor(seconds)).padStart(2, '0')}`;
+const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds) % 60).padStart(2, '0')}`;
+const number = value => value.toLocaleString('ru', { maximumFractionDigits:2 });
+const lesson = [
+  'Секундомер общий. На табло видно, кто сильнее прибавил скорость.',
+  'Скорость — как быстро едешь. Ускорение — сколько скорости прибавилось за секунду.',
+  'Ладно, профессор. Как получить эти цифры без секундомера?',
+  'Ускорение равно общей силе, делённой на массу. Одинаковую силу делим на разные массы.',
+  'Дубль два! Снимаю бутылки. Массы равны. Справа прибавляю тягу.',
+  'Смотри на табло. Теперь справа ускорение больше. Вот что изменила сила.',
+  'Сначала поменяли массу, потом силу. Теперь есть два доказательства!',
+  'Твой ход. Шкаф с грузом подсвечен. Собери опыт!',
+];
 
-export function filmTracks(time, { force, mass, weight }) {
-  const simTime = clamp((time - 13.5) / 2.25, 2);
-  const scale = 136 / (force / mass);
+export function filmTracks(time, { force, mass, weight, stronger }) {
+  const second = time >= 39;
+  const simTime = clamp((time - (second ? 41 : 13.5)) / (second ? 1.65 : 1.5), 2);
+  const leftAcceleration = force / mass;
+  const rightAcceleration = second ? stronger / mass : force / (mass + weight);
+  const scale = 136 / (Math.max(force, stronger) / mass);
   return {
-    left: .5 * force / mass * simTime ** 2 * scale,
-    right: .5 * force / (mass + weight) * simTime ** 2 * scale,
+    left: .5 * leftAcceleration * simTime ** 2 * scale,
+    right: .5 * rightAcceleration * simTime ** 2 * scale,
     simTime,
   };
 }
 
 export function getLines(tone, answer) {
-  const lines = [...(dialogue[tone] || dialogue.warm)];
+  const lines = [...(dialogue[tone] || dialogue.warm).slice(0,4), ...lesson];
   if (answer === 'same' && tone === 'friend') lines[0] = 'Слушай, спор века: они правда поедут одинаково?';
   if (answer === 'same' && tone === 'quiet') lines[0] = 'Одинаковый разгон? Сейчас проверим.';
   if (answer === 'same' && !['friend','quiet'].includes(tone)) lines[0] = 'Ты ставишь на ничью? Посмотрим, что изменит груз.';
   if (answer === 'faster' && tone === 'friend') lines[0] = 'Сплетня дня: груз якобы ускоряет тележку. Проверим?';
+  if (tone === 'funny') lines[6] = 'У меня калькулятор в тапке. Что на нём делить?';
+  if (tone === 'friend') lines[10] = 'Слушай, какая развязка! Сначала всё решил груз, а потом сила.';
+  if (tone === 'science') lines[6] = 'Вызываю отдел занудства. А как рассчитать ускорение?';
+  if (tone === 'hero') lines[10] = 'Две улики добыты! Мы проверили влияние массы и силы по отдельности.';
   return lines;
 }
 
@@ -44,13 +62,13 @@ export function soundtrackKey(tone, answer) {
   return selected + (answer === 'same' ? '-same' : answer === 'faster' && selected === 'friend' ? '-faster' : '');
 }
 
-export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue, exitLabel='К опыту', styles, onStyleChange }) {
+export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue, exitLabel='К опыту' }) {
   const panel = document.createElement('dialog');
   panel.className = 'physics-film';
   panel.setAttribute('aria-label', 'Мини-фильм «Спор двух тележек»');
   panel.innerHTML = `<div class="film-inner"><header class="film-head"><h2>Спор двух тележек</h2><button type="button" class="film-button" data-film="exit">К опыту</button></header>
-    <figure class="film-frame">${drawing}<div class="film-balloon" data-speaker="0"><b data-film="speaker"></b><span data-film="caption"></span></div></figure>
-    <div class="film-timeline"><button type="button" class="film-button" data-film="play">Пауза</button><input type="range" min="0" max="${duration}" step=".1" value="0" aria-label="Перемотка фильма"><span data-film="time">0:00 / 0:34</span><button type="button" class="film-button" data-film="audio" aria-pressed="false">Включить звук</button></div>
+    <figure class="film-frame"><div class="film-dialogue"><div class="film-balloon" data-speaker="0"><b data-film="speaker"></b><span data-film="caption"></span></div></div>${drawing}<div class="film-readout" data-film="readout" hidden></div></figure>
+    <div class="film-timeline"><button type="button" class="film-button" data-film="play">Пауза</button><input type="range" min="0" max="${duration}" step=".1" value="0" aria-label="Перемотка фильма"><span data-film="time">0:00 / ${clock(duration)}</span><button type="button" class="film-button" data-film="audio" aria-pressed="false">Включить звук</button></div>
     <div class="film-footer"><button type="button" class="film-button" data-film="again">Сначала</button><button type="button" class="film-button film-primary" data-film="continue" hidden>Проверить в 3D →</button></div></div>`;
   document.body.append(panel);
   const q = key => panel.querySelector(`[data-film="${key}"]`);
@@ -65,7 +83,7 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue,
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const soundtrack = new Audio();
   soundtrack.preload = 'auto';
-  const soundURL = '/assets/mirror-film/' + soundtrackKey(tone, answer) + '.mp3?v=11';
+  const soundURL = '/assets/mirror-film/' + soundtrackKey(tone, answer) + '.mp3?v=13';
   let audioFailed = !soundtrack.canPlayType('audio/mpeg');
   let audio = Boolean(voice);
   let playing = false, elapsed = 0, last = null, frame, shot = -1;
@@ -148,14 +166,28 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue,
       balloon.dataset.speaker = String(speakers[index]);
       q('speaker').textContent = characters[speakers[index]];
       q('caption').textContent = lines[index];
+      const readout = q('readout');
+      const { force, mass, weight, stronger } = plan;
+      const equalForce = `<span>Левая · <b>${number(force / mass * 2)} м/с</b></span><span>Правая · <b>${number(force / (mass + weight) * 2)} м/с</b></span>`;
+      const sameMass = `<span>Левая · <b>${number(force / mass)} м/с²</b></span><span>Правая · <b>${number(stronger / mass)} м/с²</b></span>`;
+      readout.innerHTML = ({
+        4: '<strong>СКОРОСТЬ ЧЕРЕЗ 2 СЕКУНДЫ</strong>' + equalForce,
+        5: `<strong>СКОЛЬКО ПРИБАВЛЯЕТСЯ ЗА 1 С</strong><span>Левая · <b>+${number(force / mass)} м/с</b></span><span>Правая · <b>+${number(force / (mass + weight))} м/с</b></span>`,
+        6: '<strong class="film-formula">a = F / m</strong><span>F · общая сила<br>m · масса тележки</span>',
+        7: `<strong>ОДНА СИЛА · ДВЕ МАССЫ</strong><span>${force} ÷ ${mass} ≈ <b>${number(force / mass)} м/с²</b></span><span>${force} ÷ ${mass + weight} ≈ <b>${number(force / (mass + weight))} м/с²</b></span>`,
+        9: '<strong>ОДНА МАССА · РАЗНАЯ ТЯГА</strong>' + sameMass,
+        10: '<strong>МЕНЯЙ ПО ОДНОМУ ПАРАМЕТРУ</strong><span>Больше масса → меньше разгон</span><span>Больше сила → больше разгон</span>',
+      })[index] || '';
+      readout.hidden = !readout.innerHTML;
       narrate(index);
     }
-    const t = reduced && elapsed >= 13.5 && elapsed < 18 ? 13.5 : elapsed;
+    const t = reduced && shot === 3 ? 17 : reduced && shot === 8 ? 45 : elapsed;
     const { left, right, simTime } = filmTracks(t, plan);
     const closeup = shot < 2;
     const reaction = !reduced && shot === 4 ? Math.sin(clamp((elapsed - 18) * 2.8) * Math.PI) * 29 : 0;
     const loading = reduced ? Number(elapsed >= 10) : clamp((elapsed - 8) / 2.8);
-    const talking = playing && elapsed - cuts[shot] < 3.2;
+    const unloading = shot === 8 ? (reduced ? 1 : clamp((elapsed - 39) / 1.8)) : 0;
+    const talking = playing && elapsed < (cuts[shot + 1] ?? duration) - .22;
     const sway = reduced ? 0 : Math.sin(elapsed * 7) * (closeup ? 7 : 4);
     const stride = reduced ? 0 : Math.sin(elapsed * 14) * (shot === 2 || shot === 3 ? 15 : 5);
     const gesture = person => speakers[shot] === person ? 22 + sway : -2;
@@ -169,27 +201,30 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue,
       show('cargo', true);
     } else {
       pose(0, 124, 220 - reaction, .83, sway, stride, gesture(0) + reaction, talking && speakers[shot] === 0);
-      pose(1, 109 + loading * 27, 332 - reaction * .5, .82, -sway, stride, gesture(1), talking && speakers[shot] === 1);
+      pose(1, 109 + loading * 27 - unloading * 28, 332 - reaction * .5, .82, -sway, stride, gesture(1), talking && speakers[shot] === 1);
       set('first', 'transform', `translate(${166 + left} 239)`);
       set('second', 'transform', `translate(${166 + right} 346)`);
-      set('cargo', 'transform', `translate(${-90 * (1 - loading)} ${-52 * Math.sin(Math.PI * loading)})`);
-      show('cargo', true);
+      const crateX = -90 * (1 - loading) - 80 * unloading;
+      const crateY = -52 * Math.sin(Math.PI * loading) - 36 * Math.sin(Math.PI * unloading);
+      set('cargo', 'transform', `translate(${crateX} ${crateY})`);
+      show('cargo', shot < 8 || shot === 8 && unloading < 1);
     }
     show('track', !closeup);
-    show('forces', shot >= 2 && shot < 4);
+    show('forces', shot >= 2 && shot < 4 || shot === 8);
     set('arrow-one', 'd', `M${184 + left} 178h75`);
-    set('arrow-two', 'd', `M${184 + right} 282h75`);
-    show('speed', !reduced && shot === 3 && elapsed > 13.5 && elapsed < 18);
+    const addedThrust = shot === 8 ? clamp((elapsed - 40) / .55) : 0;
+    set('arrow-two', 'd', `M${184 + right} 282h${75 + 25 * addedThrust}`);
+    show('speed', !reduced && (shot === 3 && elapsed > 13.5 || shot === 8 && elapsed > 41));
     set('dash-one','d',`M${151 + left} 212h-25m5 7h-13`);
     set('dash-two','d',`M${152 + right} 320h-15m2 6h-8`);
-    show('comparison', shot >= 4);
+    show('comparison', shot >= 4 && shot !== 8);
     set('line-one', 'd', `M166 251H${166 + left}`);
     set('line-two', 'd', `M166 358H${166 + right}`);
-    set('flag', 'd', `M${200 + left} 238v-47h30v22h-30`);
-    art.insight.textContent = ['КТО БЫСТРЕЕ?', 'СИЛА — ТЯГА МОТОРОВ', 'БУТЫЛКИ ДОБАВЛЯЮТ МАССУ', elapsed < 13.5 ? 'ОБЩИЙ СТАРТ' : `t = ${simTime.toFixed(1).replace('.', ',')} с`, elapsed < 21 ? 'ДВЕ СЕКУНДЫ У ОБЕИХ' : 'РАЗГОН — КАК БЫСТРО РАСТЁТ СКОРОСТЬ', 'БОЛЬШЕ МАССА → МЕДЛЕННЕЕ РАЗГОН', 'ТЕПЕРЬ ТВОЙ ХОД'][shot];
+    set('flag', 'd', shot >= 9 ? `M${200 + right} 346v-47h30v22h-30` : `M${200 + left} 238v-47h30v22h-30`);
+    art.insight.textContent = ['КТО БЫСТРЕЕ?', 'СИЛА — ТЯГА МОТОРОВ', 'БУТЫЛКИ ДОБАВЛЯЮТ МАССУ', elapsed < 13.5 ? 'ОБЩИЙ СТАРТ' : `t = ${simTime.toFixed(1).replace('.', ',')} с`, '', '', '', '', elapsed < 41 ? 'ГРУЗ СНЯТ · БОЛЬШЕ ТЯГИ СПРАВА' : `t = ${number(simTime)} с`, '', '', 'ТЕПЕРЬ ТВОЙ ХОД'][shot];
     art.count.textContent = shot === 3 && elapsed < 13.5 ? String(Math.max(1, 3 - Math.floor((elapsed - 12) * 2))) : '';
     slider.value = String(elapsed);
-    q('time').textContent = `${clock(elapsed)} / 0:34`;
+    q('time').textContent = `${clock(elapsed)} / ${clock(duration)}`;
     q('continue').hidden = elapsed < duration;
   }
   function update(now) {
@@ -237,20 +272,6 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue,
   q('exit').onclick = q('continue').onclick = finish;
   q('play').onclick = () => playing ? pause() : play();
   q('again').onclick = () => { pause(); elapsed = 0; play(); };
-  if (styles && onStyleChange) {
-    const label = document.createElement('label');
-    const select = document.createElement('select');
-    label.className = 'film-style';
-    label.append('Стиль общения', select);
-    for (const [value, title] of Object.entries(styles)) select.add(new Option(title, value, false, value === tone));
-    panel.querySelector('.film-timeline').after(label);
-    select.onchange = () => {
-      if (!Object.hasOwn(styles, select.value)) return;
-      dispose();
-      onStyleChange(select.value, audio);
-      document.querySelector('.physics-film .film-style select')?.focus({preventScroll:true});
-    };
-  }
   q('audio').onclick = () => {
     if (audio) { hush(); audio = false; }
     else {

@@ -137,3 +137,32 @@ body{background:radial-gradient(ellipse at 75% -20%,#2c694c 0,#102a24 34%,#07161
   .adv-how { top:128px; }
   .adv-toast { bottom:94px; }
 }
+.adventure-world .adv-objective {
+  position:absolute; z-index:4; left:50%; bottom:54px; translate:-50% 0;
+  width:min(460px,calc(100% - 32px)); padding:12px 14px; display:grid; gap:5px;
+  background:#10231bed; border:1px solid #d5f7df65; border-radius:14px; color:#f1fff5;
+  box-shadow:0 6px 24px #0005;
+}
+.adv-objective #adv-goal { font-size:clamp(16px,4.2vw,20px); line-height:1.2; }
+.adv-objective #adv-why { font-size:14px; line-height:1.25; color:#d5eadc; }
+.adv-objective .adv-eyebrow { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.adv-objective #adv-parts,.adv-objective .adv-progress-line { display:none; }
+.adv-objective .adv-compass { position:static; width:100%; max-width:none; transform:none; padding:2px 0; min-height:0; border:0; background:none; box-shadow:none; }
+.adv-objective .adv-compass small { font-size:13px; color:#cef3d6; }
+.adv-objective-tools { display:flex; gap:5px; }
+.adv-objective-tools button { min-height:44px; padding:4px 10px; white-space:nowrap; border-radius:8px; border:1px solid #b2dfc46b; background:#183b2c; color:#ebfff2; font-size:13px; font-weight:700; }
+.adventure-world .adventure-marker { width:46px; height:46px; min-height:46px; padding:0; border:2px solid #d4ffe2; background:#154e38e8; color:white; font-size:28px; line-height:1; box-shadow:0 0 0 7px #aaf2bf44; }
+.adv-controls-note { margin:0; font-size:14px; line-height:1.35; color:inherit; }
+.adventure-world:has(.adv-dialog:not([hidden])) .adv-objective { visibility:hidden; }
+.adventure-world .adv-near { bottom:265px; }
+.adventure-world .adv-toast { bottom:auto; top:19%; }
+@media (pointer:coarse) {
+  .adventure-world .adv-objective { bottom:calc(132px + env(safe-area-inset-bottom)); width:calc(100% - 24px); padding:8px 11px; }
+  .adventure-world .adv-top-right { top:7px; right:8px; z-index:5; }
+  .adventure-world .adv-toast { top:66px; }
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:530px) {
+  .adventure-world .adv-objective { bottom:calc(12px + env(safe-area-inset-bottom)); width:min(400px,calc(100% - 325px)); }
+  .adv-objective .adv-eyebrow { display:none; }
+  .adv-objective-tools button { min-height:39px; }
+}
