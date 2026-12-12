@@ -1,127 +1,178 @@
-// One film, rendered from the current quest parameters. Positions and captions share a timeline.
+import { drawing } from './mirror-film-art.js';
+
 export const duration = 34;
-const cuts = [0, 6, 12, 19, 26, duration];
-const chapters = ['Две тележки', 'Одинаковая тяга', 'Старт', 'Сравнение', 'Твой ход'];
-const tones = {
-  quiet: ['Две тележки стоят. На правой — груз.', 'Моторы тянут одинаково. Обе стартуют одновременно.', 'Левая быстрее набирает скорость.', 'За одинаковые две секунды левая проехала дальше.', 'При той же тяге груз замедляет разгон. Проверь на стенде.'],
-  funny: ['Две тележки на старте. Правая взяла с собой багаж.', 'У обеих одинаковая тяга. Никаких секретных турбомоторов.', 'Старт! Тележка с багажом набирает скорость медленнее.', 'Две секунды прошли для обеих. У лёгкой уже отрыв.', 'Чемодан добавил массу. Теперь устрой свой заезд.'],
-  friend: ['Слушай, тут такой спор. Все думают, что тележки поедут одинаково. А у одной груз.', 'Фишка в том, что моторы тянут одинаково. Смотри на стрелки.', 'Обе стартовали. Видишь, без груза тележка быстрее набирает скорость?', 'Прошло всего две секунды. Лёгкая уже дальше, хотя тяга была одинаковой.', 'Вот где был подвох: груз изменил разгон. Теперь давай проверим это в школе.'],
-  warm: ['Посмотри на две тележки. Они одинаковые, но в правую положили груз.', 'Стрелки одинаковые. Это значит, что моторы тянут с одинаковой силой.', 'Обе стартуют вместе. Заметь, какая быстрее прибавляет скорость.', 'Через две секунды лёгкая дальше. Груз помог нам увидеть разницу.', 'При той же тяге тяжёлая разгоняется медленнее. Теперь проверь это сам.'],
-  science: ['Сравним две тележки. У правой из-за груза больше масса.', 'Равнодействующая одинакова. Начальная скорость у обеих нулевая.', 'Запускаем. Когда сила одна и та же, большая масса даёт меньшее ускорение.', 'За две секунды тележка с меньшим ускорением прошла меньший путь.', 'Ускорение равно равнодействующей, делённой на массу. Проверь на установке.'],
-  hero: ['На старте две тележки. Правая везёт запас припасов.', 'Одинаковая тяга, одинаковый старт. Следи за стрелками.', 'Пуск! Лёгкая тележка быстрее набирает скорость.', 'Время вышло. Отрыв показывает, как груз повлиял на разгон.', 'Теперь твоя миссия: собрать установку и проверить открытие.'],
+export const cuts = [0, 4, 8, 12, 19, 24, 29];
+export const speakers = [0, 1, 0, 1, 0, 1, 0];
+const cast = {
+  archive: ['Мира', 'Вольт'], atelier: ['Принцесса', 'Мира'],
+  arcade: ['Айтишник', 'Вольт'], garden: ['Мира', 'Вольт'],
 };
 
-const sketch = `<svg class="film-sketch" viewBox="0 0 640 314" role="img" aria-labelledby="film-image-title">
-  <title id="film-image-title">Две тележки, левая без груза и правая с грузом, стартуют с одной линии</title>
-  <defs>
-    <pattern id="film-grid" width="21" height="21" patternUnits="userSpaceOnUse"><path d="M21 0H0V21" fill="none" stroke="#262620" opacity=".085"/></pattern>
-    <marker id="film-arrowhead" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5 0 10z" fill="#22221d"/></marker>
-    <g id="film-cart-shape">
-      <path d="M6-41h87l-7 27H15z" fill="#f3f0e5" stroke="#20201b" stroke-width="4" stroke-linejoin="round"/>
-      <path d="M20-32h58" stroke="#20201b" stroke-width="2" opacity=".5"/>
-      <circle cx="23" cy="-7" r="7" fill="#20201b"/><circle cx="76" cy="-7" r="7" fill="#20201b"/>
-    </g>
-    <g id="film-person-shape" fill="none" stroke="#22221d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M19-52Q12-33 19-25L31-18 25-2M19-25 7-14 3-2M19-48 32-37 47-37"/>
-      <circle cx="21" cy="-66" r="13" fill="#f3f0e5"/>
-      <path d="M14-77q6-8 15 0M26-68h1M27-60q4 1 4-2" stroke-width="2.5"/>
-    </g>
-  </defs>
-  <rect x="15" y="12" width="610" height="286" rx="14" fill="#f3f0e5" stroke="#252520" stroke-width="2"/>
-  <rect x="16" y="13" width="608" height="284" rx="13" fill="url(#film-grid)"/>
-  <g stroke="#252520" fill="none">
-    <path d="M86 132H587M86 261H587" stroke-width="2.5"/>
-    <path d="M164 77v195" stroke-dasharray="5 6" opacity=".45"/>
-    <path d="M207 132v7m68-7v7m68-7v7m68-7v7m68-7v7m68-7v7M207 261v7m68-7v7m68-7v7m68-7v7m68-7v7m68-7v7" opacity=".55"/>
-  </g>
-  <g class="film-drawing-labels"><text x="35" y="47">Левая</text><text x="35" y="177">Правая</text><text x="156" y="288">Старт</text></g>
-  <g data-art="first-person"><use href="#film-person-shape"/><path d="M7-76q8-11 20-6" fill="none" stroke="#22221d" stroke-width="4" stroke-linecap="round"/></g>
-  <g data-art="second-person"><use href="#film-person-shape"/><path d="M4-69q0-18 16-17 17 2 17 13" fill="none" stroke="#22221d" stroke-width="4" stroke-linecap="round"/></g>
-  <g data-art="first"><use href="#film-cart-shape"/></g>
-  <g data-art="second"><use href="#film-cart-shape"/><g data-art="cargo"><path d="M24-72h49v31H24z" fill="#f3f0e5" stroke="#22221d" stroke-width="3"/><path d="M28-68l40 23m-40 0 40-23" stroke="#22221d" stroke-width="2" opacity=".45"/><path d="M39-72q0-11 10-11t10 11" fill="none" stroke="#22221d" stroke-width="3"/></g></g>
-  <g data-art="forces" fill="none" stroke="#22221d" stroke-width="3"><path data-art="arrow-one" marker-end="url(#film-arrowhead)"/><path data-art="arrow-two" marker-end="url(#film-arrowhead)"/></g>
-  <g data-art="comparison" fill="none" stroke="#22221d" stroke-dasharray="4 5"><path data-art="line-one"/><path data-art="line-two"/></g>
-  <text data-art="insight" class="film-drawing-labels" x="579" y="287" text-anchor="end"></text>
-</svg>`;
+const dialogue = {
+  friend: ['Слушай, тут спор века. Тележка с грузом выиграет?', 'Погоди. Моторы-то одинаковые. Давай проверим!', 'Так, рюкзак — только сюда. Обе тележки у одной черты.', 'Три, два, один… Пуск! Следи за обеими.', 'Ого, пустая вырвалась! Я думала, будет наоборот.', 'Толчок тот же. С грузом скорость растёт медленнее.', 'А если снять груз? Идём, сама проверишь.'],
+  funny: ['Ставлю печеньку: тележка с багажом победит!', 'Принимаю. Только моторы одинаковые. Турбо под запретом.', 'Рюкзак на правую. Печенье в груз не считаем.', 'Три, два, один… Поехали!', 'Кажется, печенька уже уехала на пустой тележке.', 'Груз добавил массу. При той же тяге разгон медленнее.', 'Снимешь груз? Проверим, как изменится заезд.'],
+  quiet: ['Какая тележка разгонится быстрее?', 'У моторов одинаковая тяга.', 'Груз только справа. Старт общий.', 'Три, два, один. Пуск.', 'Левая ушла дальше за те же две секунды.', 'Та же тяга. Больше масса — медленнее разгон.', 'Сними груз. Проверь ещё раз.'],
+  warm: ['Как думаешь, груз поможет тележке выиграть?', 'Давай разберёмся вместе. Моторы тянут одинаково.', 'Кладём рюкзак справа. Обе начинают с одной черты.', 'Три, два, один… Посмотри, как они стартуют.', 'Левая ушла дальше. Видишь разницу?', 'Тяга та же. Тележке с грузом труднее набирать скорость.', 'Давай проверим, что изменится, если убрать груз.'],
+  science: ['Гипотеза: груз поможет тележке разогнаться. Проверим?', 'Держим силу одинаковой. Меняем только массу.', 'Груз справа. Обе тележки стартуют из покоя.', 'Три, два, один. Замеряем первые две секунды.', 'При том же времени правая прошла меньшее расстояние.', 'При одинаковой силе большая масса даёт меньшее ускорение.', 'Снимешь груз? Предскажи результат повторного опыта.'],
+  hero: ['Срочная миссия! Какая тележка доставит груз быстрее?', 'Включаем два одинаковых мотора. Условия честные.', 'Припасы справа. Обе тележки на линии старта.', 'Три, два, один… Начали!', 'Есть улика! За две секунды лёгкая ушла вперёд.', 'Сила та же. С грузом скорость набирается медленнее.', 'Твой ход. Сними груз и проверь свою версию.'],
+};
 
 const clamp = (value, max = 1) => Math.max(0, Math.min(max, value));
 const clock = seconds => `0:${String(Math.floor(seconds)).padStart(2, '0')}`;
 
 export function filmTracks(time, { force, mass, weight }) {
-  const simTime = clamp((time - 12) / 3.5, 2);
+  const simTime = clamp((time - 14) / 2.5, 2);
   const scale = 136 / (force / mass);
-  const left = .5 * force / mass * simTime ** 2 * scale;
-  const right = .5 * force / (mass + weight) * simTime ** 2 * scale;
-  return { left, right, simTime };
+  return {
+    left: .5 * force / mass * simTime ** 2 * scale,
+    right: .5 * force / (mass + weight) * simTime ** 2 * scale,
+    simTime,
+  };
 }
 
-export function openPhysicsFilm({ plan, tone, answer, voice, onContinue }) {
+export function getLines(tone, answer) {
+  const lines = [...(dialogue[tone] || dialogue.warm)];
+  if (answer === 'same' && tone === 'friend') lines[0] = 'Слушай, спор века: они правда поедут одинаково?';
+  if (answer === 'same' && tone === 'quiet') lines[0] = 'Одинаковый разгон? Сейчас проверим.';
+  if (answer === 'same' && !['friend','quiet'].includes(tone)) lines[0] = 'Ты ставишь на ничью? Посмотрим, что изменит груз.';
+  if (answer === 'faster' && tone === 'friend') lines[0] = 'Сплетня дня: груз якобы ускоряет тележку. Проверим?';
+  return lines;
+}
+
+export function soundtrackKey(tone, answer) {
+  const selected = Object.hasOwn(dialogue, tone) ? tone : 'warm';
+  return selected + (answer === 'same' ? '-same' : answer === 'faster' && selected === 'friend' ? '-faster' : '');
+}
+
+export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue }) {
   const panel = document.createElement('dialog');
   panel.className = 'physics-film';
-  panel.setAttribute('aria-label', 'Мини-фильм «Две тележки»');
-  panel.innerHTML = `<div class="film-inner"><header class="film-head"><div><small>ПОДСКАЗКА К ОПЫТУ</small><h2>Две тележки</h2></div><button type="button" class="film-button" data-film="exit">К опыту</button></header>
-    <div class="film-frame">${sketch}</div><div class="film-caption"><strong data-film="chapter"></strong><p data-film="caption"></p></div>
-    <div class="film-timeline"><button type="button" class="film-button" data-film="play">Пауза</button><input type="range" min="0" max="${duration}" step=".1" value="0" aria-label="Перемотка фильма"><span data-film="time">0:00 / 0:34</span><button type="button" class="film-button" data-film="audio" aria-pressed="false">Звук</button></div>
+  panel.setAttribute('aria-label', 'Мини-фильм «Спор двух тележек»');
+  panel.innerHTML = `<div class="film-inner"><header class="film-head"><h2>Спор двух тележек</h2><button type="button" class="film-button" data-film="exit">К опыту</button></header>
+    <figure class="film-frame">${drawing}<div class="film-balloon" data-speaker="0"><b data-film="speaker"></b><span data-film="caption"></span></div></figure>
+    <div class="film-timeline"><button type="button" class="film-button" data-film="play">Пауза</button><input type="range" min="0" max="${duration}" step=".1" value="0" aria-label="Перемотка фильма"><span data-film="time">0:00 / 0:34</span><button type="button" class="film-button" data-film="audio" aria-pressed="false">Включить звук</button></div>
     <div class="film-footer"><button type="button" class="film-button" data-film="again">Сначала</button><button type="button" class="film-button film-primary" data-film="continue" hidden>Проверить в 3D →</button></div></div>`;
   document.body.append(panel);
   const q = key => panel.querySelector(`[data-film="${key}"]`);
-  const art = key => panel.querySelector(`[data-art="${key}"]`);
+  const stage = panel.querySelector('.film-frame');
+  const balloon = panel.querySelector('.film-balloon');
+  const art = Object.fromEntries([...panel.querySelectorAll('[data-art]')].map(element => [element.dataset.art, element]));
   const slider = panel.querySelector('input');
-  const lines = [...(tones[tone] || tones.warm)];
-  if (answer === 'same' && tone === 'friend') lines[0] = 'Слушай, а вдруг они и правда поедут одинаково? Давай положим груз и посмотрим.';
-  if (answer === 'same' && tone !== 'friend') lines[0] = 'Ты предположил одинаковый разгон. Посмотрим, что изменит груз.';
-  if (answer === 'faster') lines[0] = tone === 'friend' ? 'Ты думаешь, груз её ускорит? Смотри, что сейчас случится.' : 'Ты предположил, что с грузом тележка разгонится быстрее. Проверим.';
-  const speechAvailable = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
+  const lines = getLines(tone, answer);
+  const characters = cast[school] || cast.archive;
+  const canSpeak = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let audio = Boolean(voice && speechAvailable), playing = true, elapsed = 0, last = null, frame, chapter = -1;
+  const soundtrack = new Audio();
+  soundtrack.preload = 'none';
+  const soundURL = '/assets/mirror-film/' + soundtrackKey(tone, answer) + '.mp3';
+  let audioFailed = !soundtrack.canPlayType('audio/mpeg');
+  let audio = Boolean(voice);
+  let playing = false, elapsed = 0, last = null, frame, shot = -1;
   let disposed = false;
-  const leftCart = art('first'), rightCart = art('second');
-  const firstPerson = art('first-person'), secondPerson = art('second-person');
-  const forces = art('forces'), comparison = art('comparison'), cargo = art('cargo');
-  const arrowOne = art('arrow-one'), arrowTwo = art('arrow-two'), lineOne = art('line-one'), lineTwo = art('line-two');
-  const insight = art('insight');
-  q('audio').hidden = !speechAvailable;
-  q('audio').setAttribute('aria-pressed', String(audio));
+  q('audio').hidden = audioFailed && !canSpeak;
 
-  function hush() { if (speechAvailable) speechSynthesis.cancel(); }
-  function narrate() {
-    if (!audio || !playing || chapter < 0 || elapsed >= duration) return;
-    hush();
-    const utterance = new SpeechSynthesisUtterance(lines[chapter]);
-    utterance.lang = 'ru-RU';
-    utterance.pitch = tone === 'friend' ? 1.15 : tone === 'hero' ? .86 : 1;
-    utterance.rate = tone === 'quiet' ? .91 : 1.03;
-    speechSynthesis.speak(utterance);
+  function soundButton() {
+    q('audio').textContent = audio ? 'Выключить звук' : 'Включить звук';
+    q('audio').setAttribute('aria-pressed', String(audio));
+  }
+  function hush() {
+    soundtrack.pause();
+    if (canSpeak && audioFailed) speechSynthesis.cancel();
+  }
+  function startAudio() {
+    if (!audio || !playing || elapsed >= duration) return;
+    if (audioFailed) { narrate(shot); return; }
+    if (!soundtrack.getAttribute('src')) soundtrack.src = soundURL;
+    soundtrack.currentTime = elapsed;
+    soundtrack.play().catch(error => {
+      if (disposed || !playing || !audio || error.name === 'AbortError') return;
+      if (error.name === 'NotAllowedError') {
+        audio = false;
+        soundButton();
+      } else {
+        audioFailed = true;
+        narrate(shot);
+      }
+    });
+  }
+  soundtrack.addEventListener('playing', () => {
+    if (Math.abs(soundtrack.currentTime - elapsed) > .5) soundtrack.currentTime = elapsed;
+  });
+  function narrate(index) {
+    if (!audio || !audioFailed || !canSpeak || !playing || index < 0 || elapsed >= duration) return;
+    speechSynthesis.cancel();
+    const person = speakers[index];
+    const voice = new SpeechSynthesisUtterance(lines[index]);
+    voice.lang = 'ru-RU';
+    const available = speechSynthesis.getVoices().filter(v => /^ru(?:-|_)/i.test(v.lang));
+    if (available.length) voice.voice = available[person % available.length];
+    voice.pitch = person ? .86 : tone === 'hero' ? 1.02 : 1.13;
+    voice.rate = tone === 'quiet' ? 1 : tone === 'friend' ? 1.14 : 1.08;
+    speechSynthesis.speak(voice);
+  }
+  const set = (key, attr, value) => art[key].setAttribute(attr, value);
+  const show = (key, visible) => set(key, 'opacity', visible ? 1 : 0);
+
+  function pose(person, x, y, scale, angle, step, gesture, talking) {
+    const first = person === 0;
+    const suffix = first ? 'a' : 'b';
+    set(`${first ? 'first' : 'second'}-person`, 'transform', `translate(${x} ${y}) scale(${scale}) rotate(${angle} 0 -43)`);
+    set(`leg-${first ? 'a' : 'c'}`, 'd', `M0-5 ${-10 + step / 2} 7 ${-11 + step} 20`);
+    set(`leg-${first ? 'b' : 'd'}`, 'd', `M0-5 ${10 - step / 2} 7 ${11 - step} 20`);
+    const direction = first ? 1 : -1;
+    set('arm-' + suffix, 'd', `M0-42 ${direction * 17} ${-25 - gesture * .3} ${direction * (29 + gesture * .24)} ${-31 - gesture}`);
+    set('face-' + suffix, 'transform', `rotate(${angle / 2} 0 -56)`);
+    const blink = !reduced && elapsed % (first ? 4.7 : 5.2) > 4.55 && elapsed % 5.2 < 4.8;
+    set('eyes-' + suffix, 'transform', blink ? 'translate(0 -5) scale(1 .92)' : '');
+    set('mouth-' + suffix, 'ry', talking ? 1.4 + (reduced ? 1 : 2.4 * Math.abs(Math.sin(elapsed * 15))) : 1.25);
   }
   function draw() {
-    const next = Math.min(chapters.length - 1, cuts.findLastIndex(cut => cut <= elapsed));
-    if (chapter !== next) {
-      chapter = next;
-      q('chapter').textContent = chapters[chapter];
-      q('caption').textContent = lines[chapter];
-      narrate();
+    const index = Math.max(0, cuts.findLastIndex(cut => cut <= elapsed));
+    if (shot !== index) {
+      shot = index;
+      stage.dataset.shot = String(index);
+      balloon.dataset.speaker = String(speakers[index]);
+      q('speaker').textContent = characters[speakers[index]];
+      q('caption').textContent = lines[index];
+      narrate(index);
     }
-    const t = reduced && elapsed >= 12 && elapsed < 19 ? 12 : elapsed;
+    const t = reduced && elapsed >= 14 && elapsed < 19 ? 14 : elapsed;
     const { left, right, simTime } = filmTracks(t, plan);
-    leftCart.setAttribute('transform', `translate(${164 + left} 132)`);
-    rightCart.setAttribute('transform', `translate(${164 + right} 261)`);
-    const approach = reduced ? 1 : clamp(elapsed / 1.7);
-    const steps = reduced || approach >= 1 ? 0 : Math.abs(Math.sin(elapsed * 8)) * 4;
-    const lean = reduced || elapsed >= 12 ? 0 : Math.sin(elapsed * 3) * 4;
-    firstPerson.setAttribute('transform', `translate(${79 + approach * 35} ${131 - steps}) rotate(${lean} 19 -25)`);
-    secondPerson.setAttribute('transform', `translate(${83 + approach * 31} ${260 - steps}) rotate(${-lean} 19 -25)`);
-    const loadProgress = reduced ? Number(elapsed >= 4) : clamp((elapsed - 1) / 3);
-    cargo.setAttribute('transform', `translate(0 ${-38 * (1 - loadProgress)})`);
-    cargo.style.opacity = String(loadProgress);
-    forces.style.opacity = elapsed >= 6 && elapsed < 19 ? '1' : '0';
-    arrowOne.setAttribute('d', `M${177 + left} 66h82`);
-    arrowTwo.setAttribute('d', `M${177 + right} 194h82`);
-    comparison.style.opacity = elapsed >= 19 ? '1' : '0';
-    lineOne.setAttribute('d', `M164 145H${164 + left}`);
-    lineTwo.setAttribute('d', `M164 274H${164 + right}`);
-    const label = elapsed < 6 ? 'Правая с грузом' : elapsed < 12 ? 'Тяга одинаковая' :
-      elapsed < 19 ? `t = ${simTime.toFixed(1).replace('.', ',')} с` : 'Через 2 секунды';
-    insight.textContent = label;
+    const closeup = shot < 2;
+    const reaction = !reduced && shot === 4 ? Math.sin(clamp((elapsed - 19) * 2) * Math.PI) * 20 : 0;
+    const loading = reduced ? Number(elapsed >= 10) : clamp((elapsed - 8) / 2.8);
+    const talking = playing && elapsed - cuts[shot] < 3.2;
+    const sway = reduced ? 0 : Math.sin(elapsed * 5) * 5;
+    const stride = reduced ? 0 : Math.sin(elapsed * 11) * (shot === 2 ? 12 : 3);
+    const gesture = person => speakers[shot] === person ? 14 + sway : 1;
+    if (closeup) {
+      pose(0, 147, 329, 2, sway, 0, gesture(0), talking && speakers[shot] === 0);
+      pose(1, 506, 326, 2, -sway, 0, gesture(1), talking && speakers[shot] === 1);
+      set('first', 'transform', 'translate(204 363) scale(.8)');
+      set('second', 'transform', 'translate(332 363) scale(.8)');
+      set('cargo', 'transform', 'translate(0 0)');
+      show('cargo', true);
+    } else {
+      pose(0, 124, 220 - reaction, .83, sway, stride, gesture(0) + reaction, talking && speakers[shot] === 0);
+      pose(1, 124 + loading * 13, 332 - reaction * .5, .82, -sway, stride, gesture(1), talking && speakers[shot] === 1);
+      set('first', 'transform', `translate(${166 + left} 239)`);
+      set('second', 'transform', `translate(${166 + right} 346)`);
+      set('cargo', 'transform', `translate(${-90 * (1 - loading)} ${-52 * Math.sin(Math.PI * loading)})`);
+      show('cargo', true);
+    }
+    show('track', !closeup);
+    show('forces', shot >= 2 && shot < 4);
+    set('arrow-one', 'd', `M${184 + left} 178h75`);
+    set('arrow-two', 'd', `M${184 + right} 282h75`);
+    show('speed', !reduced && shot === 3 && elapsed > 14 && elapsed < 19);
+    set('dash-one','d',`M${151 + left} 212h-25m5 7h-13`);
+    set('dash-two','d',`M${152 + right} 320h-15m2 6h-8`);
+    show('comparison', shot >= 4);
+    set('line-one', 'd', `M166 251H${166 + left}`);
+    set('line-two', 'd', `M166 358H${166 + right}`);
+    set('flag', 'd', `M${200 + left} 238v-47h30v22h-30`);
+    art.insight.textContent = ['КТО БЫСТРЕЕ?', 'ОДИН ЗАЕЗД', 'ОДИНАКОВАЯ ТЯГА', elapsed < 14 ? 'ОБЩИЙ СТАРТ' : `t = ${simTime.toFixed(1).replace('.', ',')} с`, 'ОДИНАКОВОЕ ВРЕМЯ · 2 С', 'ГРУЗ МЕНЯЕТ РАЗГОН', 'ТЕПЕРЬ ТВОЙ ХОД'][shot];
+    art.count.textContent = shot === 3 && elapsed < 14 ? String(Math.max(1, 3 - Math.floor((elapsed - 12) * 1.5))) : '';
     slider.value = String(elapsed);
     q('time').textContent = `${clock(elapsed)} / 0:34`;
     q('continue').hidden = elapsed < duration;
@@ -144,16 +195,21 @@ export function openPhysicsFilm({ plan, tone, answer, voice, onContinue }) {
   function play() {
     if (elapsed >= duration) elapsed = 0;
     playing = true;
-    chapter = -1;
+    shot = -1;
     last = null;
     q('play').textContent = 'Пауза';
     draw();
+    if (!audioFailed) startAudio();
     frame = requestAnimationFrame(update);
   }
   function dispose() {
     if (disposed) return;
     disposed = true;
     pause();
+    if (soundtrack.getAttribute('src')) {
+      soundtrack.removeAttribute('src');
+      soundtrack.load();
+    }
     panel.close();
     panel.remove();
   }
@@ -163,11 +219,15 @@ export function openPhysicsFilm({ plan, tone, answer, voice, onContinue }) {
   q('play').onclick = () => playing ? pause() : play();
   q('again').onclick = () => { pause(); elapsed = 0; play(); };
   q('audio').onclick = () => {
-    audio = !audio;
-    q('audio').setAttribute('aria-pressed', String(audio));
-    if (audio) narrate(); else hush();
+    if (audio) { hush(); audio = false; }
+    else {
+      audio = true;
+      startAudio();
+    }
+    soundButton();
   };
   slider.oninput = () => { pause(); elapsed = Number(slider.value); draw(); };
+  soundButton();
   panel.showModal();
   play();
   return dispose;

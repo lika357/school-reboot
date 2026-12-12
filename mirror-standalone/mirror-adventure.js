@@ -1,4 +1,4 @@
-import { openPhysicsFilm } from './mirror-film.js';
+import { openPhysicsFilm } from './mirror-film.js?v=9';
 import { assignmentLabURL, assignmentTopics, readAssignment } from './mirror-assignment.js';
 import {defaultPlan,validatePlan,parameters,independentTask} from './mirror-plan.js';
 import {schools, tones} from './mirror-content.js';
@@ -70,7 +70,7 @@ function applyOpeningTask(){
  screen='opening-film';
  startCard('Разберём догадку', '<p>Посмотри, как две тележки трогаются с места.</p>', '');
  stopSpeech();
- disposeFilm=openPhysicsFilm({plan:parameters(q),tone,answer:q.initial,voice:voiceOn,onContinue(){
+ disposeFilm=openPhysicsFilm({plan:parameters(q),school,tone,answer:q.initial,voice:voiceOn,onContinue(){
   disposeFilm=undefined;
   if(state().stage==='basics')states[school]=next(state(),'basics');
   save();showEntryGuide();
@@ -103,7 +103,7 @@ function initialDialog(){
 function startExplainer(){
  const q=state();
  close();stopSpeech();world?.pause();dialogOpen=true;
- disposeFilm=openPhysicsFilm({plan:parameters(q),tone,answer:q.initial,voice:voiceOn,onContinue(){
+ disposeFilm=openPhysicsFilm({plan:parameters(q),school,tone,answer:q.initial,voice:voiceOn,onContinue(){
   disposeFilm=undefined;
   if(state().stage==='basics')action('basics');
   close();toast('Теперь проверь сам. Подойди к шкафу и возьми груз.');

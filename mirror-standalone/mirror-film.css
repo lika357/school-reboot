@@ -1,27 +1,44 @@
-.physics-film { color:#f4f1e7; color-scheme:dark; background:#1b1b18; border:1px solid #e8dfc758; box-shadow:0 24px 95px #000b; border-radius:20px; padding:0; width:min(660px,calc(100vw - 20px)); max-height:calc(100dvh - 16px); overscroll-behavior:contain; }
+.physics-film { color:#f4f1e7; color-scheme:dark; background:#161614; border:1px solid #e8dfc758; box-shadow:0 24px 95px #000b; border-radius:17px; padding:0; width:min(660px,calc(100vw - 20px)); max-height:calc(100dvh - 16px); overscroll-behavior:contain; }
 .physics-film::backdrop { background:#090909c5; backdrop-filter:blur(4px); }
-.film-inner { padding:clamp(10px,2.4vw,20px); }
-.film-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
-.film-head small { color:#cbc8b9; font-size:clamp(9px,2vw,11px); font-weight:750; letter-spacing:.13em; }
-.film-head h2 { font-size:clamp(26px,5vw,39px); margin:0; line-height:1.04; letter-spacing:-.06em; }
-.film-frame { background:#f3f0e5; border-radius:12px; overflow:hidden; }
-.film-sketch { width:100%; display:block; height:auto; max-height:42dvh; }
-.film-drawing-labels { fill:#22221d; font:700 19px/1 system-ui,sans-serif; }
-.film-caption { padding:9px 3px 4px; min-height:94px; }
-.film-caption strong { color:#d5cdb9; font-size:12px; letter-spacing:.07em; text-transform:uppercase; }
-.film-caption p { font-size:clamp(16px,2.8vw,22px); line-height:1.34; margin:4px 0; }
-.film-timeline { display:grid; grid-template-columns:auto minmax(30px,1fr) auto auto; align-items:center; gap:8px; }
+.film-inner { padding:clamp(9px,2.4vw,16px); }
+.film-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:9px; }
+.film-head h2 { font-size:clamp(22px,5.6vw,35px); margin:0; line-height:1.04; letter-spacing:-.055em; }
+.film-frame { position:relative; isolation:isolate; display:grid; overflow:hidden; background:#f4f0e5; border-radius:10px; margin:0; }
+.film-sketch { width:100%; display:block; height:auto; max-height:55dvh; }
+.film-svg-small { fill:#22221d; font:800 21px system-ui,sans-serif; letter-spacing:.025em; }
+.film-svg-count { fill:#181815; stroke:#f4f0e5; paint-order:stroke; stroke-width:9px; font:900 78px system-ui,sans-serif; }
+.film-person { fill:none; stroke:#181815; stroke-width:4; stroke-linecap:round; stroke-linejoin:round; }
+.film-balloon { position:absolute; z-index:1; top:5%; left:6%; width:max-content; max-width:76%; padding:6px 10px 8px; background:#fffdf6; border:2px solid #181815; box-shadow:3px 4px #181815; color:#151513; border-radius:12px 12px 12px 4px; line-height:1.2; }
+.film-balloon[data-speaker="1"] { left:auto; right:6%; border-radius:12px 12px 4px 12px; }
+.film-balloon b { display:block; margin-bottom:2px; color:#4e4b40; font-size:clamp(10px,2.2vw,13px); font-weight:850; letter-spacing:.02em; }
+.film-balloon span { display:block; font-size:clamp(14px,3.8vw,22px); font-weight:780; letter-spacing:-.025em; text-wrap:pretty; }
+.film-frame[data-shot="0"] .film-balloon span { font-size:clamp(18px,4.6vw,29px); }
+.film-frame[data-shot="4"] .film-balloon { background:#181815; color:#f4f0e5; box-shadow:3px 4px #a29a84; }
+.film-frame[data-shot="4"] .film-balloon b { color:#dad3bd; }
+.film-timeline { display:grid; grid-template-columns:auto minmax(30px,1fr) auto; align-items:center; gap:6px; margin-top:7px; }
 .film-timeline input { width:100%; margin:0; height:44px; accent-color:#e8dfc7; }
 .film-timeline span { font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.film-button { display:inline-grid; place-content:center; min-height:44px; border:1px solid #e8dfc760; border-radius:9px; background:#282822; color:#f4f1e7; padding:6px 10px; font-size:13px; font-weight:700; white-space:nowrap; touch-action:manipulation; }
+.film-button { display:inline-grid; place-content:center; min-height:44px; border:1px solid #e8dfc760; border-radius:8px; background:#25251f; color:#f4f1e7; padding:6px 10px; font-size:13px; font-weight:700; white-space:nowrap; touch-action:manipulation; }
+.film-timeline [data-film=audio] { grid-column:1/-1; justify-self:start; }
 .film-button[aria-pressed=true],.film-primary { color:#171713; background:#eee5cf; }
-.film-footer { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:5px; }
+.film-footer { display:flex; align-items:center; justify-content:space-between; gap:6px; margin-top:6px; }
 .physics-film [hidden] { display:none; }
+@media (min-width:500px) { .film-timeline { grid-template-columns:auto minmax(30px,1fr) auto auto; } .film-timeline [data-film=audio]{ grid-column:auto; } }
+@media (max-width:500px) {
+  .top { gap:8px; padding-inline:10px; }
+  .top-actions { min-width:0; justify-content:flex-end; flex-wrap:wrap; gap:4px 8px; }
+  .top-actions .lab-nav-link { max-width:9ch; overflow-wrap:normal; line-height:1.05; }
+  .top-actions #voice { padding:5px 7px; font-size:11px; }
+  .physics-film { inset-inline:0; margin-inline:auto; max-width:calc(100dvw - 20px); }
+}
 @media (orientation:landscape) and (max-height:520px) {
-  .physics-film { width:min(830px,calc(100vw - 22px)); }
-  .film-inner { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); align-content:center; align-items:center; gap:8px 13px; }
+  .physics-film { width:min(820px,calc(100vw - 22px)); }
+  .film-inner { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(235px,.7fr); gap:5px 14px; align-items:center; }
   .film-head { grid-column:1/-1; margin:0; }
-  .film-sketch { max-height:52dvh; }
-  .film-timeline { grid-column:1/-1; }
-  .film-footer { grid-column:1/-1; margin:0; }
+  .film-frame { grid-row:2/4; }
+  .film-sketch { max-height:67dvh; }
+  .film-timeline { grid-template-columns:auto minmax(30px,1fr) auto; }
+  .film-timeline [data-film=audio] { grid-column:1/-1; }
+  .film-balloon span { font-size:clamp(13px,3.6vh,19px); }
+  .film-frame[data-shot="0"] .film-balloon span { font-size:clamp(15px,4.3vh,22px); }
 }
