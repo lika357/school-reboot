@@ -63,12 +63,25 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue 
   const canSpeak = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const soundtrack = new Audio();
-  soundtrack.preload = 'none';
+  soundtrack.preload = 'auto';
   const soundURL = '/assets/mirror-film/' + soundtrackKey(tone, answer) + '.mp3';
   let audioFailed = !soundtrack.canPlayType('audio/mpeg');
   let audio = Boolean(voice);
   let playing = false, elapsed = 0, last = null, frame, shot = -1;
   let disposed = false;
+  const soundController = new AbortController();
+  let audioObjectURL;
+  const soundReady = audioFailed ? Promise.resolve() : fetch(soundURL, { signal:soundController.signal })
+    .then(response => {
+      if (!response.ok) throw new Error('Soundtrack unavailable');
+      return response.blob();
+    })
+    .then(blob => {
+      if (disposed) return;
+      audioObjectURL = URL.createObjectURL(blob);
+      soundtrack.src = audioObjectURL;
+    })
+    .catch(() => { if (!disposed) audioFailed = true; });
   q('audio').hidden = audioFailed && !canSpeak;
 
   function soundButton() {
@@ -79,10 +92,9 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue 
     soundtrack.pause();
     if (canSpeak && audioFailed) speechSynthesis.cancel();
   }
-  function startAudio() {
+  function playSoundtrack() {
     if (!audio || !playing || elapsed >= duration) return;
     if (audioFailed) { narrate(shot); return; }
-    if (!soundtrack.getAttribute('src')) soundtrack.src = soundURL;
     soundtrack.currentTime = elapsed;
     soundtrack.play().catch(error => {
       if (disposed || !playing || !audio || error.name === 'AbortError') return;
@@ -95,9 +107,10 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue 
       }
     });
   }
-  soundtrack.addEventListener('playing', () => {
-    if (Math.abs(soundtrack.currentTime - elapsed) > .5) soundtrack.currentTime = elapsed;
-  });
+  function startAudio() {
+    if (audioObjectURL || audioFailed) playSoundtrack();
+    else soundReady.then(playSoundtrack);
+  }
   function narrate(index) {
     if (!audio || !audioFailed || !canSpeak || !playing || index < 0 || elapsed >= duration) return;
     speechSynthesis.cancel();
@@ -179,7 +192,9 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue 
   }
   function update(now) {
     if (!playing || disposed) return;
-    if (last !== null) elapsed = clamp(elapsed + (now - last) / 1000, duration);
+    if (audio && !soundtrack.paused && soundtrack.currentTime > 0) {
+      elapsed = clamp(soundtrack.currentTime, duration);
+    } else if (last !== null) elapsed = clamp(elapsed + (now - last) / 1000, duration);
     last = now;
     draw();
     if (elapsed < duration) frame = requestAnimationFrame(update);
@@ -199,16 +214,18 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue 
     last = null;
     q('play').textContent = 'Пауза';
     draw();
-    if (!audioFailed) startAudio();
+    if (audio && !audioFailed) startAudio();
     frame = requestAnimationFrame(update);
   }
   function dispose() {
     if (disposed) return;
     disposed = true;
     pause();
-    if (soundtrack.getAttribute('src')) {
+    soundController.abort();
+    if (audioObjectURL) {
       soundtrack.removeAttribute('src');
       soundtrack.load();
+      URL.revokeObjectURL(audioObjectURL);
     }
     panel.close();
     panel.remove();

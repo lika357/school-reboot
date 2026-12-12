@@ -1,4 +1,4 @@
-import { openPhysicsFilm } from './mirror-film.js?v=9';
+import { openPhysicsFilm } from './mirror-film.js?v=10';
 import { assignmentLabURL, assignmentTopics, readAssignment } from './mirror-assignment.js';
 import {defaultPlan,validatePlan,parameters,independentTask} from './mirror-plan.js';
 import {schools, tones} from './mirror-content.js';
