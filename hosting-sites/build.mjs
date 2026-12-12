@@ -16,7 +16,7 @@ for(const [url,file,mime,base64] of [
   ['/investigation','investigation.html','text/html; charset=utf-8',false],
   ['/investigation.html','investigation.html','text/html; charset=utf-8',false],
   ['/investigation.css','investigation.css','text/css; charset=utf-8',false],
-  ...['investigation','investigation-engine','investigation-world','mirror-engine'].map(name=>['/'+name+'.js',name+'.js','text/javascript; charset=utf-8',false]),
+  ...['investigation','investigation-engine','investigation-world','mirror-engine','mirror-studio'].map(name=>['/'+name+'.js',name+'.js','text/javascript; charset=utf-8',false]),
   ['/investigation-cases.json','investigation-cases.json','application/json; charset=utf-8',false],
   ['/assets/investigation-fallback.webp','assets/investigation-fallback.webp','image/webp',true],
   ...['volt','mira'].map(name=>['/assets/investigation-'+name+'.webp','assets/investigation-'+name+'.webp','image/webp',true]),
