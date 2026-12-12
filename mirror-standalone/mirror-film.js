@@ -44,7 +44,7 @@ export function soundtrackKey(tone, answer) {
   return selected + (answer === 'same' ? '-same' : answer === 'faster' && selected === 'friend' ? '-faster' : '');
 }
 
-export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue }) {
+export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue, exitLabel='К опыту', styles, onStyleChange }) {
   const panel = document.createElement('dialog');
   panel.className = 'physics-film';
   panel.setAttribute('aria-label', 'Мини-фильм «Спор двух тележек»');
@@ -54,6 +54,7 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue 
     <div class="film-footer"><button type="button" class="film-button" data-film="again">Сначала</button><button type="button" class="film-button film-primary" data-film="continue" hidden>Проверить в 3D →</button></div></div>`;
   document.body.append(panel);
   const q = key => panel.querySelector(`[data-film="${key}"]`);
+  q('exit').textContent = exitLabel;
   const stage = panel.querySelector('.film-frame');
   const balloon = panel.querySelector('.film-balloon');
   const art = Object.fromEntries([...panel.querySelectorAll('[data-art]')].map(element => [element.dataset.art, element]));
@@ -236,6 +237,20 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue 
   q('exit').onclick = q('continue').onclick = finish;
   q('play').onclick = () => playing ? pause() : play();
   q('again').onclick = () => { pause(); elapsed = 0; play(); };
+  if (styles && onStyleChange) {
+    const label = document.createElement('label');
+    const select = document.createElement('select');
+    label.className = 'film-style';
+    label.append('Стиль общения', select);
+    for (const [value, title] of Object.entries(styles)) select.add(new Option(title, value, false, value === tone));
+    panel.querySelector('.film-timeline').after(label);
+    select.onchange = () => {
+      if (!Object.hasOwn(styles, select.value)) return;
+      dispose();
+      onStyleChange(select.value, audio);
+      document.querySelector('.physics-film .film-style select')?.focus({preventScroll:true});
+    };
+  }
   q('audio').onclick = () => {
     if (audio) { hush(); audio = false; }
     else {
