@@ -1,0 +1,11 @@
+.quest-start { max-width:660px; margin:clamp(12px,5vh,48px) auto; width:calc(100% - 24px); padding:clamp(17px,4vw,36px); border:1px solid #c5f6d54d; border-radius:20px; background:radial-gradient(ellipse at 100% 0%,#22493a,#0d241c 68%); box-shadow:0 12px 54px #0005; }
+.quest-start h1 { font-family:inherit; font-size:clamp(30px,7vw,54px); font-weight:800; letter-spacing:-.052em; margin:10px 0 14px; }
+.quest-start p { font-size:clamp(16px,3vw,19px); line-height:1.45; }
+.quest-start .adv-choices { margin-top:14px; gap:8px; }
+.quest-start .adv-choice,.quest-start .adv-button,.quest-start .adv-secondary { min-height:48px; font-size:15px; }
+.quest-start form,.quest-start form label { display:grid; gap:7px; }
+.quest-start form { margin-top:15px; }
+.quest-start input { width:100%; min-height:47px; font-size:16px; color:#f8fff8; background:#0b2117; border:1px solid #d5f8e262; border-radius:9px; padding:8px 11px; }
+.quest-start form button { justify-self:start; }
+.quest-start ol { padding-left:22px; display:grid; gap:8px; color:#d5e8da; font-size:16px; line-height:1.45; }
+@media (max-width:520px) { .quest-start .adv-choices { grid-template-columns:1fr; } }
