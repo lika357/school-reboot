@@ -11,9 +11,11 @@ export const drawing = `<svg class="film-sketch" viewBox="0 0 640 440" role="img
       <path d="M20-8h8m43 0h8" stroke="#e7e2d2" stroke-width="1.5"/>
     </g>
     <g id="film-crate">
-      <path d="M25-78h46v31H25z" fill="#f5f2e9" stroke="#181815" stroke-width="3"/>
-      <path d="M29-74l38 23m-38 0 38-23" stroke="#181815" stroke-width="2" opacity=".54"/>
-      <path d="M39-78q0-12 9-12t9 12" fill="none" stroke="#181815" stroke-width="3"/>
+      <g fill="#f5f2e9" stroke="#181815" stroke-width="3" stroke-linejoin="round">
+        <path d="M28-59v-21l5-6v-8h8v8l5 6v21zM50-59v-19l5-6v-8h8v8l5 6v19z"/>
+        <path d="M23-70h51l-4 23H27z"/>
+      </g>
+      <path d="M31-94h12m10 2h12M32-62h32M34-55h28" stroke="#181815" stroke-width="2" opacity=".68"/>
     </g>
   </defs>
   <rect x="10" y="12" width="620" height="414" rx="18" fill="#f4f0e5" stroke="#23211e" stroke-width="2.5"/>
@@ -29,11 +31,11 @@ export const drawing = `<svg class="film-sketch" viewBox="0 0 640 440" role="img
   <g data-art="second"><use href="#film-wagon"/><g data-art="cargo"><use href="#film-crate"/></g></g>
   <g data-art="first-person" class="film-person">
     <path data-art="leg-a"/><path data-art="leg-b"/><path d="M0-43Q-6-21 0-5"/><path data-art="arm-a"/><path d="M-1-40l-15 12 4 14"/>
-    <g data-art="face-a"><circle cy="-61" r="16" fill="#f4f0e5"/><path d="M-14-67q4-14 16-11 12 1 15 11M-8-76l-7-5" stroke-width="3"/><path data-art="eyes-a" d="M-6-62h1m11 0h1"/><ellipse data-art="mouth-a" cx="4" cy="-54" rx="3.3" ry="1.4" fill="#181815" stroke="none"/></g>
+    <g data-art="face-a"><circle cy="-61" r="16" fill="#f4f0e5"/><path d="M-15-69h29l8 3m-34-4q4-12 13-9 10 1 13 9" stroke-width="3"/><path data-art="eyes-a" d="M-6-62h1m11 0h1"/><ellipse data-art="mouth-a" cx="4" cy="-54" rx="3.3" ry="1.4" fill="#181815" stroke="none"/></g>
   </g>
   <g data-art="second-person" class="film-person">
     <path data-art="leg-c"/><path data-art="leg-d"/><path d="M0-43Q6-23 0-5"/><path data-art="arm-b"/><path d="M1-40l15 12-4 14"/>
-    <g data-art="face-b"><circle cy="-61" r="16" fill="#f4f0e5"/><path d="M-14-62q-6-14 5-18 17-8 26 10l2 13M-10-73q11 6 22 3" stroke-width="3"/><path data-art="eyes-b" d="M-7-62h1m11 0h1"/><ellipse data-art="mouth-b" cx="-2" cy="-54" rx="3.3" ry="1.4" fill="#181815" stroke="none"/></g>
+    <g data-art="face-b"><circle cy="-61" r="16" fill="#f4f0e5"/><path d="M-14-68l7-12 5 5 9-7 8 12M-11-67l6 2m10-2 6-1" stroke-width="3"/><path data-art="eyes-b" d="M-7-62h1m11 0h1"/><ellipse data-art="mouth-b" cx="-2" cy="-54" rx="3.3" ry="1.4" fill="#181815" stroke="none"/></g>
   </g>
   <g data-art="forces" fill="none" stroke="#161615" stroke-width="3"><path data-art="arrow-one" marker-end="url(#film-point)"/><path data-art="arrow-two" marker-end="url(#film-point)"/></g>
   <g data-art="speed" stroke="#181815" stroke-width="3" stroke-linecap="round"><path data-art="dash-one"/><path data-art="dash-two"/></g>
