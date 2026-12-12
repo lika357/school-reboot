@@ -1,4 +1,6 @@
-import { openPhysicsFilm } from './mirror-film.js?v=13';
+import { openPhysicsFilm } from './mirror-film.js?v=15';
+import { shortBranch } from './mirror-short-film.js?v=15';
+import { showQuickExperiment } from './mirror-quick.js?v=15';
 import { comprehensionQuestion, filmMisconception } from './mirror-opening-check.js';
 import { assignmentLabURL, assignmentTopics, readAssignment } from './mirror-assignment.js';
 import {defaultPlan,validatePlan,parameters,independentTask} from './mirror-plan.js';
@@ -73,17 +75,23 @@ function applyOpeningTask(showFilm){
 }
 function showEntryFilm(){
  const q=state();
+ const branch=shortBranch(entry);
  screen='opening-film';
  document.documentElement.dataset.school=school;
  startCard('Спор двух тележек', '<p>Посмотри, как две тележки трогаются с места.</p>', '');
  stopSpeech();
  disposeFilm=openPhysicsFilm({
-  plan:parameters(q),school,tone,answer:filmMisconception(entry.answer,entry.reason),voice:voiceOn,
-  exitLabel:q.route==='understood'?'К своей задаче':'К опыту',
+  plan:parameters(q),school,tone,branch,voice:voiceOn,
+  exitLabel:branch==='ready'?'К своей задаче':'К опыту',
   onContinue(){
   disposeFilm=undefined;
   if(state().stage==='basics')states[school]=next(state(),'basics');
-  save();startGame({briefing:true});
+  save();
+  screen='mini-experiment';
+  showQuickExperiment(view,{
+   plan:parameters(state()),entry,seed:openingSeed,school,
+   onSchools:showSchools,onRedo:()=>{entry=null;save();showOpeningTask();},onLab:()=>startGame({briefing:true}),
+  });
  }});
 }
 function questBriefing(){

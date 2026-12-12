@@ -1,4 +1,6 @@
-import { drawing } from './mirror-film-art.js?v=11';
+import { drawing } from './mirror-film-art.js?v=15';
+import { shortCuts, shortDuration, shortSpeakers, shortStories } from './mirror-short-film.js?v=15';
+import { mountQuickWorld } from './mirror-quick-world.js?v=15';
 
 export const duration = 59;
 export const cuts = [0, 4, 8, 12, 17, 22, 27, 33, 39, 45, 50, 55];
@@ -62,32 +64,55 @@ export function soundtrackKey(tone, answer) {
   return selected + (answer === 'same' ? '-same' : answer === 'faster' && selected === 'friend' ? '-faster' : '');
 }
 
-export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue, exitLabel='К опыту' }) {
+export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue, exitLabel='К опыту', branch }) {
+  const story = shortStories[branch];
+  const runTime = story ? shortDuration : duration;
+  const edit = story ? shortCuts : cuts;
+  const castOrder = story ? shortSpeakers : speakers;
   const panel = document.createElement('dialog');
   panel.className = 'physics-film';
   panel.setAttribute('aria-label', 'Мини-фильм «Спор двух тележек»');
   panel.innerHTML = `<div class="film-inner"><header class="film-head"><h2>Спор двух тележек</h2><button type="button" class="film-button" data-film="exit">К опыту</button></header>
     <figure class="film-frame"><div class="film-dialogue"><div class="film-balloon" data-speaker="0"><b data-film="speaker"></b><span data-film="caption"></span></div></div>${drawing}<div class="film-readout" data-film="readout" hidden></div></figure>
-    <div class="film-timeline"><button type="button" class="film-button" data-film="play">Пауза</button><input type="range" min="0" max="${duration}" step=".1" value="0" aria-label="Перемотка фильма"><span data-film="time">0:00 / ${clock(duration)}</span><button type="button" class="film-button" data-film="audio" aria-pressed="false">Включить звук</button></div>
+    <div class="film-timeline"><button type="button" class="film-button" data-film="play">Пауза</button><input type="range" min="0" max="${runTime}" step=".1" value="0" aria-label="Перемотка фильма"><span data-film="time">0:00 / ${clock(runTime)}</span><button type="button" class="film-button" data-film="audio" aria-pressed="false">Включить звук</button></div>
     <div class="film-footer"><button type="button" class="film-button" data-film="again">Сначала</button><button type="button" class="film-button film-primary" data-film="continue" hidden>Проверить в 3D →</button></div></div>`;
   document.body.append(panel);
   const q = key => panel.querySelector(`[data-film="${key}"]`);
   q('exit').textContent = exitLabel;
+  if (story) {
+    panel.querySelector('h2').textContent = story.title;
+    panel.setAttribute('aria-label', story.title);
+    q('continue').textContent = 'К мини-опыту';
+  }
   const stage = panel.querySelector('.film-frame');
   const balloon = panel.querySelector('.film-balloon');
   const art = Object.fromEntries([...panel.querySelectorAll('[data-art]')].map(element => [element.dataset.art, element]));
   const slider = panel.querySelector('input');
-  const lines = getLines(tone, answer);
+  const lines = story ? story.lines : getLines(tone, answer);
   const characters = cast[school] || cast.archive;
   const canSpeak = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const soundtrack = new Audio();
   soundtrack.preload = 'auto';
-  const soundURL = '/assets/mirror-film/' + soundtrackKey(tone, answer) + '.mp3?v=13';
+  const soundURL = story ? `/assets/mirror-film/short-${branch}.mp3?v=15` : `/assets/mirror-film/${soundtrackKey(tone, answer)}.mp3?v=13`;
+  let mouthTrack;
+  if (story) import('./mirror-short-mouth.js?v=15').then(({mouthTracks}) => {
+    mouthTrack = mouthTracks[branch];
+  }).catch(() => {});
   let audioFailed = !soundtrack.canPlayType('audio/mpeg');
   let audio = Boolean(voice);
   let playing = false, elapsed = 0, last = null, frame, shot = -1;
   let disposed = false;
+  let cinema, cinemaHost;
+  if (story) {
+    cinemaHost=document.createElement('div');
+    cinemaHost.className='film-sketch film-3d';
+    stage.querySelector('svg').after(cinemaHost);
+    try {
+      cinema=mountQuickWorld(cinemaHost,{school,plan,cinema:true});
+      stage.querySelector('svg').setAttribute('hidden','');
+    } catch {cinemaHost.remove();}
+  }
   const soundController = new AbortController();
   let audioObjectURL;
   const soundReady = audioFailed ? Promise.resolve() : fetch(soundURL, { signal:soundController.signal })
@@ -112,7 +137,7 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue,
     if (canSpeak && audioFailed) speechSynthesis.cancel();
   }
   function playSoundtrack() {
-    if (!audio || !playing || elapsed >= duration) return;
+    if (!audio || !playing || elapsed >= runTime) return;
     if (audioFailed) { narrate(shot); return; }
     soundtrack.currentTime = elapsed;
     soundtrack.play().catch(error => {
@@ -131,9 +156,9 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue,
     else soundReady.then(playSoundtrack);
   }
   function narrate(index) {
-    if (!audio || !audioFailed || !canSpeak || !playing || index < 0 || elapsed >= duration) return;
+    if (!audio || !audioFailed || !canSpeak || !playing || index < 0 || elapsed >= runTime) return;
     speechSynthesis.cancel();
-    const person = speakers[index];
+    const person = castOrder[index];
     const voice = new SpeechSynthesisUtterance(lines[index]);
     voice.lang = 'ru-RU';
     const available = speechSynthesis.getVoices().filter(v => /^ru(?:-|_)/i.test(v.lang));
@@ -156,21 +181,83 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue,
     set('face-' + suffix, 'transform', `rotate(${angle / 2} 0 -56)`);
     const blink = !reduced && elapsed % (first ? 4.7 : 5.2) > 4.55 && elapsed % 5.2 < 4.8;
     set('eyes-' + suffix, 'transform', blink ? 'translate(0 -5) scale(1 .92)' : '');
-    set('mouth-' + suffix, 'ry', talking ? 1.4 + (reduced ? 1 : 2.4 * Math.abs(Math.sin(elapsed * 15))) : 1.25);
+    const motion = mouthMotion();
+    set('mouth-' + suffix, 'ry', talking ? 1.25 + 3.2 * motion : 1.15);
   }
+
+  function mouthMotion() {
+    return audio && !audioFailed && mouthTrack
+      ? Number(mouthTrack[Math.floor(elapsed * 30)] || 0) / 9
+      : .35 + .65 * Math.abs(Math.sin(elapsed * 15));
+  }
+
+  function drawShort() {
+    const { mass, weight } = plan;
+    const simTime = reduced ? (shot < 3 ? 0 : 2) : clamp((elapsed - 10.4) / 1.6, 2);
+    const distance = 55 * simTime ** 2;
+    const left = distance;
+    const right = distance * mass / (mass + weight);
+    const closeup = shot === 0;
+    const wave = reduced ? 0 : Math.sin(elapsed * 9) * 5;
+    const reaction = !reduced && shot === 3 ? Math.sin(clamp((elapsed - 12) / .64) * Math.PI) * 24 : 0;
+    const removing = shot === 5 && !reduced ? clamp((elapsed - 25.25) / .7) : 0;
+    const talking = playing && elapsed - edit[shot] > .06 && elapsed < (edit[shot + 1] ?? runTime) - .18;
+    const speaking = person => talking && castOrder[shot] === person;
+    const gesture = person => speaking(person) ? 27 + wave : -3;
+    if (cinema) {
+      cinema.frame({sim:simTime,shot,branch,cargo:removing*.34,speaker:talking?castOrder[shot]:-1,mouth:mouthMotion(),time:elapsed});
+      return;
+    }
+    show('branch-prop', closeup);
+    art['prop-label'].textContent = {same:'ДВЕ МЕДАЛИ', faster:'СТАВКА: ПЕЧЕНЬКА', unsure:'УЛИКА: БУТЫЛКИ', ready:'ПРОВЕРИМ ГРУЗ'}[branch];
+    set('branch-prop','transform',`translate(0 ${closeup && !reduced ? -30 * (1-clamp(elapsed * 4)) : 0}) rotate(${branch === 'faster' ? -5 : branch === 'same' ? 4 : 0} 320 66)`);
+    if (closeup) {
+      pose(0, 157, 326 - Math.abs(wave), 1.85, wave - 5, wave, gesture(0), speaking(0));
+      pose(1, 494, 329, 1.9, -wave + 6, -wave, gesture(1), speaking(1));
+      set('first', 'transform', 'translate(216 357) scale(.8)');
+      set('second', 'transform', 'translate(334 357) scale(.8)');
+    } else {
+      pose(0, 116, 218 - reaction, .9, wave + reaction / 2, wave, gesture(0), speaking(0));
+      pose(1, 117, 327 - reaction / 2, .88, -wave, -wave, gesture(1), speaking(1));
+      set('first', 'transform', `translate(${166 + left} 239)`);
+      set('second', 'transform', `translate(${166 + right} 346)`);
+    }
+    set('cargo', 'transform', `translate(${removing * 31} ${-removing * 12})`);
+    show('track', !closeup);
+    show('forces', shot === 1 || (shot === 2 && elapsed < 10.4) || (branch === 'same' && shot === 4));
+    set('arrow-one', 'd', `M${268 + left} 196h64`);
+    set('arrow-two', 'd', `M${268 + right} 303h64`);
+    show('speed', !reduced && simTime > 0 && shot < 4);
+    set('dash-one','d',`M${151 + left} 212h-25m5 7h-13`);
+    set('dash-two','d',`M${152 + right} 320h-15m2 6h-8`);
+    show('comparison', shot === 4 || shot === 5);
+    set('line-one', 'd', `M166 251H${166 + left}`);
+    set('line-two', 'd', `M166 358H${166 + right}`);
+    set('flag', 'd', `M${200 + left} 238v-47h30v22h-30`);
+    art.insight.textContent = [
+      {same:'БУДЕТ НИЧЬЯ?', faster:'КТО ВЫИГРАЕТ?', unsure:'УЛИКА: ДВЕ БУТЫЛКИ', ready:'ДЕЛО О БУТЫЛКАХ'}[branch],
+      'ОДИНАКОВАЯ ТЯГА',
+      elapsed < 10.4 ? 'ОБЩИЙ СТАРТ' : `t = ${number(simTime)} с`,
+      'ОДНО И ТО ЖЕ ВРЕМЯ',
+      branch === 'faster' ? 'ГРУЗ ДОБАВИЛ МАССУ' : 'ПУСТАЯ РАЗОГНАЛАСЬ БЫСТРЕЕ',
+      'ТВОЙ ХОД: СНИМИ ГРУЗ',
+    ][shot];
+    art.count.textContent = shot === 2 && elapsed < 10.4 ? String(Math.max(1, 3 - Math.floor((elapsed - 8.5) * 1.5))) : '';
+  }
+
   function draw() {
-    const index = Math.max(0, cuts.findLastIndex(cut => cut <= elapsed));
+    const index = Math.max(0, edit.findLastIndex(cut => cut <= elapsed));
     if (shot !== index) {
       shot = index;
       stage.dataset.shot = String(index);
-      balloon.dataset.speaker = String(speakers[index]);
-      q('speaker').textContent = characters[speakers[index]];
+      balloon.dataset.speaker = String(castOrder[index]);
+      q('speaker').textContent = characters[castOrder[index]];
       q('caption').textContent = lines[index];
       const readout = q('readout');
       const { force, mass, weight, stronger } = plan;
       const equalForce = `<span>Левая · <b>${number(force / mass * 2)} м/с</b></span><span>Правая · <b>${number(force / (mass + weight) * 2)} м/с</b></span>`;
       const sameMass = `<span>Левая · <b>${number(force / mass)} м/с²</b></span><span>Правая · <b>${number(stronger / mass)} м/с²</b></span>`;
-      readout.innerHTML = ({
+      readout.innerHTML = (story ? {} : {
         4: '<strong>СКОРОСТЬ ЧЕРЕЗ 2 СЕКУНДЫ</strong>' + equalForce,
         5: `<strong>СКОЛЬКО ПРИБАВЛЯЕТСЯ ЗА 1 С</strong><span>Левая · <b>+${number(force / mass)} м/с</b></span><span>Правая · <b>+${number(force / (mass + weight))} м/с</b></span>`,
         6: '<strong class="film-formula">a = F / m</strong><span>F · общая сила<br>m · масса тележки</span>',
@@ -181,6 +268,14 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue,
       readout.hidden = !readout.innerHTML;
       narrate(index);
     }
+    if (story) drawShort();
+    else drawFull();
+    slider.value = String(elapsed);
+    q('time').textContent = `${clock(elapsed)} / ${clock(runTime)}`;
+    q('continue').hidden = elapsed < runTime;
+  }
+
+  function drawFull() {
     const t = reduced && shot === 3 ? 17 : reduced && shot === 8 ? 45 : elapsed;
     const { left, right, simTime } = filmTracks(t, plan);
     const closeup = shot < 2;
@@ -223,29 +318,27 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue,
     set('flag', 'd', shot >= 9 ? `M${200 + right} 346v-47h30v22h-30` : `M${200 + left} 238v-47h30v22h-30`);
     art.insight.textContent = ['КТО БЫСТРЕЕ?', 'СИЛА — ТЯГА МОТОРОВ', 'БУТЫЛКИ ДОБАВЛЯЮТ МАССУ', elapsed < 13.5 ? 'ОБЩИЙ СТАРТ' : `t = ${simTime.toFixed(1).replace('.', ',')} с`, '', '', '', '', elapsed < 41 ? 'ГРУЗ СНЯТ · БОЛЬШЕ ТЯГИ СПРАВА' : `t = ${number(simTime)} с`, '', '', 'ТЕПЕРЬ ТВОЙ ХОД'][shot];
     art.count.textContent = shot === 3 && elapsed < 13.5 ? String(Math.max(1, 3 - Math.floor((elapsed - 12) * 2))) : '';
-    slider.value = String(elapsed);
-    q('time').textContent = `${clock(elapsed)} / ${clock(duration)}`;
-    q('continue').hidden = elapsed < duration;
   }
   function update(now) {
     if (!playing || disposed) return;
     if (audio && !soundtrack.paused && soundtrack.currentTime > 0) {
-      elapsed = clamp(soundtrack.currentTime, duration);
-    } else if (last !== null) elapsed = clamp(elapsed + (now - last) / 1000, duration);
+      elapsed = clamp(soundtrack.currentTime, runTime);
+    } else if (last !== null) elapsed = clamp(elapsed + (now - last) / 1000, runTime);
     last = now;
     draw();
-    if (elapsed < duration) frame = requestAnimationFrame(update);
+    if (elapsed < runTime) frame = requestAnimationFrame(update);
     else pause();
   }
   function pause() {
     playing = false;
     cancelAnimationFrame(frame);
     last = null;
-    q('play').textContent = elapsed >= duration ? 'Сначала' : 'Продолжить';
+    q('play').textContent = elapsed >= runTime ? 'Повторить' : 'Продолжить';
     hush();
+    if (!disposed) draw();
   }
   function play() {
-    if (elapsed >= duration) elapsed = 0;
+    if (elapsed >= runTime) elapsed = 0;
     playing = true;
     shot = -1;
     last = null;
@@ -259,6 +352,7 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue,
     disposed = true;
     pause();
     soundController.abort();
+    cinema?.dispose();
     if (audioObjectURL) {
       soundtrack.removeAttribute('src');
       soundtrack.load();
@@ -280,7 +374,7 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue,
     }
     soundButton();
   };
-  slider.oninput = () => { pause(); elapsed = Number(slider.value); draw(); };
+  slider.oninput = () => { elapsed = Number(slider.value); pause(); };
   soundButton();
   panel.showModal();
   play();

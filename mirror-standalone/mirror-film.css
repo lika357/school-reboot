@@ -5,6 +5,8 @@
 .film-head h2 { font-size:clamp(22px,5.6vw,35px); margin:0; line-height:1.04; letter-spacing:-.055em; }
 .film-frame { position:relative; isolation:isolate; display:grid; grid-template-columns:minmax(0,1fr); overflow:hidden; background:#f4f0e5; border-radius:10px; margin:0; }
 .film-sketch { width:100%; display:block; height:min(50dvh,calc((100dvw - 42px) * .6875),440px); }
+.film-3d { position:relative; overflow:hidden; background:#24332f; }
+.film-3d canvas { display:block; width:100%; height:100%; }
 .film-svg-small { fill:#22221d; font:800 21px system-ui,sans-serif; letter-spacing:.025em; }
 .film-svg-count { fill:#181815; stroke:#f4f0e5; paint-order:stroke; stroke-width:9px; font:900 78px system-ui,sans-serif; }
 .film-person { fill:none; stroke:#181815; stroke-width:4; stroke-linecap:round; stroke-linejoin:round; }

@@ -21,6 +21,10 @@ export const drawing = `<svg class="film-sketch" viewBox="0 0 640 440" role="img
   <rect x="10" y="12" width="620" height="414" rx="18" fill="#f4f0e5" stroke="#23211e" stroke-width="2.5"/>
   <rect x="12" y="14" width="616" height="410" rx="17" fill="url(#film-grain)"/>
   <path d="M29 123h582M30 368h580" stroke="#24211d" stroke-width="1" opacity=".21"/>
+  <g data-art="branch-prop" opacity="0" aria-hidden="true">
+    <rect x="177" y="40" width="286" height="51" rx="8" fill="#22211b"/>
+    <text data-art="prop-label" x="320" y="74" text-anchor="middle" fill="#fffdf3" font-family="system-ui,sans-serif" font-size="21" font-weight="850"></text>
+  </g>
   <g data-art="track" opacity="0">
     <path d="M85 241h503M85 348h503" stroke="#171715" stroke-width="3"/>
     <path d="M166 168v207" stroke="#171715" stroke-width="2" stroke-dasharray="4 6" opacity=".56"/>
