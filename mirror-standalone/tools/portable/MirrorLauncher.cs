@@ -11,6 +11,9 @@ using System.Threading;
 
 internal static class MirrorLauncher
 {
+    private static readonly Assembly Launcher = Assembly.GetExecutingAssembly();
+    private const string SourceResource = "Mirror.Source";
+    private static readonly bool HasSource = Array.IndexOf(Launcher.GetManifestResourceNames(), SourceResource) >= 0;
     private static readonly Dictionary<string,string> Mime = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase)
     {
         {".html","text/html; charset=utf-8"}, {".js","text/javascript; charset=utf-8"}, {".mjs","text/javascript; charset=utf-8"},
@@ -22,6 +25,11 @@ internal static class MirrorLauncher
     private static void Main(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
+        if (Array.IndexOf(args, "--extract-source") >= 0)
+        {
+            Environment.ExitCode = ExtractSource();
+            return;
+        }
         Console.Title = "MIRROR — Школа открытий";
         var server = new TcpListener(IPAddress.Loopback, 17845);
         try { server.Start(); }
@@ -49,6 +57,34 @@ internal static class MirrorLauncher
             }
         }
         catch (SocketException) { }
+    }
+
+    private static int ExtractSource()
+    {
+        if (!HasSource)
+        {
+            Console.Error.WriteLine("В этой сборке нет архива исходников.");
+            return 1;
+        }
+        string destination = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "MIRROR-Source.zip");
+        try
+        {
+            using (Stream source = Launcher.GetManifestResourceStream(SourceResource))
+            using (FileStream output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write))
+                source.CopyTo(output);
+            Console.WriteLine(destination);
+            return 0;
+        }
+        catch (IOException e)
+        {
+            Console.Error.WriteLine("Не удалось создать " + destination + ": " + e.Message);
+            return 1;
+        }
+        catch (UnauthorizedAccessException e)
+        {
+            Console.Error.WriteLine(e.Message);
+            return 1;
+        }
     }
 
     private static string ReadHeader(NetworkStream stream)
@@ -92,10 +128,10 @@ internal static class MirrorLauncher
                 path = path.TrimStart('/');
                 if (path == "mirror") path = "mirror/";
                 if (path.Length == 0 || path.EndsWith("/")) path += "index.html";
-                using (Stream payload = Assembly.GetExecutingAssembly().GetManifestResourceStream("Mirror.Site"))
+                using (Stream payload = Launcher.GetManifestResourceStream(HasSource ? SourceResource : "Mirror.Site"))
                 using (var zip = new ZipArchive(payload, ZipArchiveMode.Read))
                 {
-                    ZipArchiveEntry entry = zip.GetEntry(path);
+                    ZipArchiveEntry entry = zip.GetEntry(HasSource ? "dist/" + path : path);
                     if (entry == null)
                     {
                         Respond(stream, "404 Not Found", "text/plain", 0);

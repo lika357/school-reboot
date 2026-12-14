@@ -1,6 +1,7 @@
 import { drawing } from './mirror-film-art.js?v=15';
 import { shortCuts, shortDuration, shortSpeakers, shortStories } from './mirror-short-film.js?v=15';
 import { mountQuickWorld } from './mirror-quick-world.js?v=15';
+import { filmTiming } from './mirror-film-timing.js?v=16';
 
 export const duration = 59;
 export const cuts = [0, 4, 8, 12, 17, 22, 27, 33, 39, 45, 50, 55];
@@ -66,15 +67,19 @@ export function soundtrackKey(tone, answer) {
 
 export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue, exitLabel='К опыту', branch }) {
   const story = shortStories[branch];
-  const runTime = story ? shortDuration : duration;
-  const edit = story ? shortCuts : cuts;
+  const masterCuts = story ? shortCuts : cuts;
+  const masterDuration = story ? shortDuration : duration;
+  const trackKey = story ? 'short-' + branch : soundtrackKey(tone, answer);
+  const timing = filmTiming[trackKey];
+  const runTime = timing?.duration ?? masterDuration;
+  const edit = timing?.cuts ?? masterCuts;
   const castOrder = story ? shortSpeakers : speakers;
   const panel = document.createElement('dialog');
   panel.className = 'physics-film';
   panel.setAttribute('aria-label', 'Мини-фильм «Спор двух тележек»');
   panel.innerHTML = `<div class="film-inner"><header class="film-head"><h2>Спор двух тележек</h2><button type="button" class="film-button" data-film="exit">К опыту</button></header>
     <figure class="film-frame"><div class="film-dialogue"><div class="film-balloon" data-speaker="0"><b data-film="speaker"></b><span data-film="caption"></span></div></div>${drawing}<div class="film-readout" data-film="readout" hidden></div></figure>
-    <div class="film-timeline"><button type="button" class="film-button" data-film="play">Пауза</button><input type="range" min="0" max="${runTime}" step=".1" value="0" aria-label="Перемотка фильма"><span data-film="time">0:00 / ${clock(runTime)}</span><button type="button" class="film-button" data-film="audio" aria-pressed="false">Включить звук</button></div>
+    <div class="film-timeline"><button type="button" class="film-button" data-film="play">Пауза</button><input type="range" min="0" max="${runTime}" step=".01" value="0" aria-label="Перемотка фильма"><span data-film="time">0:00 / ${clock(runTime)}</span><button type="button" class="film-button" data-film="audio" aria-pressed="false">Включить звук</button></div>
     <div class="film-footer"><button type="button" class="film-button" data-film="again">Сначала</button><button type="button" class="film-button film-primary" data-film="continue" hidden>Проверить в 3D →</button></div></div>`;
   document.body.append(panel);
   const q = key => panel.querySelector(`[data-film="${key}"]`);
@@ -94,11 +99,8 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue,
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const soundtrack = new Audio();
   soundtrack.preload = 'auto';
-  const soundURL = story ? `/assets/mirror-film/short-${branch}.mp3?v=15` : `/assets/mirror-film/${soundtrackKey(tone, answer)}.mp3?v=13`;
-  let mouthTrack;
-  if (story) import('./mirror-short-mouth.js?v=15').then(({mouthTracks}) => {
-    mouthTrack = mouthTracks[branch];
-  }).catch(() => {});
+  const soundURL = `/assets/mirror-film/${trackKey}.mp3?v=16`;
+  const mouthTrack = timing?.mouth;
   let audioFailed = !soundtrack.canPlayType('audio/mpeg');
   let audio = Boolean(voice);
   let playing = false, elapsed = 0, last = null, frame, shot = -1;
@@ -191,7 +193,15 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue,
       : .35 + .65 * Math.abs(Math.sin(elapsed * 15));
   }
 
+  function visualTime() {
+    const from = masterCuts[shot];
+    const to = masterCuts[shot + 1] ?? masterDuration;
+    const length = (edit[shot + 1] ?? runTime) - edit[shot];
+    return from + (to - from) * clamp((elapsed - edit[shot]) / length);
+  }
+
   function drawShort() {
+    const elapsed = visualTime();
     const { mass, weight } = plan;
     const simTime = reduced ? (shot < 3 ? 0 : 2) : clamp((elapsed - 10.4) / 1.6, 2);
     const distance = 55 * simTime ** 2;
@@ -201,7 +211,7 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue,
     const wave = reduced ? 0 : Math.sin(elapsed * 9) * 5;
     const reaction = !reduced && shot === 3 ? Math.sin(clamp((elapsed - 12) / .64) * Math.PI) * 24 : 0;
     const removing = shot === 5 && !reduced ? clamp((elapsed - 25.25) / .7) : 0;
-    const talking = playing && elapsed - edit[shot] > .06 && elapsed < (edit[shot + 1] ?? runTime) - .18;
+    const talking = playing && elapsed - shortCuts[shot] > .02;
     const speaking = person => talking && castOrder[shot] === person;
     const gesture = person => speaking(person) ? 27 + wave : -3;
     if (cinema) {
@@ -276,13 +286,14 @@ export function openPhysicsFilm({ plan, school, tone, answer, voice, onContinue,
   }
 
   function drawFull() {
+    const elapsed = visualTime();
     const t = reduced && shot === 3 ? 17 : reduced && shot === 8 ? 45 : elapsed;
     const { left, right, simTime } = filmTracks(t, plan);
     const closeup = shot < 2;
     const reaction = !reduced && shot === 4 ? Math.sin(clamp((elapsed - 18) * 2.8) * Math.PI) * 29 : 0;
     const loading = reduced ? Number(elapsed >= 10) : clamp((elapsed - 8) / 2.8);
     const unloading = shot === 8 ? (reduced ? 1 : clamp((elapsed - 39) / 1.8)) : 0;
-    const talking = playing && elapsed < (cuts[shot + 1] ?? duration) - .22;
+    const talking = playing;
     const sway = reduced ? 0 : Math.sin(elapsed * 7) * (closeup ? 7 : 4);
     const stride = reduced ? 0 : Math.sin(elapsed * 14) * (shot === 2 || shot === 3 ? 15 : 5);
     const gesture = person => speakers[shot] === person ? 22 + sway : -2;

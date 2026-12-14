@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory=$true)][string]$Destination,
-    [string]$SiteRoot
+    [string]$SiteRoot,
+    [string]$SourceArchive
 )
 $ErrorActionPreference = 'Stop'
 if (!$SiteRoot) {
@@ -17,8 +18,14 @@ $framework = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319'
 if (!(Test-Path -LiteralPath (Join-Path $framework 'csc.exe'))) { $framework = Join-Path $env:WINDIR 'Microsoft.NET/Framework/v4.0.30319' }
 $assets = @(Get-ChildItem -LiteralPath $SiteRoot | Where-Object Name -NotIn @('tools','.git','.openai'))
 try {
-    Compress-Archive -LiteralPath @($assets.FullName) -DestinationPath $archive -CompressionLevel Fastest
-    & (Join-Path $framework 'csc.exe') '/nologo' '/codepage:65001' '/optimize+' '/target:exe' '/platform:anycpu' '/reference:System.IO.Compression.dll' "/resource:$archive,Mirror.Site" "/out:$exePath" (Join-Path $PSScriptRoot 'MirrorLauncher.cs')
+    if ($SourceArchive) {
+        $resolvedArchive = (Resolve-Path -LiteralPath $SourceArchive).Path
+        $resource = "/resource:$resolvedArchive,Mirror.Source"
+    } else {
+        Compress-Archive -LiteralPath @($assets.FullName) -DestinationPath $archive -CompressionLevel Fastest
+        $resource = "/resource:$archive,Mirror.Site"
+    }
+    & (Join-Path $framework 'csc.exe') '/nologo' '/codepage:65001' '/optimize+' '/target:exe' '/platform:anycpu' '/reference:System.IO.Compression.dll' $resource "/out:$exePath" (Join-Path $PSScriptRoot 'MirrorLauncher.cs')
     if ($LASTEXITCODE) { throw "csc exited with status $LASTEXITCODE." }
     Get-Item -LiteralPath $exePath
 } finally {
